@@ -48,9 +48,10 @@ jobs:
 
       - name: Build for testing
         run: |
+          set -o pipefail
           xcodebuild build-for-testing -project SmartPhotoVault.xcodeproj -scheme SmartPhotoVault \
             -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO | tail -5
+            CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: .*PhotoInsights|BUILD|TEST BUILD" | tail -40
 
       - name: Seed the photo library
         run: |
