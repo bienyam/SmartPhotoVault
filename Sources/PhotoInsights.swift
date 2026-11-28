@@ -133,9 +133,13 @@ actor InsightReader {
         #if targetEnvironment(simulator)
         // Promo capture branch only: the simulator has no Neural Engine, so the classifier returns
         // nothing unless it is told to run on the CPU. Same model, same results; just slower.
-        if let devices = try? classify.supportedComputeStageDevices()[.main],
-           let cpu = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) {
-            classify.setComputeDevice(cpu, for: .main)
+        let stages: [VNComputeStage: [MLComputeDevice]] = (try? classify.supportedComputeStageDevices()) ?? [:]
+        let devices: [MLComputeDevice] = stages[VNComputeStage.main] ?? []
+        for device in devices {
+            if case .cpu = device {
+                classify.setComputeDevice(device, for: VNComputeStage.main)
+                break
+            }
         }
         #endif
         let faces = VNDetectFaceRectanglesRequest()
