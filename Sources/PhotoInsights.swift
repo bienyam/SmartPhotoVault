@@ -133,7 +133,7 @@ actor InsightReader {
         #if targetEnvironment(simulator)
         // Promo capture branch only: the simulator has no Neural Engine, so the classifier returns
         // nothing unless it is told to run on the CPU. Same model, same results; just slower.
-        let stages: [VNComputeStage: [MLComputeDevice]] = (try? classify.supportedComputeStageDevices()) ?? [:]
+        let stages: [VNComputeStage: [MLComputeDevice]] = (try? classify.supportedComputeStageDevices) ?? [:]
         let devices: [MLComputeDevice] = stages[VNComputeStage.main] ?? []
         for device in devices {
             if case .cpu = device {
