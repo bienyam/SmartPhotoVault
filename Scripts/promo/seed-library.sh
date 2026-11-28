@@ -20,7 +20,7 @@ fetch() {
   while [ "$i" -lt "$n" ] && [ "$page" -le 3 ]; do
     local enc; enc=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$q")
     curl -fsS -A "tidyaway-promo-capture" --max-time 30 \
-      "https://api.openverse.org/v1/images/?q=${enc}&license=cc0,pdm&page_size=40&page=${page}&mature=false&category=photograph" \
+      "https://api.openverse.org/v1/images/?q=${enc}&license=cc0,pdm&page_size=20&page=${page}&mature=false&source=stocksnap,wordpress" \
       -o "$OUT/raw/$p-$page.json" || break
     while IFS=$'\t' read -r url title creator license src; do
       [ "$i" -ge "$n" ] && break
@@ -46,17 +46,16 @@ for r in json.load(open(sys.argv[1])).get("results", []):
 PY
 )
     page=$((page + 1))
-    sleep 1
+    sleep 3
   done
   echo "$p: $i photos"
 }
 
-# The "reminder" shots TidyAway groups (receipts, parking, whiteboards) are months old.
-fetch "receipt"            12 receipt   100 300
-fetch "printed document"    4 paper     120 300
+# The "reminder" shots TidyAway groups (parking, whiteboards) are months old.
 fetch "parking lot"        10 parking    30 250
-fetch "parking garage"      4 garage     30 250
+fetch "parking garage"      6 garage     30 250
 fetch "whiteboard"          8 board      40 200
+fetch "wood table"          3 table      20 200
 # An ordinary library around them.
 fetch "food plate"         14 food        5 500
 fetch "beach"              10 beach      10 600
@@ -111,6 +110,37 @@ for f in beach-0 mountain-0; do
   [ -f "$OUT/lib/$f.jpg" ] && cp "$OUT/lib/$f.jpg" "$OUT/lib/$f-copy.jpg"
 done
 
+# Receipts: fictional shops, printed on paper, photographed at an angle on a table. 3 to 10 months old.
+FONT="/System/Library/Fonts/Supplemental/Courier New.ttf"
+[ -f "$FONT" ] || FONT="Courier"
+SHOPS=("CORNER MARKET" "BLUE FERN CAFE" "MAPLE HARDWARE" "SUNNY PHARMACY" "CITY PARKING" "GREEN LEAF GROCER" "OAK STREET DINER" "BRIGHT AUTO SERVICE" "RIVERSIDE BOOKS" "HILLTOP GAS" "PIXEL PRINT SHOP" "LAKESIDE DELI")
+ITEMS=("MILK 1GAL" "BREAD" "COFFEE" "BANANAS" "EGGS DOZ" "PAPER TOWELS" "SCREWS 50PK" "TAPE" "BATTERIES AA" "SANDWICH" "SALAD" "PARKING 2HR" "OIL CHANGE" "NOTEBOOK" "PRINTS 4X6" "SODA" "CHIPS" "APPLES")
+for i in $(seq 0 11); do
+  shop="${SHOPS[$i]}"; lines=""; total=0
+  for k in $(seq 1 $(( 3 + RANDOM % 5 ))); do
+    item="${ITEMS[$(( RANDOM % ${#ITEMS[@]} ))]}"; cents=$(( 199 + RANDOM % 2400 )); total=$(( total + cents ))
+    lines="$lines$(printf '%-18s %6d.%02d' "$item" $(( cents / 100 )) $(( cents % 100 )))
+"
+  done
+  tax=$(( total * 7 / 100 )); total=$(( total + tax ))
+  text="      $shop
+   $(( 100 + RANDOM % 899 )) MAIN ST
+  $(date -u -v-$(( 90 + i * 20 ))d +%m/%d/%Y)  $(( 8 + RANDOM % 11 )):$(( 10 + RANDOM % 49 ))
+--------------------------
+${lines}--------------------------
+$(printf '%-18s %6d.%02d' TAX $(( tax / 100 )) $(( tax % 100 )))
+$(printf '%-18s %6d.%02d' TOTAL $(( total / 100 )) $(( total % 100 )))
+
+  VISA ****$(( 1000 + RANDOM % 8999 ))
+   THANK YOU!"
+  magick -size 620x -background "#fbfaf6" -fill "#2b2b2b" -font "$FONT" -pointsize 26 -interline-spacing 6     "label:$text" -bordercolor "#fbfaf6" -border 30x40 -attenuate 0.4 +noise Gaussian "$OUT/raw/rcpt-$i.png"
+  table="$OUT/lib/table-$(( i % 3 )).jpg"; [ -f "$table" ] || table="xc:#7a5a3c"
+  out="$OUT/lib/receipt-$i.jpg"
+  magick \( "$table" -resize 3024x4032^ -gravity center -extent 3024x4032 \)     \( "$OUT/raw/rcpt-$i.png" -resize 1700x -background none -rotate "$(( RANDOM % 17 - 8 ))"        \( +clone -background black -shadow 60x25+20+30 \) +swap -background none -layers merge +repage \)     -gravity center -geometry "$(printf '%+d%+d' $(( RANDOM % 200 - 100 )) $(( RANDOM % 200 - 100 )))" -composite     -modulate "$(( 88 + RANDOM % 14 )),95,100" -blur 0x1.2 -quality 88 "$out" || continue
+  exiftool -q -overwrite_original "-AllDates=$(ago $(( 90 + i * 20 )) $(( 9 + RANDOM % 10 )) $i)" "$out" || true
+done
+rm -f "$OUT"/lib/table-*.jpg
+
 # Short clips (slow pans over library photos) so the library has ordinary videos too.
 mk_clip() { # <photo> <seconds> <out> <days-ago>
   ffmpeg -loglevel error -y -loop 1 -i "$1" -t "$2" \
@@ -122,5 +152,8 @@ mk_clip "$OUT/lib/dog-1.jpg"      15 "$OUT/clips/clip-dog.mov"     4
 # A 12-minute recording (lands in Long videos and Large videos).
 mk_clip "$OUT/lib/mountain-1.jpg" 720 "$OUT/clips/clip-concert.mov" 40
 
-echo "Adding $(ls "$OUT"/lib/*.jpg | wc -l) photos and $(ls "$OUT"/clips/*.mov | wc -l) videos"
-xcrun simctl addmedia "$UDID" "$OUT"/lib/*.jpg "$OUT"/clips/*.mov
+shopt -s nullglob
+media=("$OUT"/lib/*.jpg "$OUT"/clips/*.mov)
+echo "Adding ${#media[@]} files: $(ls "$OUT"/lib/*.jpg 2>/dev/null | wc -l) photos, $(ls "$OUT"/clips/*.mov 2>/dev/null | wc -l) videos"
+[ "${#media[@]}" -ge 60 ] || { echo "Too few files to make a believable library"; exit 1; }
+xcrun simctl addmedia "$UDID" "${media[@]}"
