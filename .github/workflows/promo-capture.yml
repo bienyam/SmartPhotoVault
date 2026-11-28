@@ -85,7 +85,7 @@ jobs:
           run_scene test00Prepare -
           run_scene test01Places          r2-01-places
           run_scene test04Calendar        r2-04-calendar
-          run_scene test05Reminders       r2-05-reminders
+          # test05Reminders paused: the image classifier gives no labels in the simulator.
           run_scene test06LookAlikes      r2-06-look-alikes
           run_scene test07Accidental      r2-07-accidental
           run_scene test12SignOff         r2-12-sign-off

@@ -78,7 +78,7 @@ final class PromoCaptureUITests: XCTestCase {
         let calendar = app.switches["checkins-calendar"]
         reveal(calendar)
         pause(1)
-        if calendar.exists, (calendar.value as? String) != "1" { calendar.tap() }
+        if calendar.exists, (calendar.value as? String) != "1" { flip(calendar) }
         allowSystemAlert()
         pause(4)
     }
@@ -168,7 +168,7 @@ final class PromoCaptureUITests: XCTestCase {
         let toggle = app.switches["checkins-longvideo"]
         reveal(toggle)
         pause(1)
-        if toggle.exists, (toggle.value as? String) != "1" { toggle.tap() }
+        if toggle.exists, (toggle.value as? String) != "1" { flip(toggle) }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let prompt = springboard.alerts.firstMatch
         if prompt.waitForExistence(timeout: 12) {
@@ -284,6 +284,16 @@ final class PromoCaptureUITests: XCTestCase {
             let list = app.collectionViews.firstMatch
             if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
         }
+    }
+
+    /// Taps the switch itself: a tap in the middle of a List row lands on its label and does nothing.
+    private func flip(_ toggle: XCUIElement) {
+        let inner = toggle.switches.firstMatch
+        if inner.exists && inner != toggle { inner.tap() } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        pause(1)
+        if (toggle.value as? String) != "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap() }
     }
 
     private func back() {

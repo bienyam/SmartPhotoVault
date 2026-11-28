@@ -85,7 +85,7 @@ i=0
 for f in "$OUT"/lib/street-*.jpg "$OUT"/lib/flower-*.jpg; do
   [ "$i" -ge 8 ] && break
   out="$OUT/lib/blurry-$i.jpg"
-  magick "$f" -blur 0x38 -quality 92 "$out"
+  magick "$f" -blur 0x90 -quality 92 "$out"
   exiftool -q -overwrite_original "-AllDates=$(ago $(( 4 + i * 11 )) 13 $i)" "$out" || true
   i=$((i + 1))
 done
