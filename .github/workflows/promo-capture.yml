@@ -1,0 +1,120 @@
+name: Promo capture (Round 2 screens)
+
+# Films the real app on a seeded simulator library for the Round 2 social posts.
+# Runs only on pushes to promo/** branches. It never signs, uploads or touches App Store Connect.
+on:
+  push:
+    branches: ['promo/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promo-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      TEST_RUNNER_PROMO_CAPTURE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: brew install xcodegen imagemagick ffmpeg exiftool
+
+      - name: Pick and boot a large iPhone
+        run: |
+          xcodegen generate
+          DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              for device in devices[runtime]:
+                  if re.fullmatch(r"iPhone (16|17|18) Pro", device["name"]):
+                      print(device["udid"]); sys.exit()
+          sys.exit("No iPhone Pro simulator")
+          ')"
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl status_bar "$DEVICE_ID" override --time '9:41' --dataNetwork wifi --wifiMode active \
+            --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
+          xcrun simctl ui "$DEVICE_ID" appearance light
+
+      - name: Build for testing
+        run: |
+          xcodebuild build-for-testing -project SmartPhotoVault.xcodeproj -scheme SmartPhotoVault \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO | tail -5
+
+      - name: Seed the photo library
+        run: |
+          chmod +x Scripts/promo/*.sh
+          Scripts/promo/seed-library.sh "$DEVICE_ID" build/promo-media
+          Scripts/promo/pocket-video.sh make build/promo-media/pocket.mov
+          xcrun simctl install "$DEVICE_ID" build/DerivedData/Build/Products/Debug-iphonesimulator/SmartPhotoVault.app
+          xcrun simctl privacy "$DEVICE_ID" grant photos com.bienyam.SmartPhotoVault || true
+          xcrun simctl privacy "$DEVICE_ID" grant calendar com.bienyam.SmartPhotoVault || true
+
+      - name: Film the scenes
+        run: |
+          mkdir -p build/promo-clips
+          run_scene() { # <test> <clip name or "-">
+            local test="$1" clip="$2" pid=""
+            if [ "$clip" != "-" ]; then
+              xcrun simctl io "$DEVICE_ID" recordVideo --codec=h264 --force "build/promo-clips/$clip.mp4" &
+              pid=$!
+              sleep 2
+            fi
+            xcodebuild test-without-building -project SmartPhotoVault.xcodeproj -scheme SmartPhotoVault \
+              -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/DerivedData \
+              -only-testing:"SmartPhotoVaultUITests/PromoCaptureUITests/$test" \
+              -resultBundlePath "build/results/$test.xcresult" CODE_SIGNING_ALLOWED=NO | tail -15 || true
+            if [ -n "$pid" ]; then
+              sleep 1
+              kill -INT "$pid" || true
+              wait "$pid" || true
+            fi
+          }
+          run_scene test00Prepare -
+          run_scene test01Places          r2-01-places
+          run_scene test04Calendar        r2-04-calendar
+          run_scene test05Reminders       r2-05-reminders
+          run_scene test06LookAlikes      r2-06-look-alikes
+          run_scene test07Accidental      r2-07-accidental
+          run_scene test12SignOff         r2-12-sign-off
+          run_scene test08aLongVideoOn    r2-08a-long-video-switch
+          Scripts/promo/pocket-video.sh add build/promo-media/pocket.mov "$DEVICE_ID"
+          sleep 5
+          run_scene test08bLongVideoAlert r2-08b-long-video-alert
+          ls -la build/promo-clips
+
+      - name: Collect screenshots and notes
+        if: always()
+        run: |
+          mkdir -p build/promo-notes
+          cp build/promo-media/credits.csv build/promo-notes/ || true
+          for r in build/results/*.xcresult; do
+            [ -d "$r" ] || continue
+            n=$(basename "$r" .xcresult)
+            xcrun xcresulttool export attachments --path "$r" --output-path "build/promo-notes/$n" || true
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promo-round2-clips
+          path: build/promo-clips
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promo-round2-notes
+          path: build/promo-notes
+          retention-days: 30

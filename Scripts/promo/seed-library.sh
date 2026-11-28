@@ -1,0 +1,126 @@
+#!/bin/bash
+# Fills a simulator's Photos library for the Round 2 promo screen recordings.
+# Photos: public-domain / CC0 only (Openverse), each one credited in credits.csv.
+# Generated: dark, blurry, pocket ("accidental") frames, look-alike sets, short clips.
+# No people are searched for; nothing personal is used.
+#
+#   seed-library.sh <simulator-udid> <work-dir>
+set -uo pipefail
+UDID="$1"
+OUT="$2"
+mkdir -p "$OUT/raw" "$OUT/lib" "$OUT/clips"
+echo "file,title,creator,license,source" > "$OUT/credits.csv"
+
+# EXIF date N days ago at a given hour (Photos sorts and groups by it).
+ago() { date -u -v-"$1"d -v"$2"H -v"$3"M +"%Y:%m:%d %H:%M:00"; }
+
+# fetch <query> <count> <prefix> <min-days-ago> <max-days-ago>
+fetch() {
+  local q="$1" n="$2" p="$3" lo="$4" hi="$5" i=0 page=1
+  while [ "$i" -lt "$n" ] && [ "$page" -le 3 ]; do
+    local enc; enc=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$q")
+    curl -fsS -A "tidyaway-promo-capture" --max-time 30 \
+      "https://api.openverse.org/v1/images/?q=${enc}&license=cc0,pdm&page_size=40&page=${page}&mature=false&category=photograph" \
+      -o "$OUT/raw/$p-$page.json" || break
+    while IFS=$'\t' read -r url title creator license src; do
+      [ "$i" -ge "$n" ] && break
+      local f="$OUT/raw/$p-$i.bin"
+      curl -fsSL -A "tidyaway-promo-capture" --max-time 40 "$url" -o "$f" || continue
+      local dest="$OUT/lib/$p-$i.jpg"
+      magick "$f[0]" -auto-orient -resize '3024x3024>' -resize '1600x1600<' -quality 88 "$dest" 2>/dev/null || continue
+      local w; w=$(magick identify -format '%w' "$dest" 2>/dev/null || echo 0)
+      [ "${w:-0}" -lt 900 ] && { rm -f "$dest"; continue; }
+      local days=$(( lo + RANDOM % (hi - lo + 1) ))
+      exiftool -q -overwrite_original "-AllDates=$(ago "$days" $(( 9 + RANDOM % 10 )) $(( RANDOM % 59 )))" "$dest" || true
+      printf '%s,"%s","%s",%s,%s\n' "$(basename "$dest")" "${title//\"/}" "${creator//\"/}" "$license" "$src" >> "$OUT/credits.csv"
+      i=$((i + 1))
+    done < <(python3 - "$OUT/raw/$p-$page.json" <<'PY'
+import json, sys
+for r in json.load(open(sys.argv[1])).get("results", []):
+    url = r.get("url") or ""
+    if not url.lower().split("?")[0].endswith((".jpg", ".jpeg", ".png")):
+        continue
+    print("\t".join([url, (r.get("title") or "")[:80], (r.get("creator") or "")[:60],
+                     (r.get("license") or "") + " " + (r.get("license_version") or ""),
+                     r.get("foreign_landing_url") or url]).replace("\n", " "))
+PY
+)
+    page=$((page + 1))
+    sleep 1
+  done
+  echo "$p: $i photos"
+}
+
+# The "reminder" shots TidyAway groups (receipts, parking, whiteboards) are months old.
+fetch "receipt"            12 receipt   100 300
+fetch "printed document"    4 paper     120 300
+fetch "parking lot"        10 parking    30 250
+fetch "parking garage"      4 garage     30 250
+fetch "whiteboard"          8 board      40 200
+# An ordinary library around them.
+fetch "food plate"         14 food        5 500
+fetch "beach"              10 beach      10 600
+fetch "dog"                 8 dog         3 400
+fetch "mountain landscape"  8 mountain   20 700
+fetch "flowers garden"      8 flower      5 500
+fetch "city street"         8 street      5 500
+fetch "birthday cake"       6 cake       30 400
+
+# Look-alike sets: 5 near-identical frames a second apart from 4 photos.
+n=0
+for base in "$OUT"/lib/dog-0.jpg "$OUT"/lib/food-1.jpg "$OUT"/lib/beach-2.jpg "$OUT"/lib/cake-0.jpg; do
+  [ -f "$base" ] || continue
+  stamp=$(ago $(( 2 + n * 9 )) 15 $(( 10 + n )))
+  for k in 1 2 3 4; do
+    out="$OUT/lib/alike$n-$k.jpg"
+    magick "$base" -gravity center -crop "$(( 100 - k ))%x$(( 100 - k ))%+$(( k * 3 ))+0" +repage \
+      -modulate "$(( 98 + k )),100,100" -quality 88 "$out"
+    exiftool -q -overwrite_original "-AllDates=${stamp%:*}:0$k" "$out" || true
+  done
+  exiftool -q -overwrite_original "-AllDates=${stamp%:*}:00" "$base" || true
+  n=$((n + 1))
+done
+
+# Blurry: out-of-focus copies of 8 ordinary photos.
+i=0
+for f in "$OUT"/lib/street-*.jpg "$OUT"/lib/flower-*.jpg; do
+  [ "$i" -ge 8 ] && break
+  out="$OUT/lib/blurry-$i.jpg"
+  magick "$f" -blur 0x14 -quality 88 "$out"
+  exiftool -q -overwrite_original "-AllDates=$(ago $(( 4 + i * 11 )) 13 $i)" "$out" || true
+  i=$((i + 1))
+done
+
+# Too dark to see: nearly black frames.
+for i in $(seq 0 7); do
+  out="$OUT/lib/dark-$i.jpg"
+  magick -size 3024x4032 xc:"#050404" -attenuate 0.15 +noise Gaussian -blur 0x2 -quality 88 "$out"
+  exiftool -q -overwrite_original "-AllDates=$(ago $(( 3 + i * 9 )) 22 $i)" "$out" || true
+done
+
+# Accidental: dim, soft fabric-and-floor frames with nothing in them.
+for i in $(seq 0 7); do
+  out="$OUT/lib/pocket-$i.jpg"
+  magick -size 756x1008 plasma:"#3a2a1e"-"#0c0907" -resize 3024x4032 -blur 0x24 -attenuate 0.25 +noise Gaussian \
+    -modulate 70 -quality 88 "$out"
+  exiftool -q -overwrite_original "-AllDates=$(ago $(( 6 + i * 7 )) 17 $i)" "$out" || true
+done
+
+# Exact duplicates: two photos saved twice.
+for f in beach-0 mountain-0; do
+  [ -f "$OUT/lib/$f.jpg" ] && cp "$OUT/lib/$f.jpg" "$OUT/lib/$f-copy.jpg"
+done
+
+# Short clips (slow pans over library photos) so the library has ordinary videos too.
+mk_clip() { # <photo> <seconds> <out> <days-ago>
+  ffmpeg -loglevel error -y -loop 1 -i "$1" -t "$2" \
+    -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.15)':d=1:s=1080x1920:fps=30,format=yuv420p" \
+    -c:v libx264 -preset veryfast -b:v 12M -metadata creation_time="$(date -u -v-"$4"d +%Y-%m-%dT%H:%M:%SZ)" "$3"
+}
+mk_clip "$OUT/lib/beach-1.jpg"    20 "$OUT/clips/clip-beach.mov"  12
+mk_clip "$OUT/lib/dog-1.jpg"      15 "$OUT/clips/clip-dog.mov"     4
+# A 12-minute recording (lands in Long videos and Large videos).
+mk_clip "$OUT/lib/mountain-1.jpg" 720 "$OUT/clips/clip-concert.mov" 40
+
+echo "Adding $(ls "$OUT"/lib/*.jpg | wc -l) photos and $(ls "$OUT"/clips/*.mov | wc -l) videos"
+xcrun simctl addmedia "$UDID" "$OUT"/lib/*.jpg "$OUT"/clips/*.mov
