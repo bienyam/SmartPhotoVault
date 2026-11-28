@@ -27,7 +27,7 @@ fetch() {
       local f="$OUT/raw/$p-$i.bin"
       curl -fsSL -A "tidyaway-promo-capture" --max-time 40 "$url" -o "$f" || continue
       local dest="$OUT/lib/$p-$i.jpg"
-      magick "$f[0]" -auto-orient -resize '3024x3024>' -resize '1600x1600<' -quality 88 "$dest" 2>/dev/null || continue
+      magick "$f[0]" -auto-orient -resize '4032x4032' -unsharp 0x1 -quality 93 "$dest" 2>/dev/null || continue
       local w; w=$(magick identify -format '%w' "$dest" 2>/dev/null || echo 0)
       [ "${w:-0}" -lt 900 ] && { rm -f "$dest"; continue; }
       local days=$(( lo + RANDOM % (hi - lo + 1) ))
@@ -85,7 +85,7 @@ i=0
 for f in "$OUT"/lib/street-*.jpg "$OUT"/lib/flower-*.jpg; do
   [ "$i" -ge 8 ] && break
   out="$OUT/lib/blurry-$i.jpg"
-  magick "$f" -blur 0x14 -quality 88 "$out"
+  magick "$f" -blur 0x38 -quality 92 "$out"
   exiftool -q -overwrite_original "-AllDates=$(ago $(( 4 + i * 11 )) 13 $i)" "$out" || true
   i=$((i + 1))
 done

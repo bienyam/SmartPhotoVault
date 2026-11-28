@@ -1,6 +1,7 @@
 import Foundation
 import Photos
 import SwiftUI
+import CoreML
 import Vision
 
 /// What TidyAway recognized in one photo or video, on this iPhone. Labels and numbers only, never a picture.
@@ -129,6 +130,14 @@ actor InsightReader {
             return insight
         }
         let classify = VNClassifyImageRequest()
+        #if targetEnvironment(simulator)
+        // Promo capture branch only: the simulator has no Neural Engine, so the classifier returns
+        // nothing unless it is told to run on the CPU. Same model, same results; just slower.
+        if let devices = try? classify.supportedComputeDevices()[.main],
+           let cpu = devices.first(where: { if case .cpu = $0 { return true } else { return false } }) {
+            classify.setComputeDevice(cpu, for: .main)
+        }
+        #endif
         let faces = VNDetectFaceRectanglesRequest()
         let print = VNGenerateImageFeaturePrintRequest()
         let requests: [VNRequest] = item.image ? [classify, faces, print] : [classify]

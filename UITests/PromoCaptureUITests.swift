@@ -18,17 +18,35 @@ final class PromoCaptureUITests: XCTestCase {
     // MARK: Prepare (not filmed): first scan and on-device recognition of the seeded library.
 
     func test00Prepare() {
-        launch(pro: true)
-        startOrRefreshScan(timeout: 300)
-        let progress = app.descendants(matching: .any)["recognition-progress"]
-        let deadline = Date().addingTimeInterval(900)
-        while progress.exists && Date() < deadline { sleep(5) }
-        sleep(5)
-        note("Recognition finished: \(!progress.exists)")
+        app = XCUIApplication()
+        app.resetAuthorizationStatus(for: .photos)
+        app.launchArguments += ["--skip-welcome", "--pro"]
+        app.launch()
+        let start = app.buttons["free-up-space"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        // Springboard hosts the Photos dialog through iOS 26; newer runtimes may host it in the app.
+        var alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if !alert.waitForExistence(timeout: 10) { alert = app.alerts.firstMatch; _ = alert.waitForExistence(timeout: 5) }
+        keep("prepare-photos-dialog")
+        for label in ["Allow Full Access", "Allow Access to All Photos"] where alert.buttons[label].exists {
+            alert.buttons[label].tap()
+            break
+        }
+        XCTAssertTrue(app.buttons["check-again"].waitForExistence(timeout: 300), "The check should finish.")
         keep("prepare-free-up")
+        // Recognition runs while TidyAway is open; the Archive tab shows its progress.
         openTab("Archive")
-        sleep(20)
+        let reading = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Looking at what's in your photos")).firstMatch
+        let deadline = Date().addingTimeInterval(1800)
+        sleep(10)
+        while reading.exists && Date() < deadline { sleep(10) }
+        note("Recognition finished: \(!reading.exists)")
+        sleep(10)
         keep("prepare-archive")
+        tapIfPresent("section-topics")
+        sleep(5)
+        keep("prepare-topics")
         app.terminate()
     }
 
@@ -151,8 +169,21 @@ final class PromoCaptureUITests: XCTestCase {
         reveal(toggle)
         pause(1)
         if toggle.exists, (toggle.value as? String) != "1" { toggle.tap() }
-        allowSystemAlert()
-        pause(4)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let prompt = springboard.alerts.firstMatch
+        if prompt.waitForExistence(timeout: 12) {
+            keep("notifications-prompt")
+            pause(1.5)
+            for label in ["Allow", "Allow Notifications"] where prompt.buttons[label].exists {
+                prompt.buttons[label].tap()
+                break
+            }
+        } else {
+            note("no notification prompt")
+        }
+        pause(3)
+        keep("long-video-switch-on: \((toggle.value as? String) ?? "?")")
+        pause(2)
         app.terminate()
     }
 
@@ -161,11 +192,23 @@ final class PromoCaptureUITests: XCTestCase {
     func test08bLongVideoAlert() {
         launch(pro: false)
         // The check runs as the app opens; the notification shows as a banner.
-        sleep(12)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let banner = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Long video")).firstMatch
+        let seen = banner.waitForExistence(timeout: 45)
+        note("banner seen: \(seen)")
         keep("alert-banner")
-        waitForResults()
-        startOrRefreshScan(timeout: 300)
+        pause(4)
+        // Then the same notification in Notification Center, as someone would find it later.
+        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.005))
+        top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7)))
+        pause(4)
+        keep("notification-center")
+        pause(3)
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
         pause(2)
+        waitForResults()
         let videos = app.buttons["row-videos"]
         reveal(videos)
         if videos.exists { videos.tap() }
