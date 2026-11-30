@@ -193,6 +193,10 @@ struct PhotoArchiveView: View {
     @State private var findingSuggestions = false
     @State private var suggested: [ArchiveItem] = []
     @State private var archiveConsent = false
+    /// Selected items TidyAway has already archived, by item, with their first saved copy.
+    @State private var repeats: [String: ArchivedRecord] = [:]
+    /// The person chose to copy already-archived items again, on purpose.
+    @State private var copyAgain = false
     @State private var restoreConsent = false
     @State private var busy = false
     @State private var checkingSizes = false
@@ -244,7 +248,7 @@ struct PhotoArchiveView: View {
                 pickRow
                 destinationChip
                 HStack(spacing: 2) {
-                    Label("Only adds. Never deletes there.", systemImage: "lock.shield")
+                    Label("Only adds. Deletes only extras you pick.", systemImage: "lock.shield")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(ArchiveStyle.safeText)
                         .padding(.horizontal, 12).padding(.vertical, 7)
@@ -311,7 +315,7 @@ struct PhotoArchiveView: View {
         .onChange(of: photoSelection) { _, selection in addPhotos(selection) }
     }
 
-    private static let promise = "TidyAway only adds copies to your archive. It never deletes or changes anything there, by design. Copies are full-resolution originals, checked against the originals on your \(Device.name). Your source items stay where they are."
+    private static let promise = "TidyAway only adds copies to your archive. It never changes anything there, and deletes there only extra copies of the same item that you pick in Get back › Duplicate copies, always keeping one. Copies are full-resolution originals, checked against the originals on your \(Device.name). Your source items stay where they are."
     private static let supported = "Photos supports JPEG and HEIC photos and single-file videos. Live Photos and edited photos are copied with every part. Slo-mo, edited videos and RAW pairs aren't supported yet. Use Files for documents. Suggestions leave out favorites; events and trips include them, and they are never deleted."
 
     // MARK: - Home
@@ -1054,6 +1058,8 @@ struct PhotoArchiveView: View {
 
     private var canCopy: Bool {
         guard archiveConsent, !busy, !items.isEmpty, hasDestination, !overAllowance else { return false }
+        // Already archived: skip them, or say on purpose that they are copied again.
+        guard repeats.isEmpty || copyAgain else { return false }
         if toOnline { return true }
         return comparison.fits != false && (availableGB.isEmpty || availableBytes != nil)
             && folderCheck?.problem == nil && !checkingFolder && tooBigForDrive.isEmpty
@@ -1083,6 +1089,7 @@ struct PhotoArchiveView: View {
                     .accessibilityIdentifier("copy-summary")
                 if let message { Text(message).font(.footnote) }
             }
+            if !repeats.isEmpty { alreadyArchived }
             destinationSection
             Section("Check") { checks }
             Section {
@@ -1158,6 +1165,40 @@ struct PhotoArchiveView: View {
         }
         .modifier(FolderPicker(isPresented: $showArchiveFolder, pick: setDestination))
         .sheet(isPresented: $showProPushed) { proSheet($showProPushed) }
+        .task(id: items.map(\.id)) { await findRepeats() }
+    }
+
+    /// Items in the selection that are already archived: skipped with one tap, or copied again only
+    /// when the person says so.
+    private var alreadyArchived: some View {
+        Section("Already archived") {
+            Label(ArchiveRepeats.summary(repeats), systemImage: "exclamationmark.circle")
+                .font(.subheadline)
+                .foregroundStyle(Brand.caution)
+                .accessibilityIdentifier("archive-repeats")
+            Button("Skip \(repeats.count == 1 ? "it" : "these \(repeats.count.formatted())")") {
+                let skip = Set(repeats.keys)
+                items.removeAll { skip.contains($0.id) }
+                archiveConsent = false
+                if items.isEmpty { path = NavigationPath() }
+            }
+            .font(.subheadline.weight(.semibold))
+            .disabled(busy)
+            .accessibilityIdentifier("archive-repeats-skip")
+            Toggle("Copy \(repeats.count == 1 ? "it" : "them") again anyway", isOn: $copyAgain)
+                .font(.subheadline)
+                .accessibilityIdentifier("archive-repeats-again")
+        }
+    }
+
+    private func findRepeats() async {
+        let selection = items
+        let found = await Task.detached(priority: .userInitiated) { () -> [String: ArchivedRecord] in
+            ArchiveRepeats.find(selection, in: (try? InventoryStore.openDefault().archived()) ?? [])
+        }.value
+        guard !Task.isCancelled else { return }
+        if Set(found.keys) != Set(repeats.keys) { copyAgain = false }
+        repeats = found
     }
 
     @ViewBuilder

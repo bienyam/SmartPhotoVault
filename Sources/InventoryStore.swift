@@ -95,6 +95,18 @@ final class InventoryStore: @unchecked Sendable {
         }
     }
 
+    /// Forgets archive copies that were deleted (extra copies the person removed).
+    func deleteArchived(_ ids: [String]) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        for id in ids {
+            let statement = try prepare("DELETE FROM archived WHERE id=?")
+            defer { sqlite3_finalize(statement) }
+            sqlite3_bind_text(statement, 1, id, -1, transient)
+            guard sqlite3_step(statement) == SQLITE_DONE else { throw error() }
+        }
+    }
+
     /// Total size of everything archived, without loading every record.
     func archivedBytes() throws -> Int64 {
         lock.lock()

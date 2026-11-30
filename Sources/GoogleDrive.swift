@@ -310,6 +310,19 @@ enum GoogleDriveClient {
         }
     }
 
+    /// Moves a file TidyAway made to Drive's bin, where it can be restored for about 30 days. Only for an
+    /// extra archive copy the person picked and signed off on. Already gone counts as done.
+    static func trash(_ fileID: String, token: String) async throws {
+        var request = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/files/\(fileID)?fields=id")!)
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["trashed": true])
+        let (_, response) = try await URLSession.shared.data(for: request)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200...299).contains(code) || code == 404 else { throw GoogleDriveError.server(code) }
+    }
+
     /// Downloads an archived file to a temporary location and hashes it.
     static func download(_ fileID: String, token: String) async throws -> (url: URL, digest: String) {
         var request = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/files/\(fileID)?alt=media")!)

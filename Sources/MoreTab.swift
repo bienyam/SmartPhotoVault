@@ -484,7 +484,7 @@ struct ArchivePlacesView: View {
     var body: some View {
         List {
             Section {
-                Text("TidyAway only adds copies to these places. It never deletes or changes anything there.")
+                Text("TidyAway only adds copies to these places. It deletes there only extra copies you pick, and always keeps one.")
                     .font(.subheadline).foregroundStyle(ArchiveStyle.muted)
             }
             Section("Drive") {
@@ -565,7 +565,7 @@ struct HelpFAQView: View {
                               text: "Free up finds the biggest things on this \(Device.name). You pick what goes, sign off, and Apple asks you to confirm. Deleted items wait in Recently Deleted for 30 days; empty it in Photos to get the space back.",
                               identifier: "faq-free-up", open: $open)
                 AccordionText(title: "Archive",
-                              text: "Archive copies photos and files from your \(Device.name) and iCloud to a place you choose and checks every copy. It only adds copies there; it never deletes or changes anything in your archive.",
+                              text: "Archive copies photos and files from your \(Device.name) and iCloud to a place you choose and checks every copy. It only adds copies there and never changes them; it deletes only extra copies of the same item that you pick, always keeping one.",
                               identifier: "faq-archive", open: $open)
             }
             Section("Common questions") {

@@ -47,6 +47,8 @@ struct ArchivedView: View {
     @State private var records: [ArchivedRecord] = []
     @State private var year: Int?
     @State private var loaded = false
+    /// Originals archived more than once, with their extra copies.
+    @State private var copies: [CopyGroup] = []
 
     private var years: [Int] {
         Array(Set(records.map { Calendar.current.component(.year, from: $0.date) })).sorted(by: >)
@@ -73,6 +75,13 @@ struct ArchivedView: View {
                 } else if !records.isEmpty {
                     Text("What do you want back?").font(.title3.weight(.heavy)).foregroundStyle(ArchiveStyle.ink)
                         .accessibilityAddTraits(.isHeader)
+                    NavigationLink {
+                        DuplicateCopiesView(reload: reload)
+                    } label: {
+                        duplicateCopiesRow
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("archive-duplicate-copies")
                     if years.count > 1 {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
@@ -107,6 +116,24 @@ struct ArchivedView: View {
         .coordinateSpace(name: ArchiveScroll.space)
         .background(Brand.background)
         .onAppear(perform: reload)
+    }
+
+    /// Get back's way into Duplicate copies, with what it found from the saved records.
+    private var duplicateCopiesRow: some View {
+        let extra = copies.reduce(0) { $0 + $1.extras.count }
+        return HStack(spacing: 12) {
+            Image(systemName: "square.on.square").font(.title3).foregroundStyle(ArchiveStyle.link).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Duplicate copies").font(.headline).foregroundStyle(ArchiveStyle.ink)
+                Text(extra == 0 ? "None found. Each item is archived once."
+                                : "\(extra.formatted()) extra \(extra == 1 ? "copy" : "copies") · \(copies.reduce(Int64(0)) { $0 + $1.extraBytes }.fileSize)")
+                    .font(.footnote).foregroundStyle(ArchiveStyle.muted)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").foregroundStyle(ArchiveStyle.muted).accessibilityHidden(true)
+        }
+        .padding(12)
+        .contentShape(Rectangle())
     }
 
     private func pill(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
@@ -145,6 +172,7 @@ struct ArchivedView: View {
 
     private func reload() {
         records = (try? InventoryStore.openDefault().archived()) ?? []
+        copies = DuplicateCopies.groups(records)
         loaded = true
         // Keep pictures of archived photos that are still in the library, for after they're removed.
         ArchiveThumbnails.rememberSoon(records.compactMap(\.photoID))
