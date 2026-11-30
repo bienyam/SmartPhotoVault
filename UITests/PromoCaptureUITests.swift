@@ -602,9 +602,24 @@ final class PromoCaptureUITests: XCTestCase {
         local.tap()
         pause(2)
         guard let folder = find(name, timeout: 10) else { note("no folder \(name)"); keep("p2-files-no-folder"); return false }
-        folder.tap()
-        pause(2)
+        // Run 1: a tap on the name left the picker at On My iPhone, so copies landed in its root.
+        // Tap the folder icon, and check the picker really moved into the folder before Open.
+        func inside() -> Bool {
+            hosts.contains { host in
+                host.navigationBars[name].exists
+                    || host.staticTexts.matching(NSPredicate(format: "label == %@ AND NOT (label == %@)", name, "On My iPhone")).count > 0
+                        && !host.staticTexts["On My iPhone"].exists
+            }
+        }
+        for attempt in 0..<3 where !inside() {
+            let target = attempt == 0 ? folder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                : folder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            target.tap()
+            pause(2)
+        }
+        note("picker inside \(name): \(inside())")
         keep("p2-files-in-folder")
+        guard inside() else { note("picker did not open \(name); not choosing a folder"); return false }
         guard let open = find("Open", timeout: 8) else { note("no Open"); keep("p2-files-no-open"); return false }
         mark("p2-files-open")
         open.tap()
