@@ -16,6 +16,8 @@ enum ProFeature: String, CaseIterable, Identifiable {
     case unlimitedArchive
     /// Daily or weekly check-ins, space alerts and reminders before big events.
     case extraCheckIns
+    /// Large videos › Make smaller: a smaller copy of an archived video stays in Photos.
+    case makeSmaller
 
     var id: String { rawValue }
 }
