@@ -57,6 +57,8 @@ Mockup: `C:/Projects/Tideway/mockups/1.0.1/v101-feedback-mockup.html`. Branch `f
 - Removal after archiving is switched on (owner, 2026-11-21: `RemovalAfterArchive.enabled`). It is offered only after a verified copy, removes only Photos items (never favorites or Files picks), and keeps the usual sign-off and Apple confirmation. Put-back is still unproven on a device; set the switch to false if a problem shows up.
 - Category removal: nothing pre-selected (Select all is fine, the user taps it), favorites can't be picked, bursts stay review-only.
 - Never remove favorites; always keep one copy of a duplicate group.
+- Make smaller (Pro, owner 2026-11-30): only for videos with a checked archive copy, never favorites. A smaller HEVC copy (up to 1080p, at least 25% smaller, same length) is added to Photos first; the originals are removed afterwards with the usual sign-off and Apple's confirmation.
+- Check before removal after archiving (owner 2026-11-30): an original is read again in full only if Photos says it changed within an hour before the copy finished or later (`ProofReading.fullReadEveryTime = false`); otherwise its files and size are checked.
 - Activity log records approvals and outcomes without file names.
 - Do not trigger a TestFlight upload unless the owner asks for a build.
 - Only one agent changes the code at a time.

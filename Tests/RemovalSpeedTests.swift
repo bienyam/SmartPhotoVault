@@ -2,17 +2,20 @@ import XCTest
 @testable import SmartPhotoVault
 
 final class RemovalSpeedTests: XCTestCase {
-    func testEveryOriginalIsStillReadInFullByDefault() {
-        // Owner, 2026-11-24. Changing this needs the owner's yes.
-        XCTAssertTrue(ProofReading.fullReadEveryTime)
+    func testOnlyChangedOriginalsAreReadAgainInFull() {
+        // Owner, 2026-11-30: read again in full only originals that may have changed since the copy.
+        XCTAssertFalse(ProofReading.fullReadEveryTime)
         let copied = Date(timeIntervalSince1970: 1_790_000_000)
-        XCTAssertTrue(ProofReading.readInFull(modified: copied.addingTimeInterval(-60), copiedAt: copied))
+        XCTAssertTrue(ProofReading.readInFull(modified: copied.addingTimeInterval(-60), copiedAt: copied, always: true),
+                      "Switched back on, every original is read in full again.")
     }
 
     func testWhenSwitchedOnlyChangedOrUnknownOriginalsAreReadAgain() {
         let copied = Date(timeIntervalSince1970: 1_790_000_000)
-        XCTAssertFalse(ProofReading.readInFull(modified: copied.addingTimeInterval(-60), copiedAt: copied, always: false),
-                       "Unchanged since the copy: files and size are checked instead.")
+        XCTAssertFalse(ProofReading.readInFull(modified: copied.addingTimeInterval(-7_200), copiedAt: copied, always: false),
+                       "Unchanged since well before the copy: files and size are checked instead.")
+        XCTAssertTrue(ProofReading.readInFull(modified: copied.addingTimeInterval(-600), copiedAt: copied, always: false),
+                      "Changed while a long copy may still have been running: read again in full.")
         XCTAssertTrue(ProofReading.readInFull(modified: copied.addingTimeInterval(60), copiedAt: copied, always: false),
                       "Edited after the copy: read again in full.")
         XCTAssertTrue(ProofReading.readInFull(modified: nil, copiedAt: copied, always: false), "Unknown: read again in full.")

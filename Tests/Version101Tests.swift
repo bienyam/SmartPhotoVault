@@ -134,9 +134,9 @@ final class Version101Tests: XCTestCase {
         XCTAssertEqual(ProStore.freeArchiveBytes, 5_000_000_000, "The free archive allowance stays 5 GB.")
     }
 
-    /// Option B, as approved: exactly these five things are Pro. Anything new must be added here on purpose.
+    /// Option B, as approved, plus Make smaller (owner, 2026-11-30). Anything new must be added here on purpose.
     func testOnlyTheApprovedFeaturesArePro() {
-        XCTAssertEqual(ProFeature.allCases, [.smartPicks, .smartPro, .archiveGroups, .unlimitedArchive, .extraCheckIns])
+        XCTAssertEqual(ProFeature.allCases, [.smartPicks, .smartPro, .archiveGroups, .unlimitedArchive, .extraCheckIns, .makeSmaller])
     }
 
     /// The Pro page's "Always free" list, word for word. It must match the App Store description.
@@ -282,7 +282,7 @@ final class Version101Tests: XCTestCase {
             XCTAssertTrue(free.contains(word), "Always free should mention \(word)")
         }
         let paid = ProPlanLists.addedWithPro.map(\.text).joined(separator: " ").lowercased()
-        for word in ["smart picks", "without a limit", "archive groups", "daily or weekly", "smart pro"] {
+        for word in ["smart picks", "without a limit", "archive groups", "daily or weekly", "smart pro", "make archived videos smaller"] {
             XCTAssertTrue(paid.contains(word), "Added with Pro should mention \(word)")
         }
         XCTAssertFalse(free.contains("smart picks"))

@@ -22,6 +22,7 @@ enum ProPlanLists {
          ("Archive groups by event, trip and topic", "rectangle.stack"),
          ("Choose what to archive by album, place and size", "line.3.horizontal.decrease.circle"),
          ("Daily or weekly check-ins, space alerts and reminders before big events", "bell.badge"),
+         ("Make archived videos smaller: a smaller copy on this \(Device.name), the full size in your archive", "arrow.down.right.and.arrow.up.left"),
          ("Smart Pro on this \(Device.name): best shots with the reason, screenshots sorted by what they say, and photos already archived", "wand.and.stars")]
     }
 }

@@ -27,15 +27,19 @@ struct ArchiveProof: Sendable {
 
 /// When the check before removal reads an original again in full.
 enum ProofReading {
-    /// Owner, 2026-11-24: every original is read again in full. False reads again only originals that
-    /// may have changed since they were copied (Photos' modification date is later than the copy, or
-    /// unknown); unchanged ones are checked by their files and reported size, as right before the
-    /// delete. Waiting on the owner's yes (2026-11-30); flip only with it.
-    static let fullReadEveryTime = true
+    /// True reads every original again in full (the owner's 2026-11-24 rule). False (owner, 2026-11-30)
+    /// reads again only originals that may have changed since they were copied (Photos' modification
+    /// date is later than the copy, or unknown); unchanged ones are checked by their files and reported
+    /// size, as right before the delete. Edits always change the modification date, so they are caught.
+    static let fullReadEveryTime = false
+
+    /// The copy's date is when it finished; an edit made while a long copy was still running would be
+    /// earlier than that. Anything changed within this margin before it counts as changed.
+    static let margin: TimeInterval = 3_600
 
     static func readInFull(modified: Date?, copiedAt: Date, always: Bool = fullReadEveryTime) -> Bool {
         guard !always, let modified else { return true }
-        return modified > copiedAt
+        return modified > copiedAt.addingTimeInterval(-margin)
     }
 }
 
