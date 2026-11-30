@@ -1,0 +1,167 @@
+name: Promo capture (December 2026 ads)
+
+# Films the real 1.0.1 app on a seeded simulator library for the December ads (P1, P2, P3, H2).
+# This branch is release/1.0.1 plus capture tooling only (no app source changes).
+# Runs only on pushes to promo/** branches (or by hand). It never signs, uploads or touches App Store Connect.
+on:
+  push:
+    branches: ['promo/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promo-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      TEST_RUNNER_PROMO_CAPTURE: "1"
+      NOTES: build/promo-notes
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Gate - the app is exactly release/1.0.1
+        run: |
+          git fetch --no-tags --depth=200 origin release/1.0.1
+          if [ -n "$(git diff FETCH_HEAD HEAD -- Sources project.yml)" ]; then
+            echo "This branch changes Sources or project.yml; footage would not be the live app."; exit 1
+          fi
+          mkdir -p "$NOTES/logs"
+          git rev-parse HEAD FETCH_HEAD > "$NOTES/commits.txt"
+
+      - name: Tools
+        run: brew install xcodegen imagemagick ffmpeg exiftool
+
+      - name: Pick and boot a large iPhone
+        run: |
+          xcodegen generate
+          DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              for device in devices[runtime]:
+                  if re.fullmatch(r"iPhone (16|17|18) Pro", device["name"]):
+                      print(device["udid"]); sys.exit()
+          sys.exit("No iPhone Pro simulator")
+          ')"
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$DEVICE_ID" | tee "$NOTES/device.txt"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl status_bar "$DEVICE_ID" override --time '9:41' --dataNetwork wifi --wifiMode active \
+            --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
+          xcrun simctl ui "$DEVICE_ID" appearance light
+
+      - name: Build for testing
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project SmartPhotoVault.xcodeproj -scheme SmartPhotoVault \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO | grep -E "error:|BUILD|TEST BUILD" | tail -40
+
+      - name: Seed the photo library and a Files folder
+        run: |
+          chmod +x Scripts/promo/*.sh Scripts/promo/*.py
+          Scripts/promo/seed-library.sh "$DEVICE_ID" build/promo-media
+          xcrun simctl install "$DEVICE_ID" build/DerivedData/Build/Products/Debug-iphonesimulator/SmartPhotoVault.app
+          xcrun simctl privacy "$DEVICE_ID" grant photos com.bienyam.SmartPhotoVault || true
+          # The calendar is NOT granted: H2 films Apple's real calendar prompt.
+          # "On My iPhone > TidyAway Archive" for the P2 archive (no cloud sign-in on a runner).
+          xcrun simctl launch "$DEVICE_ID" com.apple.DocumentsApp || true
+          sleep 10
+          xcrun simctl terminate "$DEVICE_ID" com.apple.DocumentsApp || true
+          made=0
+          for d in "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data/Containers/Shared/AppGroup"/*; do
+            id=$(plutil -extract MCMMetadataIdentifier raw "$d/.com.apple.mobile_container_manager.metadata.plist" 2>/dev/null || true)
+            if [ "$id" = "group.com.apple.FileProvider.LocalStorage" ]; then
+              mkdir -p "$d/File Provider Storage/TidyAway Archive" && made=1
+              echo "Files folder: $d/File Provider Storage/TidyAway Archive"
+            fi
+          done
+          echo "files folder made: $made" | tee -a "$NOTES/setup.txt"
+
+      - name: Film the scenes
+        run: |
+          mkdir -p build/promo-clips
+          : > "$NOTES/clip-starts.txt"
+          disk() { # <label>
+            echo "$1 $(date -u +%FT%TZ) $(swift Scripts/promo/free-space.swift) df_kb=$(df -k "$HOME" | awk 'NR==2{print $4}') sim_data_kb=$(du -sk "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data" | cut -f1)" | tee -a "$NOTES/disk.txt"
+          }
+          run_scene() { # <test> <clip name or "-">
+            local test="$1" clip="$2" pid=""
+            if [ "$clip" != "-" ]; then
+              xcrun simctl io "$DEVICE_ID" recordVideo --codec=h264 --force "build/promo-clips/$clip.mp4" &
+              pid=$!
+              sleep 2
+              echo "$clip $(python3 -c 'import time; print(f"{time.time():.2f}")') $test" >> "$NOTES/clip-starts.txt"
+            fi
+            xcodebuild test-without-building -project SmartPhotoVault.xcodeproj -scheme SmartPhotoVault \
+              -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/DerivedData \
+              -only-testing:"SmartPhotoVaultUITests/PromoCaptureUITests/$test" \
+              -resultBundlePath "build/results/$test.xcresult" CODE_SIGNING_ALLOWED=NO > "$NOTES/logs/$test.log" 2>&1 || true
+            grep -E "^(MARK|NOTE) |error:|Test Case .*(passed|failed|skipped)" "$NOTES/logs/$test.log" | tail -60 || true
+            if [ -n "$pid" ]; then
+              sleep 1
+              kill -INT "$pid" || true
+              wait "$pid" || true
+            fi
+          }
+          run_scene test00Prepare                 -
+          run_scene testP3Scan                    p3-s2-freeup-scanning
+          run_scene testP1FreeUpLargeVideos       p1-freeup-large-videos-signoff
+          run_scene testP3DuplicatesSignOff       p3-s3-duplicates-signoff
+          run_scene testP2Places                  p2-archive-places-reference
+          run_scene testP2ArchiveAndGetBack       p2-archive-files-getback
+          # H2: a realistic free-space reading (about 6 GB free) while the check-in is planned.
+          disk before-fill
+          python3 Scripts/promo/fill-volume.py fill 6200000000 "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+          disk after-fill
+          run_scene testH2Prep                    -
+          run_scene testH2aCalendarEvent          h2-1-calendar-new-event
+          run_scene testH2CalendarCheckIns        h2-2-checkins-calendar-allow
+          run_scene testH2bCheckInBanner          h2-3-checkin-banner
+          disk before-unfill
+          python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+          run_scene testH2cLookAlikeSignOff       h2-4-look-alikes-signoff
+          # P1 measurement, not filmed: three large videos really deleted (they go to Recently Deleted).
+          sudo tmutil thinlocalsnapshots / 999999999999 4 || true
+          disk p1-before-delete
+          run_scene testP1Measure                 -
+          sleep 20
+          disk p1-after-delete
+          ls -la build/promo-clips
+
+      - name: Collect screenshots and notes
+        if: always()
+        run: |
+          cp build/promo-media/credits.csv "$NOTES/" || true
+          for r in build/results/*.xcresult; do
+            [ -d "$r" ] || continue
+            n=$(basename "$r" .xcresult)
+            xcrun xcresulttool export attachments --path "$r" --output-path "$NOTES/$n" || true
+          done
+          for f in build/promo-clips/*.mp4; do
+            [ -f "$f" ] || continue
+            echo "$(basename "$f") $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")" >> "$NOTES/durations.txt"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promo-dec2026-clips
+          path: build/promo-clips
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: promo-dec2026-notes
+          path: build/promo-notes
+          retention-days: 30
