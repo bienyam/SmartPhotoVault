@@ -67,6 +67,10 @@ struct ArchivedRemovalView: View {
     @State private var readBytes: Int64 = 0
     /// Bringing one copy back and checking it against its original. Removal waits for it.
     @State private var test = RestoreTest.notYet
+    /// The test restore, started alongside the check so nobody waits for it afterwards.
+    @State private var testTask: Task<Void, Never>?
+    /// The copies the passed test brought back.
+    @State private var testedIDs: [String] = []
     /// What removal is doing right now, with a count, so a long step never looks stuck.
     @State private var phase: String?
     @State private var phaseDone = 0
@@ -172,11 +176,13 @@ struct ArchivedRemovalView: View {
             RescueResultView(result: $0, note: "Look at your copies in \(done.place) before you empty Recently Deleted. Until then, the originals can still be recovered there for 30 days.")
         }
         .task(id: round) { await check() }
+        .onDisappear { testTask?.cancel() }
     }
 
     /// Checks every copy, a few at a time. Only confirmed copies may have their originals deleted.
     private func check() async {
         let candidates = done.removable
+        let started = Date()
         checking = true
         agreed = false
         test = .notYet
@@ -200,6 +206,10 @@ struct ArchivedRemovalView: View {
             // The Wi-Fi check needs a moment to learn the connection.
             try? await Task.sleep(nanoseconds: 800_000_000)
         }
+        // Bring one back while the rest is checked: it only counts if its copy is confirmed too.
+        testTask?.cancel()
+        let early = RestoreTestChoice.records(from: candidates.compactMap { done.copies[$0.id] })
+        if !early.isEmpty { testTask = Task { await bringOneBack(early) } }
         var exact: [ArchiveProof] = []
         var kept: [Staying] = []
         let network = wifi
@@ -241,11 +251,12 @@ struct ArchivedRemovalView: View {
         guard !Task.isCancelled else { return }
         // A copy that is confirmed but kept where the person can't see it (OneDrive's hidden app folder
         // in work and school accounts) is not enough: its original stays.
-        try? InventoryStore.openDefault().log("Checked \(candidates.count) archive copies before removal: \(exact.count) confirmed, \(kept.count) kept on this \(Device.name).")
+        try? InventoryStore.openDefault().log("Checked \(candidates.count) archive copies before removal: \(exact.count) confirmed, \(kept.count) kept on this \(Device.name). Took \(RemovalTiming.seconds(since: started)), read \(progress.bytes.fileSize).")
         proofs = exact
         staying = kept
         checkedAt = Date()
         checking = false
+        dropTestIfUnproven()
     }
 
     /// The four checks, ticked as they pass.
@@ -300,9 +311,18 @@ struct ArchivedRemovalView: View {
 
     /// Downloads the smallest confirmed copy and compares it with its original's fingerprint. When the
     /// set holds Live Photos or edited photos, the smallest of those is brought back too, every file of it.
-    private func bringOneBack() async {
-        let chosen = RestoreTestChoice.records(from: proofs.map(\.record))
+    /// A test only counts for copies that were confirmed. One that started early, on a copy the check
+    /// then kept back, is set aside and offered again on the confirmed ones.
+    private func dropTestIfUnproven() {
+        guard !checking, tested else { return }
+        let proven = Set(proofs.map(\.record.id))
+        if !testedIDs.allSatisfy(proven.contains) { test = .notYet; testedIDs = [] }
+    }
+
+    private func bringOneBack(_ records: [ArchivedRecord]? = nil) async {
+        let chosen = records ?? RestoreTestChoice.records(from: proofs.map(\.record))
         guard let first = chosen.first else { return }
+        let started = Date()
         test = .running
         do {
             for record in chosen {
@@ -310,14 +330,20 @@ struct ArchivedRemovalView: View {
                 for url in urls { try? FileManager.default.removeItem(at: url) }
                 guard urls.count == record.files.count else { throw ArchiveError.verification }
             }
+            guard !Task.isCancelled else { return }
+            testedIDs = chosen.map(\.id)
+            let took = RemovalTiming.seconds(since: started)
             if chosen.count > 1 {
                 test = .passedTwo(first.name, chosen[1].name)
-                try? InventoryStore.openDefault().log("Two test restores from \(done.place) matched their originals.")
+                try? InventoryStore.openDefault().log("Two test restores from \(done.place) matched their originals. Took \(took).")
             } else {
                 test = .passed(first.name)
-                try? InventoryStore.openDefault().log("Test restore from \(done.place) matched its original.")
+                try? InventoryStore.openDefault().log("Test restore from \(done.place) matched its original. Took \(took).")
             }
+            dropTestIfUnproven()
         } catch {
+            // A new check cancels a test that is still running and starts its own.
+            guard !Task.isCancelled else { return }
             test = .failed("Couldn't bring it back: \(error.localizedDescription) Your originals stay until this works.")
         }
     }
@@ -336,6 +362,7 @@ struct ArchivedRemovalView: View {
         message = nil
         Task {
             // One last look at every copy and original, six at a time. If anything changed, nothing is removed.
+            var lap = Date()
             show("Checking each copy once more", total: approved.count)
             let network = wifi
             var failed = false
@@ -362,11 +389,14 @@ struct ArchivedRemovalView: View {
                 round += 1
                 return
             }
+            let rechecked = RemovalTiming.seconds(since: lap)
+            lap = Date()
             // Small pictures for Get back, kept on this iPhone before the originals go.
             show("Saving small pictures for Get back", total: approved.count)
             await ArchiveThumbnails.remember(approved.map(\.photoID)) { done, _ in
                 await MainActor.run { phaseDone = done }
             }
+            try? InventoryStore.openDefault().log("Before removal: last check of \(approved.count) copies took \(rechecked), saving small pictures took \(RemovalTiming.seconds(since: lap)).")
             show("Waiting for Apple to ask you to confirm", total: 0)
             let outcome = await model.removeItems(approved.map(\.photoID), bytes: approvedBytes, from: "items archived to \(done.place)")
             phase = nil
@@ -380,6 +410,14 @@ struct ArchivedRemovalView: View {
             case .blocked(let reason): message = reason
             }
         }
+    }
+}
+
+/// Durations for the Activity log, so slow steps can be found on a real phone.
+enum RemovalTiming {
+    static func seconds(since start: Date, now: Date = .now) -> String {
+        let elapsed = max(0, now.timeIntervalSince(start))
+        return elapsed < 10 ? String(format: "%.1f s", elapsed) : "\(Int(elapsed.rounded())) s"
     }
 }
 
