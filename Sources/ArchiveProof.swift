@@ -25,6 +25,20 @@ struct ArchiveProof: Sendable {
     var originalSize: Int64? = nil
 }
 
+/// When the check before removal reads an original again in full.
+enum ProofReading {
+    /// Owner, 2026-11-24: every original is read again in full. False reads again only originals that
+    /// may have changed since they were copied (Photos' modification date is later than the copy, or
+    /// unknown); unchanged ones are checked by their files and reported size, as right before the
+    /// delete. Waiting on the owner's yes (2026-11-30); flip only with it.
+    static let fullReadEveryTime = true
+
+    static func readInFull(modified: Date?, copiedAt: Date, always: Bool = fullReadEveryTime) -> Bool {
+        guard !always, let modified else { return true }
+        return modified > copiedAt
+    }
+}
+
 /// Why an original stays on the iPhone.
 enum ArchiveProofError: LocalizedError, Equatable {
     case notRecorded, copyMissing, copyDiffers, notUploaded, notConfirmable, originalChanged, changedSinceCheck, editChanged
@@ -70,8 +84,9 @@ enum ArchiveProver {
             // A single file (owner, 2026-11-24): the original must still be that one file and nothing
             // more, and reading it again in full must give the recorded fingerprint. A photo or video
             // edited after it was copied fails here, so its edit is never deleted with it.
+            let full = ProofReading.readInFull(modified: modified, copiedAt: record.date)
             let size = try await reading { cancelled in
-                try sameOriginal(photoID, as: record, readInFull: true, cancelled: cancelled, progress: progress)
+                try sameOriginal(photoID, as: record, readInFull: full, cancelled: cancelled, progress: progress)
             }
             return ArchiveProof(photoID: photoID, record: record, copy: stamp, originalModified: modified, originalSize: size)
         }
