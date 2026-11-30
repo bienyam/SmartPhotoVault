@@ -293,7 +293,7 @@ struct DuplicatesListView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 InfoButton(title: "Duplicates",
-                           text: "Exact duplicates match byte for byte, including Live Photo motion and edits. In each set the copy that stays is shown first with a lock and \"Keeping this one\"; it can't be selected, and Select all never includes it. Favorites are kept too. Every copy is checked again just before removal.")
+                           text: "Exact duplicates are identical files, including Live Photo motion and edits. In each set the copy that stays is shown first with a lock and \"Keeping this one\"; it can't be selected, and Select all never includes it. Favorites are kept too. Every copy is checked again just before removal.")
             }
             if !extras.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {

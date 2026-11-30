@@ -5,10 +5,22 @@ import SwiftUI
 enum RecentRemovals {
     private static let key = "recentRemovals"
 
-    static func add(_ bytes: Int64, now: Date = .now, store: UserDefaults = .standard) {
+    /// Apple keeps deleted items for up to this long before deleting them for good.
+    static let keptFor: TimeInterval = 30 * 86_400
+
+    /// What TidyAway moved there and hasn't been emptied since.
+    struct Waiting: Equatable {
+        let bytes: Int64
+        /// Nil when some batches were saved before TidyAway counted items.
+        let items: Int?
+        /// When Apple deletes the oldest of these by itself, at the latest.
+        let oldestClears: Date
+    }
+
+    static func add(_ bytes: Int64, count: Int = 0, now: Date = .now, store: UserDefaults = .standard) {
         guard bytes > 0 else { return }
         var entries = recent(now: now, store: store)
-        entries.append([now.timeIntervalSince1970, Double(bytes)])
+        entries.append(count > 0 ? [now.timeIntervalSince1970, Double(bytes), Double(count)] : [now.timeIntervalSince1970, Double(bytes)])
         store.set(entries, forKey: key)
     }
 
@@ -17,9 +29,24 @@ enum RecentRemovals {
         Int64(recent(now: now, store: store).reduce(0) { $0 + $1[1] })
     }
 
+    /// Size, count and the date the oldest clears by itself, or nil when nothing is waiting.
+    static func waiting(now: Date = .now, store: UserDefaults = .standard) -> Waiting? {
+        let entries = recent(now: now, store: store)
+        guard let oldest = entries.map({ $0[0] }).min() else { return nil }
+        let counted = entries.allSatisfy { $0.count >= 3 }
+        return Waiting(bytes: Int64(entries.reduce(0) { $0 + $1[1] }),
+                       items: counted ? Int(entries.reduce(0) { $0 + $1[2] }) : nil,
+                       oldestClears: Date(timeIntervalSince1970: oldest + keptFor))
+    }
+
+    /// The album was emptied: space came back after the guide was opened.
+    static func clear(store: UserDefaults = .standard) {
+        store.removeObject(forKey: key)
+    }
+
     private static func recent(now: Date, store: UserDefaults) -> [[Double]] {
-        let cutoff = now.addingTimeInterval(-30 * 86_400).timeIntervalSince1970
-        return (store.array(forKey: key) as? [[Double]] ?? []).filter { $0.count == 2 && $0[0] >= cutoff }
+        let cutoff = now.addingTimeInterval(-keptFor).timeIntervalSince1970
+        return (store.array(forKey: key) as? [[Double]] ?? []).filter { $0.count >= 2 && $0[0] >= cutoff }
     }
 }
 
@@ -67,9 +94,18 @@ struct RecentlyDeletedSteps: View {
     }
 }
 
-/// The first easy win on Free up.
+/// The first easy win on Free up. When TidyAway moved items there, it shows how much and when the
+/// oldest clears by itself, with a button to empty it now. iOS doesn't let apps read that album, so
+/// these numbers are TidyAway's own record of what it deleted.
 struct RecentlyDeletedCard: View {
     let open: () -> Void
+    var waiting: RecentRemovals.Waiting? = RecentRemovals.waiting()
+
+    /// "3.2 GB (412 items)", or the size alone for batches saved before items were counted.
+    static func amount(_ waiting: RecentRemovals.Waiting) -> String {
+        guard let items = waiting.items else { return waiting.bytes.fileSize }
+        return "\(waiting.bytes.fileSize) (\(items.formatted()) \(items == 1 ? "item" : "items"))"
+    }
 
     var body: some View {
         Button(action: open) {
@@ -80,8 +116,21 @@ struct RecentlyDeletedCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Easy win: empty Recently Deleted").font(.headline)
-                    Text("Deleted photos still use space for up to 30 days.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    if let waiting {
+                        Text("TidyAway moved \(Self.amount(waiting)) there. They still use space.")
+                            .font(.subheadline)
+                        Text("Apple deletes the oldest for good by \(waiting.oldestClears.formatted(.dateTime.month(.abbreviated).day())).")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Text("Empty it now")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Color.white)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Brand.primary, in: Capsule())
+                            .padding(.top, 6)
+                    } else {
+                        Text("Deleted photos still use space for up to 30 days.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -117,8 +166,8 @@ struct RecentlyDeletedGuide: View {
                         .accessibilityAddTraits(.isHeader)
                     Text("Photos you delete wait here for up to 30 days and still use space. \(Device.name) doesn't let apps open or empty this album, so here is the quickest way. It takes about a minute.")
                         .foregroundStyle(.secondary)
-                    if RecentRemovals.bytes() > 0 {
-                        Label("TidyAway moved about \(RecentRemovals.bytes().fileSize) there in the last 30 days.", systemImage: "info.circle")
+                    if let waiting = RecentRemovals.waiting() {
+                        Label("TidyAway moved \(RecentlyDeletedCard.amount(waiting)) there in the last 30 days.", systemImage: "info.circle")
                             .font(.subheadline)
                     }
                     if measured { resultCard }
@@ -198,5 +247,7 @@ struct RecentlyDeletedGuide: View {
         guard let free = DeviceStorage.current()?.available else { return }
         now = free
         measured = true
+        // Space came back, so the album was emptied: TidyAway's record of what was waiting starts over.
+        if gained != nil { RecentRemovals.clear() }
     }
 }

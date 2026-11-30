@@ -251,7 +251,7 @@ struct ArchivedRemovalView: View {
     /// The four checks, ticked as they pass.
     @ViewBuilder
     private var checklist: some View {
-        check(true, "Copied, byte for byte",
+        check(true, "Copied and checked",
               "\(proofs.count) of \(total): each copy is there and the same size as its original")
         VStack(alignment: .leading, spacing: 4) {
             check(true, "Where they are", done.place)
