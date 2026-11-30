@@ -214,6 +214,21 @@ enum ArchiveProver {
         return CopyStamp(bytes: file.bytes, modified: nil, checksum: hash)
     }
 
+    /// True when every file of this copy is still where it was saved, at its recorded size (and, where
+    /// the service reports one, its recorded fingerprint). Checked on the copy that stays before an
+    /// extra copy of the same item is deleted.
+    static func stillThere(_ record: ArchivedRecord) async -> Bool {
+        let wifi = ArchiveWiFi()
+        if record.viaHomeServer {
+            // The Wi-Fi check needs a moment to learn the connection.
+            try? await Task.sleep(nanoseconds: 800_000_000)
+        }
+        for file in record.files {
+            guard (try? await currentStamp(file, wifi: wifi)) != nil else { return false }
+        }
+        return true
+    }
+
     static func fingerprint(of record: ArchivedRecord) -> ArchiveFingerprint {
         ArchiveFingerprint(bytes: record.bytes, digest: record.digest.lowercased())
     }

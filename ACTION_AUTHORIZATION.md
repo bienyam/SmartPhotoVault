@@ -30,11 +30,29 @@ Used on every Apple Photos deletion from the Free up tab. The checkbox line is s
 - "Select all" is allowed, but nothing is ever pre-selected: the user taps to select. Favorites can't be selected, one copy of each duplicate group is always kept, and bursts stay review-only.
 - After deletion, say items were moved to Recently Deleted and that space returns once it is emptied. Never say "freed" before then.
 
-### Archive destinations are write-only
+### Archive destinations: add only, plus extra copies the person picks
 
-Shown on the Archive screen and in its sign-off:
+Changed by the owner 2026-11-29 (was "never deletes or changes anything there"). Shown on the Archive screen:
 
-> TidyAway only adds copies to your archive. It never deletes or changes anything there, by design.
+> TidyAway only adds copies to your archive. It never changes anything there, and deletes there only extra copies of the same item that you pick in Get back › Duplicate copies, always keeping one.
+
+### Delete extra archive copies (Get back › Duplicate copies, pending counsel)
+
+Offered only for an original archived more than once. The first copy made always stays and can't be selected; nothing is pre-selected. Before each extra copy goes, TidyAway checks the copy that stays is still there; if it can't, the extra stays.
+
+Checkbox line:
+
+> I understand one copy of each stays and the extras are deleted where they're archived.
+
+Full text behind (i):
+
+> I authorize TidyAway to delete [count] extra copies from the places they are archived. One copy of each item always stays, and TidyAway checks that it is still there before each extra copy goes; if it can't, that extra copy stays too. Google Drive, OneDrive and Dropbox move deleted copies to their bin, where they can usually be restored for about 30 days. Copies in a Files folder, on a drive or on a home server are deleted for good. Nothing in Apple Photos changes.
+
+Button **Delete [count] extra copies**.
+
+### Copying something already archived
+
+Before a copy, items already archived (same Photos item, or same original fingerprint) are named with where and when. **Skip these** removes them; copying them again needs the **Copy them again anyway** switch on, then the usual sign-off.
 
 ### Copy to cloud storage
 

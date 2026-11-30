@@ -18,7 +18,8 @@ Plan: `TidyAway_Simplify_Plan.html`. All ★ recommendations approved:
 - Storage cost analysis is removed entirely (owner, 2026-11-21): no bill calculator, cost wizard or saved comparisons.
 - Free: scan, all cleanup, restore, Activity, first 5 GB of archiving. Pro ($7.99 a month, about $24.99 a year, or $39.99 lifetime, Family Sharing on): see the product vision below. Prompt only quietly under More and inline when an archive passes 5 GB.
 - Archive destinations in order: drive plugged into the iPhone (format/read-only/space checks, NTFS explained, iOS 18 Files Erase → ExFAT), Google Drive via Google sign-in with the `drive.file` scope, then a free "TidyAway Receiver" desktop app (Windows first) paired by a 6-digit code. NAS only via Files "Connect to Server" for now. No storage brand recommendations, one neutral (i) tip.
-- Archive destinations are write-only: TidyAway never deletes or changes anything there.
+- Archive destinations are add-only, with one exception (owner, 2026-11-29): Get back › Duplicate copies may delete extra copies of an item archived more than once, only ones the person picks, after a sign-off, always keeping the first copy and checking it is still there first. Cloud copies go to the service's bin; folder and drive copies are deleted for good. TidyAway never changes a copy.
+- Before copying, already-archived items are flagged (same Photos item or same fingerprint): skip them, or switch on "Copy them again anyway".
 
 ## Product vision (approved by the owner 2026-11-21)
 Doc: `TidyAway_Vision.html`. Promise: "One scan finds the junk you didn't know you were keeping. One tap clears it, safely." All 7 ★ decisions approved:

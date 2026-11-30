@@ -618,6 +618,15 @@ enum OneDriveClient {
         guard let size = item.size, item.file != nil else { throw ArchiveProofError.copyMissing }
         return CloudStoredFile(bytes: size, hash: item.file?.hashes?.quickXorHash)
     }
+
+    /// Moves an extra archive copy to the OneDrive recycle bin. Already gone counts as done.
+    static func delete(_ fileID: String, token: String) async throws {
+        var request = URLRequest(url: URL(string: "https://graph.microsoft.com/v1.0/me/drive/items/\(fileID)")!)
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (status, _) = try await CloudArchive.send(request, service: .oneDrive)
+        guard status == 204 || status == 200 || status == 404 else { throw CloudError.server("OneDrive", status) }
+    }
 }
 
 enum DropboxClient {
@@ -698,6 +707,18 @@ enum DropboxClient {
         let item = try JSONDecoder().decode(Metadata.self, from: data)
         guard item.tag == "file", let size = item.size else { throw ArchiveProofError.copyMissing }
         return CloudStoredFile(bytes: size, hash: item.content_hash)
+    }
+
+    /// Deletes an extra archive copy; Dropbox keeps deleted files restorable for a while. Already gone
+    /// (Dropbox answers 409 with path_lookup/not_found) counts as done.
+    static func delete(_ fileID: String, token: String) async throws {
+        var request = URLRequest(url: URL(string: "https://api.dropboxapi.com/2/files/delete_v2")!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (status, data) = try await CloudArchive.send(request, body: try JSONSerialization.data(withJSONObject: ["path": fileID]), service: .dropbox)
+        if status == 409, String(decoding: data, as: UTF8.self).contains("not_found") { return }
+        guard status == 200 else { throw CloudError.server("Dropbox", status) }
     }
 
     static func accountEmail(token: String) async -> String? {
