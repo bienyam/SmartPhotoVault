@@ -238,6 +238,22 @@ struct StorageCheckupView: View {
                             .font(.subheadline).foregroundStyle(Brand.muted)
                             .accessibilityIdentifier("checkup-finished")
                     }
+                    NavigationLink { LargeFilesView() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "folder.badge.questionmark").font(.title3).foregroundStyle(Brand.primary)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Large files in Files").font(.headline).foregroundStyle(Brand.ink)
+                                Text("Find the biggest files in a folder you choose").font(.footnote).foregroundStyle(Brand.muted)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").foregroundStyle(Brand.muted).accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .homeCard()
+                    .accessibilityIdentifier("checkup-large-files")
                     FreeSpaceTrendCard(points: trend)
                     Text("System Data is space \(Device.name) manages itself. No app can clear it.")
                         .font(.footnote).foregroundStyle(Brand.muted)
