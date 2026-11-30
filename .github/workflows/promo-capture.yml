@@ -119,11 +119,12 @@ jobs:
           run_scene testP3DuplicatesSignOff       p3-s3-duplicates-signoff
           run_scene testP2Places                  p2-archive-places-reference
           run_scene testP2ArchiveAndGetBack       p2-archive-files-getback
+          # H2 prep first (installing the test runner on a nearly full disk failed in run 1).
+          run_scene testH2Prep                    -
           # H2: a realistic free-space reading (about 6 GB free) while the check-in is planned.
           disk before-fill
           python3 Scripts/promo/fill-volume.py fill 6200000000 "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
           disk after-fill
-          run_scene testH2Prep                    -
           run_scene testH2aCalendarEvent          h2-1-calendar-new-event
           run_scene testH2CalendarCheckIns        h2-2-checkins-calendar-allow
           run_scene testH2bCheckInBanner          h2-3-checkin-banner

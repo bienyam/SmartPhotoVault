@@ -295,8 +295,8 @@ final class PromoCaptureUITests: XCTestCase {
             if choice.waitForExistence(timeout: 4) { choice.tap() } else { note("no \(ordinal(day)) in the menu") }
         } else { note("missing checkins-day") }
         pause(1)
-        // Time: now + 6 minutes. The reminder 3 days before an event 3 days away is planned for today at this time.
-        let when = Date().addingTimeInterval(6 * 60)
+        // Time: now + 10 minutes (the disk fill, the Calendar take and the Check-ins take run in between). The reminder 3 days before an event 3 days away is planned for today at this time.
+        let when = Date().addingTimeInterval(10 * 60)
         setTime(to: when)
         pause(1)
         keep("h2-prep-settings")
@@ -342,7 +342,7 @@ final class PromoCaptureUITests: XCTestCase {
         let formatter = DateFormatter()
         formatter.dateFormat = "MMM d, yyyy"
         let wanted = formatter.string(from: target)
-        let starts = cal.buttons.containing(NSPredicate(format: "label CONTAINS %@", wanted)).firstMatch
+        let starts = cal.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", wanted)).firstMatch
         note("start date shows \(wanted): \(starts.exists)")
         if let save = firstHittable(cal, ["Add", "Done", "Save"], timeout: 4) { save.tap() } else { note("no save button") }
         mark("h2a-saved")
@@ -436,11 +436,10 @@ final class PromoCaptureUITests: XCTestCase {
         launch(pro: true)
         waitForResults()
         pause(2)
-        tapIfPresent("freeup-smart")
-        pause(1.5)
+        // The row sits on the "For you" list Free up opens with (the pill tap landed on another row in run 1).
         let row = app.buttons["smart-look-alike"]
-        guard row.waitForExistence(timeout: 20) else { note("missing smart-look-alike"); keep("h2c-no-look-alikes"); return }
         reveal(row)
+        guard row.waitForExistence(timeout: 20) else { note("missing smart-look-alike"); keep("h2c-no-look-alikes"); return }
         pause(1)
         mark("h2c-tap-look-alikes")
         row.tap()
