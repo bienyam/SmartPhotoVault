@@ -35,8 +35,8 @@ final class ArchiveDuplicatesTests: XCTestCase {
         let saved = [record("a", photo: "p1", digest: "abc", day: 0), record("b", photo: "p9", digest: "fff", bytes: 42, day: 1)]
         let items = [
             ArchiveItem(id: "p1", name: "one", source: .photo("p1", expected: nil)),
-            ArchiveItem(id: "p2", name: "copy of nine", source: .photo("p2", expected: ArchiveFingerprint(bytes: 42, digest: "FFF"))),
-            ArchiveItem(id: "p3", name: "new", source: .photo("p3", expected: ArchiveFingerprint(bytes: 7, digest: "zzz"))),
+            ArchiveItem(id: "p2", name: "copy of nine", source: .photo("p2", expected: ResourceFingerprint(type: 1, digest: "FFF", bytes: 42))),
+            ArchiveItem(id: "p3", name: "new", source: .photo("p3", expected: ResourceFingerprint(type: 1, digest: "zzz", bytes: 7))),
             ArchiveItem(id: "file", name: "doc.pdf", source: .file(URL(fileURLWithPath: "/tmp/doc.pdf")))
         ]
         let found = ArchiveRepeats.find(items, in: saved)
