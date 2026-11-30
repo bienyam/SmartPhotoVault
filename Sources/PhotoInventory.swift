@@ -52,8 +52,9 @@ final class DashboardModel: ObservableObject {
     private let scanner = DuplicateScanner()
     private var scanTask: Task<Void, Never>?
     private var changeObserver: LibraryChangeObserver?
-    /// Our own deletions also trigger Photos' change notice; those are already reflected in the results.
-    private var ownChanges = 0
+    /// Items TidyAway deleted itself, until Photos' change notice for them arrives. Only used to tell
+    /// the Activity log apart from items deleted elsewhere; the results drop both the same way.
+    private var ownDeletions: Set<String> = []
     /// Items deleted while a check is still running, left out of its final results.
     private var deletedDuringScan: Set<String> = []
     private var partialDate = Date()
@@ -73,17 +74,51 @@ final class DashboardModel: ObservableObject {
 
     private func startObserving() {
         guard changeObserver == nil else { return }
-        changeObserver = LibraryChangeObserver { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, !self.isDemo else { return }
-                if self.ownChanges > 0 {
-                    self.ownChanges -= 1
-                    return
-                }
-                // Keep the results: wiping them forced a full rescan after every edit in Photos.
-                if self.snapshot != nil { self.libraryChanged = true }
+        changeObserver = LibraryChangeObserver { [weak self] removed, otherChanges in
+            Task { @MainActor [weak self] in self?.libraryDidChange(removed: removed, otherChanges: otherChanges) }
+        }
+    }
+
+    /// Photos' own change notice is the one source of truth for what left the library: deleted by
+    /// TidyAway, in the Photos app, or on another device through iCloud Photos. Every list reads the
+    /// saved results, so dropping the items here updates Free up, Duplicates and Archive together.
+    func libraryDidChange(removed: Set<String>, otherChanges: Bool) {
+        guard !isDemo else { return }
+        if !removed.isEmpty {
+            let elsewhere = removed.subtracting(ownDeletions)
+            ownDeletions.subtract(removed)
+            let dropped = forget(removed)
+            let outside = dropped.intersection(elsewhere).count
+            if outside > 0 {
+                try? store?.log("\(outside) item(s) were deleted outside TidyAway and were taken out of the results.")
+                activity = (try? store?.activity()) ?? activity
             }
         }
+        // New or edited items: keep the results (wiping them forced a full rescan after every edit in
+        // Photos) and offer a fresh check.
+        if otherChanges, snapshot != nil { libraryChanged = true }
+    }
+
+    /// Takes items out of the results and saves them. Returns the ones the results held.
+    @discardableResult
+    private func forget(_ ids: Set<String>) -> Set<String> {
+        if isScanning {
+            // People can act on early results; the rest of the check keeps going and leaves these out.
+            deletedDuringScan.formUnion(ids)
+            if let rescue {
+                let held = ids.intersection(rescue.snapshot.assets.map(\.id))
+                if !held.isEmpty { self.rescue = rescue.removing(held) }
+                return held
+            }
+            return []
+        }
+        guard let current = snapshot else { return [] }
+        let held = ids.intersection(current.assets.map(\.id))
+        guard !held.isEmpty else { return [] }
+        let updated = current.removing(held)
+        snapshot = updated
+        try? store?.save(updated)
+        return held
     }
 
     func startDuplicateScan() {
@@ -159,25 +194,18 @@ final class DashboardModel: ObservableObject {
             return blocked(operation, "An item changed since the scan, so nothing was removed. Refresh and try again.")
         }
         do {
-            ownChanges += 1
+            ownDeletions.formUnion(ids)
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.deleteAssets(targets)
             }
             try? store?.log("Operation \(operation) finished: \(ids.count) item(s) moved to Recently Deleted.")
-            RecentRemovals.add(bytes)
+            RecentRemovals.add(bytes, count: ids.count)
             RatingPrompt.noteCompletion()
-            if isScanning {
-                // People can act on early results; the rest of the check keeps going.
-                deletedDuringScan.formUnion(ids)
-                if let rescue { self.rescue = rescue.removing(Set(ids)) }
-            } else if let current = snapshot {
-                let updated = current.removing(Set(ids))
-                snapshot = updated
-                try? store?.save(updated)
-            }
+            // Right away, not waiting for Photos' notice; when it arrives it finds nothing left to drop.
+            forget(Set(ids))
             return .removed(count: ids.count, bytes: bytes)
         } catch {
-            ownChanges = max(0, ownChanges - 1)
+            ownDeletions.subtract(ids)
             if (error as NSError).code == PHPhotosError.userCancelled.rawValue {
                 try? store?.log("Operation \(operation) cancelled at Apple's confirmation. Nothing was removed.")
                 return .cancelled
@@ -336,14 +364,49 @@ final class DashboardModel: ObservableObject {
     }
 }
 
+/// Watches the whole library and reports which items left it, whoever removed them, plus whether
+/// anything else changed (new items, edits). Photos calls it on a background queue.
 private final class LibraryChangeObserver: NSObject, PHPhotoLibraryChangeObserver {
-    let changed: () -> Void
-    init(changed: @escaping () -> Void) {
+    let changed: (_ removed: Set<String>, _ otherChanges: Bool) -> Void
+    private let lock = NSLock()
+    private var watched: PHFetchResult<PHAsset>
+
+    init(changed: @escaping (_ removed: Set<String>, _ otherChanges: Bool) -> Void) {
         self.changed = changed
+        watched = PHAsset.fetchAssets(with: nil)
         super.init()
         PHPhotoLibrary.shared().register(self)
     }
     deinit { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
-    func photoLibraryDidChange(_ changeInstance: PHChange) { changed() }
+
+    func photoLibraryDidChange(_ changeInstance: PHChange) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let details = changeInstance.changeDetails(for: watched) else { return }
+        let before = watched
+        watched = details.fetchResultAfterChanges
+        let removed: Set<String>
+        if details.hasIncrementalChanges {
+            removed = Set(details.removedObjects.map(\.localIdentifier))
+        } else {
+            // Photos sometimes reports a change without the list of what went: compare both sides.
+            removed = LibraryDiff.removed(before: Self.ids(before), after: Self.ids(watched))
+        }
+        let other = !details.hasIncrementalChanges || !details.insertedObjects.isEmpty || !details.changedObjects.isEmpty
+        changed(removed, other)
+    }
+
+    private static func ids(_ result: PHFetchResult<PHAsset>) -> [String] {
+        var ids: [String] = []
+        ids.reserveCapacity(result.count)
+        result.enumerateObjects { asset, _, _ in ids.append(asset.localIdentifier) }
+        return ids
+    }
 }
 
+/// What left the library between two looks at it.
+enum LibraryDiff {
+    static func removed(before: [String], after: [String]) -> Set<String> {
+        Set(before).subtracting(after)
+    }
+}
