@@ -5,6 +5,7 @@ Design (source of truth): `mockups/next-version-memories/index.html`, `reports/n
 
 ## Decisions in force (plan ★ defaults, easy to change)
 Memories is the 4th tab, second in the bar; Free up stays the launch tab. No child face matching (album or hand-pick; "Find them for me" is a Coming later stub). Two children → saved once under `Family/`. Plain folder titles, date only on a clash. Sign-off on every Save and Bring back. Protected is TidyAway-only. Free: one child, this year's best, 5 GB. iOS 17. Backups hold names, birthdays, events, milestones, never face data. No place names, no music. 1.0.x copies show as Saved where they are.
+Phase 1 groundwork (Memories tab second in the bar, Years, status marks): draft PR #107, held until decision #1 and Phase 0 are in.
 Open: decision #1 (full Phase 1, or "Family archive by year" 1.1 with the Vault in 1.2). Phase 1 screens wait for it.
 
 ## Phase 0
@@ -21,8 +22,11 @@ Open: decision #1 (full Phase 1, or "Family archive by year" 1.1 with the Vault 
 - Mockup note on the Event screen mentions place names ("Pine Lake"); the ★ decision is no place names, so events are named by moment or date.
 - Engine PR #103 is a pure move. Per-item folders (spec 4.2) follow in a separate PR once the device test is back, so the risky extraction stays reviewable on its own.
 - Bring back does not yet set the capture date on the new Photos item; device test step 5 decides whether Phase 1 must.
+- The mockup has no "N on your iPhone · N saved" line (spec 4.5); the build follows the mockup: a counts card (On phone / Both / Saved) plus "N items are only on this iPhone. Save them and they are safe on your own drive." Year cards show one chip: where most of the year is.
+- Mockup's "Saved" text colour (#186642) is not a Brand role; the build uses `Brand.safe`. New Brand roles for marks drawn over photos: `photoGlass`, `onPhotoGlass`, `savedBadge`, `shield`.
 - Mockup note on Make room says its sign-off sentence is shorter than 1.0.1's; the build uses `ACTION_AUTHORIZATION.md` wording only.
 
 ## Log
 - 2026-12-01: branch cut, design files copied into `reports/` and `mockups/`, device-test checklist written.
 - 2026-12-01: PRs #103 (engine), #104 (database), #105 (protected), #106 (bring back re-link) opened into `memories/1.1`; waiting for CI.
+- 2026-12-01: CI runs one macOS job at a time (30 to 50 min each), so the PRs are queued. #103's release build passed. Draft #107 (Phase 1 groundwork) opened.
