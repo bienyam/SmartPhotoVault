@@ -146,7 +146,7 @@ rm -f "$OUT"/lib/table-*.jpg
 mk_clip() { # <photo> <seconds> <out> <days-ago>
   ffmpeg -loglevel error -y -loop 1 -i "$1" -t "$2" \
     -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0008,1.15)':d=1:s=1080x1920:fps=30,format=yuv420p" \
-    -c:v libx264 -preset veryfast -b:v 12M -metadata creation_time="$(date -u -v-"$4"d +%Y-%m-%dT%H:%M:%SZ)" "$3"
+    -c:v libx264 -preset ultrafast -b:v 12M -metadata creation_time="$(date -u -v-"$4"d +%Y-%m-%dT%H:%M:%SZ)" "$3"
 }
 mk_clip "$OUT/lib/beach-1.jpg"    20 "$OUT/clips/clip-beach.mov"  12
 mk_clip "$OUT/lib/dog-1.jpg"      15 "$OUT/clips/clip-dog.mov"     4

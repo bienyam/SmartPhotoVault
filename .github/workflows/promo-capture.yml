@@ -18,7 +18,7 @@ concurrency:
 jobs:
   capture:
     runs-on: macos-26
-    timeout-minutes: 150
+    timeout-minutes: 300
     env:
       TEST_RUNNER_PROMO_CAPTURE: "1"
       NOTES: build/promo-notes
