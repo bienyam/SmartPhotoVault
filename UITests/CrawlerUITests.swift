@@ -46,7 +46,7 @@ final class CrawlerUITests: XCTestCase {
 
     func testCrawlEveryScreen() {
         let started = Date()
-        var queue: [[Step]] = ["Free up", "Archive", "More"].map { [Step(key: "tab:\($0)")] }
+        var queue: [[Step]] = ["Free up", "Memories", "Archive", "More"].map { [Step(key: "tab:\($0)")] }
         while !queue.isEmpty, Date().timeIntervalSince(started) < budget {
             let path = queue.removeFirst()
             guard open(path) else { continue }
