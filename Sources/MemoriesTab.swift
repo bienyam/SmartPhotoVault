@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 /// A child as the home card shows them.
-struct MemoryChildSummary: Identifiable, Equatable, Sendable {
+struct MemoryChildSummary: Identifiable, Equatable, Hashable, Sendable {
     let child: MemoryChild
     let photoIDs: Set<String>
     let photos: Int
@@ -10,6 +10,7 @@ struct MemoryChildSummary: Identifiable, Equatable, Sendable {
     let milestones: Int
     let coverPhotoID: String?
     var id: String { child.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(child.id) }
 }
 
 /// A kept event or trip as the home row and the event page show it.
@@ -157,6 +158,13 @@ struct MemoriesTabView: View {
                                 tally: year.tally, photoIDs: photoIDs(inYear: year.year),
                                 awayItems: memories.away.filter { $0.year == year.year }, memories: memories, snapshot: model.snapshot)
             }
+            .navigationDestination(for: MemoryChildSummary.self) { summary in
+                MemoryChildPage(summary: summary, snapshot: model.snapshot, memories: memories)
+            }
+            .navigationDestination(for: MemoryChildYear.self) { entry in
+                MemoryGroupPage(title: "\(entry.name)'s \(String(entry.year))", subtitle: "\(entry.photoIDs.count.formatted()) photos",
+                                tally: entry.tally, photoIDs: entry.photoIDs, awayItems: [], memories: memories, snapshot: model.snapshot)
+            }
             .navigationDestination(for: MemoryEventSummary.self) { event in
                 MemoryGroupPage(title: event.group.title,
                                 subtitle: "\(MemoryEvents.dates(event.group.starts, event.group.ends, calendar: .current)) · \(event.photoIDs.count.formatted()) items",
@@ -210,7 +218,8 @@ struct MemoriesTabView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
                     ForEach(memories.children) { summary in
-                        MemoryChildCard(summary: summary)
+                        NavigationLink(value: summary) { MemoryChildCard(summary: summary) }
+                            .buttonStyle(.plain)
                     }
                     Button(action: addChild) { addCard }
                         .buttonStyle(.plain)
@@ -447,7 +456,9 @@ struct MemoryGroupPage: View {
     let awayItems: [MemoryItem]
     @ObservedObject var memories: MemoriesModel
     let snapshot: ScanSnapshot?
+    @EnvironmentObject private var pro: ProStore
     @State private var filter = Filter.all
+    @State private var viewing: Int?
 
     private struct Tile: Identifiable {
         let id: String
@@ -490,12 +501,15 @@ struct MemoryGroupPage: View {
                 .accessibilityIdentifier("memory-filter")
 
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
-                    ForEach(tiles) { tile in
-                        MemoryPhoto(photoID: tile.photoID)
-                            .aspectRatio(1, contentMode: .fill)
-                            .clipped()
-                            .memoryMarks(tile.status, protected: tile.photoID.map(memories.protectedPhotos.contains) ?? false,
-                                         video: tile.isVideo)
+                    ForEach(Array(tiles.enumerated()), id: \.element.id) { position, tile in
+                        Button { viewing = position } label: {
+                            MemoryPhoto(photoID: tile.photoID)
+                                .aspectRatio(1, contentMode: .fill)
+                                .clipped()
+                                .memoryMarks(tile.status, protected: tile.photoID.map(memories.protectedPhotos.contains) ?? false,
+                                             video: tile.isVideo)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
 
@@ -507,7 +521,25 @@ struct MemoryGroupPage: View {
         .background(Brand.backdrop.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(item: Binding(get: { viewing.map { ViewerStart(index: $0) } }, set: { viewing = $0?.index })) { start in
+            MemoryViewer(who: title, slides: slides, start: start.index).environmentObject(pro)
+        }
         .accessibilityIdentifier("memory-year")
+    }
+
+    private struct ViewerStart: Identifiable {
+        let index: Int
+        var id: Int { index }
+    }
+
+    private var slides: [MemorySlide] {
+        let taken = Dictionary(uniqueKeysWithValues: (snapshot?.assets ?? []).map { ($0.id, $0.createdAt) })
+        return tiles.map { tile in
+            let date = tile.photoID.flatMap { taken[$0] ?? nil }
+            return MemorySlide(id: tile.id, photoID: tile.photoID,
+                               title: date?.formatted(.dateTime.month(.wide).day()) ?? title,
+                               meta: date?.formatted(.dateTime.month(.abbreviated).day().year()) ?? "", status: tile.status)
+        }
     }
 
     private var counts: some View {
