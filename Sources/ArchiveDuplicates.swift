@@ -101,7 +101,7 @@ enum ArchiveCopyDeleter {
         }
         let active = folder.startAccessingSecurityScopedResource()
         defer { if active { folder.stopAccessingSecurityScopedResource() } }
-        let url = folder.appendingPathComponent(file.name)
+        let url = folder.appendingPathComponent(file.storedPath)
         var coordinationError: NSError?
         var failure: Error?
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { target in
