@@ -22,19 +22,16 @@ enum ChildAge {
         return words.joined(separator: " ")
     }
 
-    /// "Age 1 to 2" for a calendar year (mockup child page). The birth year says "Born Aug 28".
+    /// The child page's year line (mockup): "Age 1 to 2", "Age 4 months to 1", and "Newborn" for the birth
+    /// year. From the age on Jan 1 (months while under one) to the age reached by Dec 31.
     static func yearSpan(born birth: Date, year: Int, calendar: Calendar = .current) -> String? {
         let bornYear = calendar.component(.year, from: birth)
         guard year >= bornYear else { return nil }
-        if year == bornYear {
-            let formatter = DateFormatter()
-            formatter.calendar = calendar
-            formatter.timeZone = calendar.timeZone
-            formatter.locale = calendar.locale ?? .current
-            formatter.setLocalizedDateFormatFromTemplate("MMMd")
-            return "Born \(formatter.string(from: birth))"
-        }
-        return "Age \(year - bornYear - 1) to \(year - bornYear)"
+        if year == bornYear { return "Newborn" }
+        guard let newYear = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
+              let start = parts(born: birth, at: newYear, calendar: calendar) else { return nil }
+        let from = start.years > 0 || start.months == 0 ? "\(start.years)" : "\(start.months) \(start.months == 1 ? "month" : "months")"
+        return "Age \(from) to \(year - bornYear)"
     }
 }
 

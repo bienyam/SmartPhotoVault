@@ -38,7 +38,8 @@ final class ChildAgeTests: XCTestCase {
 
     func testYearSpanOnTheChildPage() {
         XCTAssertEqual(ChildAge.yearSpan(born: date(2024, 8, 28), year: 2026, calendar: calendar), "Age 1 to 2")
-        XCTAssertEqual(ChildAge.yearSpan(born: date(2024, 8, 28), year: 2024, calendar: calendar), "Born Aug 28")
+        XCTAssertEqual(ChildAge.yearSpan(born: date(2024, 8, 28), year: 2025, calendar: calendar), "Age 4 months to 1")
+        XCTAssertEqual(ChildAge.yearSpan(born: date(2024, 8, 28), year: 2024, calendar: calendar), "Newborn")
         XCTAssertNil(ChildAge.yearSpan(born: date(2024, 8, 28), year: 2023, calendar: calendar))
     }
 
