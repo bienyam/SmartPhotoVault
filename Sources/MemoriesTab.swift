@@ -717,13 +717,14 @@ struct MemoryGroupPage: View {
         let status: MemoryStatus
         let isVideo: Bool
         var preview: String? = nil
+        var awayItem: MemoryItem? = nil
     }
 
     private var tiles: [Tile] {
         let video = Set((snapshot?.assets ?? []).filter { $0.mediaType == PHAssetMediaType.video.rawValue }.map(\.id))
         let here = photoIDs.map { Tile(id: $0, photoID: $0, status: memories.statusByPhoto[$0] ?? .onPhone, isVideo: video.contains($0)) }
         let gone = awayItems.map { Tile(id: $0.id, photoID: nil, status: .saved, isVideo: $0.media == PHAssetMediaType.video.rawValue,
-                                        preview: memories.previewOf[$0.id]) }
+                                        preview: memories.previewOf[$0.id], awayItem: $0) }
         let all = here + gone
         switch filter {
         case .all: return all
@@ -775,7 +776,7 @@ struct MemoryGroupPage: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: Binding(get: { viewing.map { ViewerStart(index: $0) } }, set: { viewing = $0?.index })) { start in
-            MemoryViewer(who: title, slides: slides, start: start.index).environmentObject(pro)
+            MemoryViewer(who: title, slides: slides, start: start.index, memories: memories).environmentObject(pro)
         }
         .safeAreaInset(edge: .bottom) {
             if !scopes.isEmpty {
@@ -830,7 +831,7 @@ struct MemoryGroupPage: View {
             let date = tile.photoID.flatMap { taken[$0] ?? nil }
             return MemorySlide(id: tile.id, photoID: tile.photoID, preview: tile.preview,
                                title: date?.formatted(.dateTime.month(.wide).day()) ?? title,
-                               meta: date?.formatted(.dateTime.month(.abbreviated).day().year()) ?? "", status: tile.status)
+                               meta: date?.formatted(.dateTime.month(.abbreviated).day().year()) ?? "", status: tile.status, awayItem: tile.awayItem)
         }
     }
 
