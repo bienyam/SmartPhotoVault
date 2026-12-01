@@ -193,7 +193,8 @@ final class PromoCaptureUITests: XCTestCase {
         guard files.exists else { note("no Other Files location tile"); return }
         mark("p2-tap-files")
         files.tap()
-        pause(1.5)
+        pause(2.5)
+        keep("p2-tile-selected")
         let choose = app.buttons["Choose archive folder in Files"]
         reveal(choose)
         if choose.exists { choose.tap() } else { note("missing Choose archive folder in Files") }
@@ -225,9 +226,14 @@ final class PromoCaptureUITests: XCTestCase {
             keep("p2-no-completion")
         }
         pause(1.5)
-        // Get back: the link on the completion screen, the day, one item, consent, Put back.
+        // Off camera: remove the originals (the app's own re-check, restore test, sign-off and
+        // Apple's confirm), so the restore below really brings back something that had left.
+        removeOriginalsOffCamera()
+        // Get back from the Archive tab's Move out / Get back switch (not the completion screen).
+        openTab("Archive")
+        pause(2)
         mark("p2-tap-get-back")
-        tapIfPresent("completion-getback")
+        tapIfPresent("archive-get-back")
         pause(2.5)
         let day = app.descendants(matching: .any)["archive-day"].firstMatch
         if day.waitForExistence(timeout: 15) {
@@ -248,7 +254,7 @@ final class PromoCaptureUITests: XCTestCase {
             mark("p2-restore-consent")
             tapSwitch(restoreConsent)
         } else { note("missing restore-consent") }
-        pause(1.5)
+        pause(3)
         keep("p2-put-back-ready")
         mark("p2-put-back")
         tapIfPresent("restore-go")
@@ -261,7 +267,7 @@ final class PromoCaptureUITests: XCTestCase {
             note("no Back in Photos")
             keep("p2-restore-end")
         }
-        pause(3)
+        pause(5)
     }
 
     // MARK: H2 prep (not filmed): notifications allowed, Monthly on a day that isn't today, Time a few minutes from now.
@@ -572,6 +578,43 @@ final class PromoCaptureUITests: XCTestCase {
         return nil
     }
 
+    /// Removes the archived originals through the app's own flow. Not filmed for the ad.
+    private func removeOriginalsOffCamera() {
+        mark("p2-remove-start")
+        tapIfPresent("completion-remove")
+        let test = app.buttons["archive-restore-test"]
+        if test.waitForExistence(timeout: 600) {
+            test.tap()
+        } else { note("no archive-restore-test"); keep("p2-remove-no-test") }
+        let signoff = app.buttons["signoff"]
+        if signoff.waitForExistence(timeout: 600) {
+            signoff.tap()
+        } else { note("no signoff"); keep("p2-remove-no-signoff") }
+        pause(1)
+        tapIfPresent("delete-selected")
+        var alert = springboard.alerts.firstMatch
+        if !alert.waitForExistence(timeout: 10) { alert = app.alerts.firstMatch; _ = alert.waitForExistence(timeout: 5) }
+        note("remove alert: \(alert.exists ? alert.label : "none")")
+        keep("p2-remove-apple-confirm")
+        var confirmed = false
+        for label in ["Delete", "Allow"] where alert.buttons[label].exists {
+            alert.buttons[label].tap()
+            confirmed = true
+            break
+        }
+        note("originals removal confirmed: \(confirmed)")
+        let done = app.buttons["result-done"]
+        if done.waitForExistence(timeout: 600) {
+            keep("p2-remove-result")
+            done.tap()
+        } else { note("no result-done"); keep("p2-remove-no-result") }
+        pause(2)
+        let close = app.buttons["completion-done"]
+        if close.waitForExistence(timeout: 8) { close.tap() }
+        pause(2)
+        mark("p2-remove-end")
+    }
+
     /// Navigates Apple's Files folder picker to On My iPhone › <name> and taps Open.
     private func pickFilesFolder(_ name: String) -> Bool {
         let hosts = [app!, XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service")]
@@ -606,16 +649,44 @@ final class PromoCaptureUITests: XCTestCase {
         // Tap the folder icon, and check the picker really moved into the folder before Open.
         func inside() -> Bool {
             hosts.contains { host in
-                host.navigationBars[name].exists
-                    || host.staticTexts.matching(NSPredicate(format: "label == %@ AND NOT (label == %@)", name, "On My iPhone")).count > 0
-                        && !host.staticTexts["On My iPhone"].exists
+                if host.navigationBars[name].exists { return true }
+                // The folder's title sits in the top bar; its icon label in the grid sits lower.
+                let titles = host.staticTexts.matching(NSPredicate(format: "label == %@", name))
+                for index in 0..<titles.count where titles.element(boundBy: index).frame.midY < 170 {
+                    return true
+                }
+                return false
             }
         }
-        for attempt in 0..<3 where !inside() {
-            let target = attempt == 0 ? folder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-                : folder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            target.tap()
-            pause(2)
+        var attempt = 0
+        while !inside() && attempt < 6 {
+            note("folder attempt \(attempt)")
+            switch attempt {
+            case 0: folder.tap()
+            case 1: folder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -55)).tap()
+            case 2:
+                for host in hosts {
+                    let cell = host.collectionViews.cells.firstMatch
+                    if cell.exists && cell.isHittable { cell.tap(); break }
+                }
+            case 3: folder.press(forDuration: 0.08)
+            case 4: folder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            default:
+                if let search = hosts.lazy.map({ $0.searchFields.firstMatch }).first(where: { $0.exists }) {
+                    search.tap(); pause(1); search.typeText(name); pause(2)
+                    if let hit = find(name, timeout: 4) { hit.tap() }
+                }
+            }
+            pause(2.5)
+            attempt += 1
+        }
+        if !inside() {
+            for (index, host) in hosts.enumerated() {
+                let tree = XCTAttachment(string: String(host.debugDescription.prefix(60000)))
+                tree.name = "files-picker-tree-\(index)"
+                tree.lifetime = .keepAlways
+                add(tree)
+            }
         }
         note("picker inside \(name): \(inside())")
         keep("p2-files-in-folder")

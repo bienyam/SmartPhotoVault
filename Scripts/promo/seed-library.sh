@@ -150,12 +150,14 @@ mk_clip() { # <photo> <seconds> <out> <days-ago>
 }
 mk_clip "$OUT/lib/beach-1.jpg"    20 "$OUT/clips/clip-beach.mov"  12
 mk_clip "$OUT/lib/dog-1.jpg"      15 "$OUT/clips/clip-dog.mov"     4
+if [ "${SEED_SCENES:-all}" != "p2" ]; then
 # A 12-minute recording (lands in Long videos and Large videos).
 mk_clip "$OUT/lib/mountain-1.jpg" 720 "$OUT/clips/clip-concert.mov" 40
 # A few more ordinary home videos of a few minutes each, so Large videos has a real list (P1).
 mk_clip "$OUT/lib/street-1.jpg"   240 "$OUT/clips/clip-street.mov"  60
 mk_clip "$OUT/lib/flower-1.jpg"   150 "$OUT/clips/clip-garden.mov"  95
 mk_clip "$OUT/lib/cake-1.jpg"      90 "$OUT/clips/clip-cake.mov"   130
+fi
 
 shopt -s nullglob
 media=("$OUT"/lib/*.jpg "$OUT"/clips/*.mov)

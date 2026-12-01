@@ -7,6 +7,10 @@ on:
   push:
     branches: ['promo/**']
   workflow_dispatch:
+    inputs:
+      scenes:
+        description: "all, or p2 (P2 re-capture only)"
+        default: all
 
 permissions:
   contents: read
@@ -22,6 +26,8 @@ jobs:
     env:
       TEST_RUNNER_PROMO_CAPTURE: "1"
       NOTES: build/promo-notes
+      # A promo/*-p2-* branch re-films P2 only (no long clips, no H2 disk fill).
+      SCENES: ${{ inputs.scenes || (contains(github.ref_name, '-p2-') && 'p2' || 'all') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,6 +61,16 @@ jobs:
           xcrun simctl list devices | grep "$DEVICE_ID" | tee "$NOTES/device.txt"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
+          # The simulator's own sample photos (IMG_0001-0005, IMG_0111.HEIC) are not ours to use in an ad.
+          # Let first boot finish, then empty the Photos library before seeding.
+          sleep 30
+          xcrun simctl shutdown "$DEVICE_ID" || true
+          MEDIA="$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data/Media"
+          ls "$MEDIA/DCIM"/* 2>/dev/null | tee "$NOTES/sample-photos-before.txt" || true
+          rm -rf "$MEDIA/DCIM" "$MEDIA/PhotoData"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          sleep 20
           xcrun simctl status_bar "$DEVICE_ID" override --time '9:41' --dataNetwork wifi --wifiMode active \
             --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
           xcrun simctl ui "$DEVICE_ID" appearance light
@@ -69,7 +85,12 @@ jobs:
       - name: Seed the photo library and a Files folder
         run: |
           chmod +x Scripts/promo/*.sh Scripts/promo/*.py
-          Scripts/promo/seed-library.sh "$DEVICE_ID" build/promo-media
+          SEED_SCENES="$SCENES" Scripts/promo/seed-library.sh "$DEVICE_ID" build/promo-media
+          sleep 20
+          DB="$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data/Media/PhotoData/Photos.sqlite"
+          sqlite3 -readonly "$DB" "select ZFILENAME from ZASSET order by ZFILENAME" > "$NOTES/library-files.txt" 2>&1 || true
+          echo "library assets: $(wc -l < "$NOTES/library-files.txt"), IMG_ files: $(grep -c '^IMG_' "$NOTES/library-files.txt")" | tee -a "$NOTES/setup.txt"
+          ls "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data/Media/DCIM"/* | grep -c IMG_ | sed 's/^/DCIM IMG_ files: /' | tee -a "$NOTES/setup.txt" || true
           xcrun simctl install "$DEVICE_ID" build/DerivedData/Build/Products/Debug-iphonesimulator/SmartPhotoVault.app
           xcrun simctl privacy "$DEVICE_ID" grant photos com.bienyam.SmartPhotoVault || true
           # The calendar is NOT granted: H2 films Apple's real calendar prompt.
@@ -114,6 +135,11 @@ jobs:
             fi
           }
           run_scene test00Prepare                 -
+          if [ "$SCENES" = "p2" ]; then
+            run_scene testP2ArchiveAndGetBack     p2-archive-files-getback
+            ls -la build/promo-clips
+            exit 0
+          fi
           run_scene testP3Scan                    p3-s2-freeup-scanning
           run_scene testP1FreeUpLargeVideos       p1-freeup-large-videos-signoff
           run_scene testP3DuplicatesSignOff       p3-s3-duplicates-signoff
@@ -143,6 +169,9 @@ jobs:
         if: always()
         run: |
           cp build/promo-media/credits.csv "$NOTES/" || true
+          # The seeded CC0 photos the ads may show as stills (credited in credits.csv).
+          mkdir -p "$NOTES/seed-stills"
+          cp build/promo-media/lib/mountain-*.jpg "$NOTES/seed-stills/" || true
           for r in build/results/*.xcresult; do
             [ -d "$r" ] || continue
             n=$(basename "$r" .xcresult)
