@@ -127,8 +127,10 @@ enum ArchiveEngine {
 
     /// Copies each item into a Files folder, a drive or a home server, reads it back, then flushes the drive once.
     /// `saveRecord` is the archive list; tests pass their own so nothing reaches the app's store.
+    /// `flush` is the drive's write-out at the end; tests pass one that fails to prove nothing becomes deletable.
     static func copyToFolder(_ selection: [ArchiveItem], destination: URL, home: Bool, wifi: ArchiveWiFi?,
-                             run: ArchiveRun, saveRecord: (ArchivedRecord) -> Bool = saveToStore) async -> FolderResult {
+                             run: ArchiveRun, saveRecord: (ArchivedRecord) -> Bool = saveToStore,
+                             flush: @escaping @Sendable (URL, URL) throws -> Void = { try VerifiedArchive.flushDrive($0, in: $1) }) async -> FolderResult {
         var result = FolderResult()
         let bookmark = bookmark(for: destination)
         let check: ArchiveWiFi? = home ? wifi : nil
@@ -170,7 +172,7 @@ enum ArchiveEngine {
             // Shown on the copy screen, since a large drive can take a while to finish writing.
             run.phase = "Making sure the drive saved everything…"
             let flushed = await Task.detached(priority: .userInitiated) {
-                (try? VerifiedArchive.flushDrive(last.url, in: destination)) != nil
+                (try? flush(last.url, destination)) != nil
             }.value
             if !flushed {
                 result.copies = [:]
