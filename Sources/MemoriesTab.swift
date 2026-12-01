@@ -5,6 +5,8 @@ import Photos
 struct MemoryChildSummary: Identifiable, Equatable, Hashable, Sendable {
     let child: MemoryChild
     let photoIDs: Set<String>
+    /// The child's items that are only on the drive, so their years can bring them back.
+    var awayItems: [MemoryItem] = []
     let photos: Int
     let videos: Int
     let milestones: Int
@@ -169,6 +171,8 @@ final class MemoriesModel: ObservableObject {
             let picked = (try? store.photoIDs(childID: child.id, status: .confirmed)) ?? []
             let removed = (try? store.photoIDs(childID: child.id, status: .rejected)) ?? []
             let ids = MemoryChildren.photoIDs(of: child, assets: assets, picked: picked, removed: removed)
+            if child.source == .album { try? store.remember(photoIDs: ids, childID: child.id) }
+            let childAway = (try? store.awayItems(childID: child.id)) ?? []
             let records = ids.compactMap { media[$0] }
             let videos = records.filter { $0.mediaType == PHAssetMediaType.video.rawValue }.count
             let cover = records.filter { $0.mediaType == PHAssetMediaType.image.rawValue }
@@ -179,7 +183,7 @@ final class MemoriesModel: ObservableObject {
             let decided = (try? store.decidedRules(childID: child.id)) ?? []
             try? store.addSuggestions(MilestoneRules.suggestions(input, decided: decided), childID: child.id)
             reading.milestones += ((try? store.milestones(childID: child.id)) ?? []).filter { $0.status == .suggested }
-            reading.children.append(MemoryChildSummary(child: child, photoIDs: ids, photos: records.count - videos, videos: videos,
+            reading.children.append(MemoryChildSummary(child: child, photoIDs: ids, awayItems: childAway, photos: records.count - videos, videos: videos,
                                                        milestones: (try? store.milestoneCount(childID: child.id, status: .confirmed)) ?? 0,
                                                        coverPhotoID: child.coverItem ?? cover))
         }
@@ -262,21 +266,22 @@ struct MemoriesTabView: View {
                 MemoryGroupPage(title: year.title, subtitle: "\(year.photos.formatted()) photos · \(year.videos.formatted()) videos",
                                 tally: year.tally, photoIDs: ids,
                                 awayItems: memories.away.filter { $0.year == year.year }, memories: memories, snapshot: snapshot,
-                                scopes: [MemorySaveScope(id: "year", symbol: "calendar", title: "This year", detail: "All of \(year.title)", photoIDs: ids)])
+                                scopes: [MemorySaveScope(id: "year", symbol: "calendar", title: "This year", detail: "All of \(year.title)", photoIDs: ids)],
+                                model: model)
             }
             .navigationDestination(for: MemoryChildSummary.self) { summary in
                 MemoryChildPage(summary: summary, snapshot: snapshot, memories: memories)
             }
             .navigationDestination(for: MemoryChildYear.self) { entry in
                 MemoryGroupPage(title: "\(entry.name)'s \(String(entry.year))", subtitle: "\(entry.photoIDs.count.formatted()) photos",
-                                tally: entry.tally, photoIDs: entry.photoIDs, awayItems: [], memories: memories, snapshot: snapshot,
-                                scopes: childScopes(entry))
+                                tally: entry.tally, photoIDs: entry.photoIDs, awayItems: entry.awayItems, memories: memories, snapshot: snapshot,
+                                scopes: childScopes(entry), model: model)
             }
             .navigationDestination(for: MemoryEventSummary.self) { event in
                 MemoryGroupPage(title: event.group.title,
                                 subtitle: "\(MemoryEvents.dates(event.group.starts, event.group.ends, calendar: .current)) · \(event.photoIDs.count.formatted()) items",
                                 tally: event.tally, photoIDs: event.photoIDs, awayItems: event.awayItems, memories: memories, snapshot: snapshot,
-                                scopes: eventScopes(event))
+                                scopes: eventScopes(event), model: model)
             }
             .accessibilityIdentifier("memories-home")
         }
@@ -698,6 +703,8 @@ struct MemoryGroupPage: View {
     let snapshot: ScanSnapshot?
     /// What "Save to my drive" offers from here; none hides the button.
     var scopes: [MemorySaveScope] = []
+    /// For Make room from this page; nil hides it.
+    var model: DashboardModel? = nil
     @EnvironmentObject private var pro: ProStore
     @State private var filter = Filter.all
     @State private var viewing: Int?
@@ -786,6 +793,17 @@ struct MemoryGroupPage: View {
                             .font(.headline).foregroundStyle(Brand.safe)
                             .frame(maxWidth: .infinity, minHeight: 56)
                             .background(Brand.safeTile, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    if tally.onPhoneAndSaved > 0, let model {
+                        NavigationLink {
+                            MemoryMakeRoomPage(model: model, memories: memories, snapshot: snapshot, only: Set(photoIDs))
+                        } label: {
+                            Label("Make room", systemImage: "sparkles")
+                                .font(.headline).foregroundStyle(Brand.ink)
+                                .frame(maxWidth: .infinity, minHeight: 56)
+                                .background(Brand.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        }
+                        .accessibilityIdentifier("group-make-room")
                     }
                 }
                 .padding(.horizontal, 20).padding(.vertical, 10)

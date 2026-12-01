@@ -70,9 +70,10 @@ struct MemoryChildPage: View {
     }
 
     private var years: [(year: Int, records: [AssetRecord])] {
-        Dictionary(grouping: records.filter { $0.createdAt != nil }) { calendar.component(.year, from: $0.createdAt!) }
-            .map { ($0.key, $0.value) }
-            .sorted { $0.year > $1.year }
+        var byYear = Dictionary(grouping: records.filter { $0.createdAt != nil }) { calendar.component(.year, from: $0.createdAt!) }
+        // A year whose photos are all on the drive still shows, so they can be brought back.
+        for item in summary.awayItems { if let year = item.year, byYear[year] == nil { byYear[year] = [] } }
+        return byYear.map { ($0.key, $0.value) }.sorted { $0.year > $1.year }
     }
 
     var body: some View {
@@ -210,6 +211,8 @@ struct MemoryChildPage: View {
     private func yearBlock(_ year: Int, _ items: [AssetRecord]) -> some View {
         var tally = MemoryTally()
         for record in items { tally.add(memories.statusByPhoto[record.id] ?? .onPhone) }
+        let away = summary.awayItems.filter { $0.year == year }
+        for _ in away { tally.add(.saved) }
         let protectedCount = items.filter { memories.protectedPhotos.contains($0.id) }.count
         let line = [ChildAge.yearSpan(born: child.birthDate, year: year), "\(items.count.formatted()) photos",
                     protectedCount > 0 ? "\(protectedCount) protected best" : nil].compactMap { $0 }.joined(separator: " · ")
@@ -271,7 +274,7 @@ struct MemoryChildPage: View {
                     }
                     .accessibilityIdentifier("child-year-\(year)-best")
                 }
-                NavigationLink(value: MemoryChildYear(childID: child.id, name: child.name, year: year, photoIDs: items.map(\.id), tally: tally)) {
+                NavigationLink(value: MemoryChildYear(childID: child.id, name: child.name, year: year, photoIDs: items.map(\.id), tally: tally, awayItems: away)) {
                     Text("See all")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
                         .padding(.horizontal, 18).frame(height: 44)
@@ -346,6 +349,7 @@ struct MemoryChildYear: Hashable {
     let year: Int
     let photoIDs: [String]
     let tally: MemoryTally
+    var awayItems: [MemoryItem] = []
 
     static func == (a: Self, b: Self) -> Bool { a.childID == b.childID && a.year == b.year }
     func hash(into hasher: inout Hasher) { hasher.combine(childID); hasher.combine(year) }
