@@ -130,9 +130,11 @@ enum ArchiveEngine {
     /// `subpath` (Memories) places an item in folders inside the picked one, such as "TidyAway/Abby/2026".
     /// The record keeps the bookmark of the picked folder plus that path (owner, 2026-12-01: "Picked folder
     /// plus path"). The Archive tab passes none, so its copies go straight into the picked folder as before.
+    /// `flush` is the drive's write-out at the end; tests pass one that fails to prove nothing becomes deletable.
     static func copyToFolder(_ selection: [ArchiveItem], destination: URL, home: Bool, wifi: ArchiveWiFi?,
                              run: ArchiveRun, subpath: (ArchiveItem) -> String? = { _ in nil },
-                             saveRecord: (ArchivedRecord) -> Bool = saveToStore) async -> FolderResult {
+                             saveRecord: (ArchivedRecord) -> Bool = saveToStore,
+                             flush: @escaping @Sendable (URL, URL) throws -> Void = { try VerifiedArchive.flushDrive($0, in: $1) }) async -> FolderResult {
         var result = FolderResult()
         let bookmark = bookmark(for: destination)
         let check: ArchiveWiFi? = home ? wifi : nil
@@ -183,7 +185,7 @@ enum ArchiveEngine {
             // Shown on the copy screen, since a large drive can take a while to finish writing.
             run.phase = "Making sure the drive saved everything…"
             let flushed = await Task.detached(priority: .userInitiated) {
-                (try? VerifiedArchive.flushDrive(last.url, in: destination)) != nil
+                (try? flush(last.url, destination)) != nil
             }.value
             if !flushed {
                 result.copies = [:]
