@@ -1,4 +1,6 @@
-# Memories 1.1 build log
+# TidyAway 2.0 "Memories" build log
+
+Release: **TidyAway 2.0 "Memories"** (owner, 2026-12-01), the full Phase 1 as one release, Vault included, no face matching. Phase 2 (face matching, music, birthday reminder) stays out. Branch name stays `memories/1.1`. `MARKETING_VERSION` stays as it is until the release is prepared (1.0.2 ships from main first); set it to 2.0 then and flag it.
 
 Integration branch: `memories/1.1`, cut from `origin/main` at `a95aa54` on 2026-12-01. PRs go into `memories/1.1` only; nothing merges into `main`.
 Design (source of truth): `mockups/next-version-memories/index.html`, `reports/next-version-memories-spec.md`, `reports/next-version-memories-plan.html`, `reports/next-version-memories-outline.md`, `reports/kids-memory-vault-idea.md`.
@@ -6,7 +8,8 @@ Design (source of truth): `mockups/next-version-memories/index.html`, `reports/n
 ## Decisions in force (plan ★ defaults, easy to change)
 Memories is the 4th tab, second in the bar; Free up stays the launch tab. No child face matching (album or hand-pick; "Find them for me" is a Coming later stub). Two children → saved once under `Family/`. Plain folder titles, date only on a clash. Sign-off on every Save and Bring back. Protected is TidyAway-only. Free: one child, this year's best, 5 GB. iOS 17. Backups hold names, birthdays, events, milestones, never face data. No place names, no music. 1.0.x copies show as Saved where they are.
 Phase 1 groundwork (Memories tab second in the bar, Years, status marks): draft PR #107, held until decision #1 and Phase 0 are in.
-Open: decision #1 (full Phase 1, or "Family archive by year" 1.1 with the Vault in 1.2). Phase 1 screens wait for it.
+Decision #1 (owner, 2026-12-01): one release, the full Phase 1 ("I don't want to publish bits and pieces").
+Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destinations (spec 4.2 fallback is the design). Part B skipped: no test-only More entry, no TestFlight build. Ben runs Part A when he can.
 
 ## Phase 0
 | Item | State | PR / evidence |
@@ -18,7 +21,7 @@ Open: decision #1 (full Phase 1, or "Family archive by year" 1.1 with the Vault 
 | 0.5 Bring back re-links a photo to its memories | PR open (stacked on #105) | #106 |
 
 ## Deviations and points raised with Ben
-- Proposed (not done): for Files destinations, remember the picked folder plus a sub-path instead of a bookmark of each deep folder (spec 4.2 fallback as the primary). Needs Ben's yes.
+- APPROVED (2026-12-01): for Files destinations, remember the picked folder plus a sub-path instead of a bookmark of each deep folder (spec 4.2 fallback as the primary). Recorded in the spec.
 - Mockup note on the Event screen mentions place names ("Pine Lake"); the ★ decision is no place names, so events are named by moment or date.
 - Engine PR #103 is a pure move. Per-item folders (spec 4.2) follow in a separate PR once the device test is back, so the risky extraction stays reviewable on its own.
 - Bring back does not yet set the capture date on the new Photos item; device test step 5 decides whether Phase 1 must.
@@ -30,3 +33,4 @@ Open: decision #1 (full Phase 1, or "Family archive by year" 1.1 with the Vault 
 - 2026-12-01: branch cut, design files copied into `reports/` and `mockups/`, device-test checklist written.
 - 2026-12-01: PRs #103 (engine), #104 (database), #105 (protected), #106 (bring back re-link) opened into `memories/1.1`; waiting for CI.
 - 2026-12-01: CI runs one macOS job at a time (30 to 50 min each), so the PRs are queued. #103's release build passed. Draft #107 (Phase 1 groundwork) opened.
+- 2026-12-01: Ben approved "Picked folder plus path", one full-Phase-1 release, and the name TidyAway 2.0 "Memories".

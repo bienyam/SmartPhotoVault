@@ -1,4 +1,6 @@
-# Device test: saving into sub-folders (Memories, Phase 0.1)
+# Device test: saving into sub-folders (TidyAway 2.0 "Memories", Phase 0.1)
+
+**Decided 2026-12-01:** "Picked folder plus path". Only Part A is needed; Part B is skipped.
 
 **For:** Ben, on his iPhone. **Why:** Memories will save into readable folders such as `TidyAway/Abby/2026/First steps/` (spec 4.1). Before any Memories screen relies on that, we need to know that every destination can copy into a folder several levels deep, check the copy later, and bring it back. This is risk R3 in the spec.
 

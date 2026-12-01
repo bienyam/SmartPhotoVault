@@ -1,6 +1,6 @@
-# Next version: "Memories made simple" build spec (working name 1.1)
+# TidyAway 2.0 "Memories": build spec (working name was 1.1)
 
-**Date:** 2026-12-01 · **Status:** draft for the owner's approval. Nothing here is built. Nothing ships without the owner approving the mockup and this spec.
+**Date:** 2026-12-01 · **Status:** approved with the mockup on 2026-12-01. Release: **TidyAway 2.0 "Memories"**, the full Phase 1 as one release (owner, 2026-12-01). Approved changes are marked **APPROVED CHANGE**. Original status: draft for the owner's approval. Nothing here is built. Nothing ships without the owner approving the mockup and this spec.
 **Follows:** `reports/next-version-memories-outline.md` (approved outline), `reports/kids-memory-vault-idea.md`, `reports/photo-memories-painpoints-2026-12.md`.
 **Grounded in:** the shipped code on `origin/release/1.0.1` (read with `git show`; no branch switched, no code changed).
 
@@ -269,7 +269,7 @@ The engine is the three loops lifted out of `PhotoArchiveView` with one change: 
 
 | Destination | Today (IN CODE) | With per-item folders |
 |---|---|---|
-| Files folder, drive, server | `VerifiedArchive.copyEvery(item, to: destination, wifi:, flush: false)`, one `flushDrive` at the end, `ArchivedRecord.folderBookmark` = bookmark of the destination | Create the sub-folders under the security-scoped destination, copy to the sub-folder, same single flush. Record a bookmark of the **sub-folder** so `ArchiveProver.folder(of:)` and `ArchiveRestore.verifiedCopy` work unchanged. ASSUMED: a bookmark of a child folder resolves later on USB drives and SMB servers the way the parent's does; **must be proven on a device** before anything else is built on it. Fallback: bookmark the parent and add a `subpath` field that the prover and restore append (touches proof code, so it needs its own tests) |
+| Files folder, drive, server | `VerifiedArchive.copyEvery(item, to: destination, wifi:, flush: false)`, one `flushDrive` at the end, `ArchivedRecord.folderBookmark` = bookmark of the destination | Create the sub-folders under the security-scoped destination, copy to the sub-folder, same single flush. Record a bookmark of the **sub-folder** so `ArchiveProver.folder(of:)` and `ArchiveRestore.verifiedCopy` work unchanged. ASSUMED: a bookmark of a child folder resolves later on USB drives and SMB servers the way the parent's does; **must be proven on a device** before anything else is built on it. Fallback: bookmark the parent and add a `subpath` field that the prover and restore append (touches proof code, so it needs its own tests). **APPROVED CHANGE (owner, 2026-12-01: "Picked folder plus path"):** the fallback is the design. Records keep the bookmark of the folder the person picked and add the relative path inside it; the prover and restore append it. No sub-folder bookmarks, no Part B device test |
 | Google Drive | `GoogleDriveClient.streamUploadEvery(item, folderID:, token:)` | Resolve or create each folder level once per run with `OnlineFolders.create` (it reuses an existing folder of that name), cache path → folder ID, upload into it |
 | OneDrive, Dropbox | `CloudArchive.uploadEvery(item, to:, token:, folder:)`, `OnlineFolders.prepareOneDrive` | Pass an `OnlineFolder` whose `path` is `Abby/2026/First steps`. Both services address by path already |
 
