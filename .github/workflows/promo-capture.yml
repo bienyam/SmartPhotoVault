@@ -115,8 +115,10 @@ jobs:
           disk() { # <label>
             echo "$1 $(date -u +%FT%TZ) $(swift Scripts/promo/free-space.swift) df_kb=$(df -k "$HOME" | awk 'NR==2{print $4}') sim_data_kb=$(du -sk "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data" | cut -f1)" | tee -a "$NOTES/disk.txt"
           }
-          run_scene() { # <test> <clip name or "-">
-            local test="$1" clip="$2" pid=""
+          run_scene() { # <test[,test...]> <clip name or "-">
+            local test="$1" clip="$2" pid="" only=""
+            for t in ${test//,/ }; do only="$only -only-testing:SmartPhotoVaultUITests/PromoCaptureUITests/$t"; done
+            test="${test%%,*}"
             if [ "$clip" != "-" ]; then
               xcrun simctl io "$DEVICE_ID" recordVideo --codec=h264 --force "build/promo-clips/$clip.mp4" &
               pid=$!
@@ -125,7 +127,7 @@ jobs:
             fi
             xcodebuild test-without-building -project SmartPhotoVault.xcodeproj -scheme SmartPhotoVault \
               -destination "platform=iOS Simulator,id=$DEVICE_ID" -derivedDataPath build/DerivedData \
-              -only-testing:"SmartPhotoVaultUITests/PromoCaptureUITests/$test" \
+              $only \
               -resultBundlePath "build/results/$test.xcresult" CODE_SIGNING_ALLOWED=NO > "$NOTES/logs/$test.log" 2>&1 || true
             grep -E "^(MARK|NOTE) |error:|Test Case .*(passed|failed|skipped)" "$NOTES/logs/$test.log" | tail -60 || true
             if [ -n "$pid" ]; then
@@ -151,7 +153,7 @@ jobs:
                 fi
                 sleep 2
               done ) &
-            run_scene testP2ArchiveAndGetBack     p2-archive-files-getback
+            run_scene testP2aArchive,testP2bRemoveOriginals,testP2cGetBack  p2-archive-files-getback
             ls -la build/promo-clips
             exit 0
           fi
@@ -159,7 +161,7 @@ jobs:
           run_scene testP1FreeUpLargeVideos       p1-freeup-large-videos-signoff
           run_scene testP3DuplicatesSignOff       p3-s3-duplicates-signoff
           run_scene testP2Places                  p2-archive-places-reference
-          run_scene testP2ArchiveAndGetBack       p2-archive-files-getback
+          run_scene testP2aArchive,testP2bRemoveOriginals,testP2cGetBack  p2-archive-files-getback
           # H2 prep first (installing the test runner on a nearly full disk failed in run 1).
           run_scene testH2Prep                    -
           # H2: a realistic free-space reading (about 6 GB free) while the check-in is planned.

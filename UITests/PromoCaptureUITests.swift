@@ -166,7 +166,7 @@ final class PromoCaptureUITests: XCTestCase {
 
     // MARK: P2: older photos to a Files folder, copies checked, then Get back and one put back.
 
-    func testP2ArchiveAndGetBack() {
+    func testP2aArchive() {
         launch(pro: false)
         waitForResults()
         pause(1.5)
@@ -233,9 +233,31 @@ final class PromoCaptureUITests: XCTestCase {
             keep("p2-no-completion")
         }
         pause(1.5)
-        // Off camera: remove the originals (the app's own re-check, restore test, sign-off and
-        // Apple's confirm), so the restore below really brings back something that had left.
+        let close = app.buttons["completion-done"]
+        if close.waitForExistence(timeout: 8) && close.isHittable { close.tap() } else { note("no completion-done") }
+        pause(2)
+        // Ask the workflow to grant this test runner Photos access (simctl). The grant ends this runner process;
+        // xcodebuild restarts it for testP2b, which then has the access (run 8). The runner has no usage string,
+        // so it must never prompt.
+        let flag = FileManager.default.temporaryDirectory.appendingPathComponent("promo-grant-photos.flag")
+        FileManager.default.createFile(atPath: flag.path, contents: Data("1".utf8))
+        mark("p2-grant-asked")
+        pause(45)
+        note("runner still alive after the grant request")
+    }
+
+    // MARK: P2b (not filmed for the ad): the archived originals leave Apple Photos, with Apple's confirm.
+
+    func testP2bRemoveOriginals() {
         removeOriginalsOffCamera()
+    }
+
+    // MARK: P2c: Get back from the Archive tab, one item, consent, Put back, Back in Photos.
+
+    func testP2cGetBack() {
+        launch(pro: false)
+        waitForResults()
+        pause(2)
         // Get back from the Archive tab's Move out / Get back switch (not the completion screen).
         openTab("Archive")
         pause(2)
@@ -591,16 +613,8 @@ final class PromoCaptureUITests: XCTestCase {
     /// Get back a true state: the photo has left Photos, and Put back brings it back from its copy.
     private func removeOriginalsOffCamera() {
         mark("p2-remove-start")
-        let close = app.buttons["completion-done"]
-        if close.waitForExistence(timeout: 8) && close.isHittable { close.tap() } else { note("no completion-done") }
-        pause(2)
-        // The workflow grants the test runner Photos access with simctl when it sees this flag file (the runner has no
-        // usage string, so it must never prompt; run 7 showed a grant made before the scene doesn't survive the runner install).
-        let flag = FileManager.default.temporaryDirectory.appendingPathComponent("promo-grant-photos.flag")
-        FileManager.default.createFile(atPath: flag.path, contents: Data("1".utf8))
-        note("grant flag: \(flag.path)")
         var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        let wait = Date().addingTimeInterval(60)
+        let wait = Date().addingTimeInterval(20)
         while status != .authorized && Date() < wait {
             pause(1)
             status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
