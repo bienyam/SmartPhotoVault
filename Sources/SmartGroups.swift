@@ -136,13 +136,14 @@ enum SmartGrouper {
     }
 
     /// Events close together in time that are all far from where most photos are taken.
-    static func trips(from segments: [[AssetRecord]], calendar: Calendar) -> [Trip] {
+    /// `minimum` is the Archive tab's 20 unless Memories asks for its own, lower floor.
+    static func trips(from segments: [[AssetRecord]], calendar: Calendar, minimum: Int = eventMinimum) -> [Trip] {
         guard let home = Self.home(of: segments.flatMap { $0 }) else { return [] }
         var result: [Trip] = []
         var current: Trip?
         func close() {
             // Long enough to include a night away, so one late evening out is an event, not a trip.
-            if let trip = current, trip.items.count >= eventMinimum, let first = trip.items.first?.createdAt,
+            if let trip = current, trip.items.count >= minimum, let first = trip.items.first?.createdAt,
                let last = trip.items.last?.createdAt, last.timeIntervalSince(first) >= 20 * 3600 { result.append(trip) }
             current = nil
         }
