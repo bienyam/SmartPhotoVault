@@ -1,4 +1,11 @@
+import Photos
 import XCTest
+
+/// A flag set from a PhotoKit callback and polled by the test.
+final class PromoBox: @unchecked Sendable {
+    var done = false
+    var value = -1
+}
 
 /// December 2026 promo footage (P1, P2, P3, H2): the real 1.0.1 app on a seeded simulator library,
 /// driven slowly enough to film. Run only by `.github/workflows/promo-capture.yml`, which records the
@@ -578,41 +585,55 @@ final class PromoCaptureUITests: XCTestCase {
         return nil
     }
 
-    /// Removes the archived originals through the app's own flow. Not filmed for the ad.
+    /// Off camera: removes the archived originals (the photos over 2 years old) from Apple Photos with Apple's own
+    /// delete (PhotoKit, Apple's confirm accepted). TidyAway's "Delete from iPhone…" refuses here, rightly, because
+    /// the only copy is in a folder on this same iPhone (run 6: "Nothing can be deleted right now"). This gives
+    /// Get back a true state: the photo has left Photos, and Put back brings it back from its copy.
     private func removeOriginalsOffCamera() {
         mark("p2-remove-start")
-        tapIfPresent("completion-remove")
-        let test = app.buttons["archive-restore-test"]
-        if test.waitForExistence(timeout: 600) {
-            test.tap()
-        } else { note("no archive-restore-test"); keep("p2-remove-no-test") }
-        let signoff = app.buttons["signoff"]
-        if signoff.waitForExistence(timeout: 600) {
-            signoff.tap()
-        } else { note("no signoff"); keep("p2-remove-no-signoff") }
-        pause(1)
-        tapIfPresent("delete-selected")
-        var alert = springboard.alerts.firstMatch
-        if !alert.waitForExistence(timeout: 10) { alert = app.alerts.firstMatch; _ = alert.waitForExistence(timeout: 5) }
-        note("remove alert: \(alert.exists ? alert.label : "none")")
-        keep("p2-remove-apple-confirm")
-        var confirmed = false
-        for label in ["Delete", "Allow"] where alert.buttons[label].exists {
-            alert.buttons[label].tap()
-            confirmed = true
-            break
-        }
-        note("originals removal confirmed: \(confirmed)")
-        let done = app.buttons["result-done"]
-        if done.waitForExistence(timeout: 600) {
-            keep("p2-remove-result")
-            done.tap()
-        } else { note("no result-done"); keep("p2-remove-no-result") }
-        pause(2)
         let close = app.buttons["completion-done"]
-        if close.waitForExistence(timeout: 8) { close.tap() }
+        if close.waitForExistence(timeout: 8) && close.isHittable { close.tap() } else { note("no completion-done") }
+        pause(2)
+        // The workflow grants the test runner Photos access with simctl (the runner has no usage string, so it must never prompt).
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        note("runner photos status: \(status.rawValue)")
+        guard status == .authorized else { note("runner has no Photos access; originals not removed"); return }
+        var deadline = Date()
+        let cutoff = Calendar.current.date(byAdding: .day, value: -730, to: Date())!
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "creationDate < %@", cutoff as NSDate)
+        let old = PHAsset.fetchAssets(with: options)
+        note("originals over 2 years old: \(old.count)")
+        let gone = PromoBox()
+        PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.deleteAssets(old) }) { ok, error in
+            gone.value = ok ? 1 : 0
+            gone.done = true
+            if let error { print("NOTE delete error: \(error)") }
+        }
+        deadline = Date().addingTimeInterval(60)
+        var shot = false
+        while !gone.done && Date() < deadline {
+            if !shot && springboard.alerts.firstMatch.exists {
+                shot = true
+                note("remove alert: \(springboard.alerts.firstMatch.label)")
+                keep("p2-remove-apple-confirm")
+            }
+            tapSystemAlert(["Delete"])
+            pause(0.5)
+        }
+        note("originals removed: \(gone.value == 1)")
+        note("originals over 2 years old left in Photos: \(PHAsset.fetchAssets(with: options).count)")
         pause(2)
         mark("p2-remove-end")
+    }
+
+    private func tapSystemAlert(_ labels: [String]) {
+        let alert = springboard.alerts.firstMatch
+        guard alert.exists else { return }
+        for label in labels where alert.buttons[label].exists {
+            alert.buttons[label].tap()
+            return
+        }
     }
 
     /// Navigates Apple's Files folder picker to On My iPhone › <name> and taps Open.

@@ -136,6 +136,10 @@ jobs:
           }
           run_scene test00Prepare                 -
           if [ "$SCENES" = "p2" ]; then
+            # Off camera, the P2 test removes the archived originals with Apple's PhotoKit delete; the runner needs Photos access.
+            for b in com.bienyam.SmartPhotoVaultUITests.xctrunner com.bienyam.SmartPhotoVaultUITests; do
+              xcrun simctl privacy "$DEVICE_ID" grant photos "$b" && echo "photos granted: $b" | tee -a "$NOTES/setup.txt" || true
+            done
             run_scene testP2ArchiveAndGetBack     p2-archive-files-getback
             ls -la build/promo-clips
             exit 0
