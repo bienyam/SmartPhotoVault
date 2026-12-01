@@ -111,7 +111,7 @@ extension ArchivedRecord {
         return [first] + otherParts.map { part in
             ArchivedRecord(id: id, name: part.name, folderName: folderName, bytes: part.bytes, digest: part.digest,
                            date: date, viaHomeServer: viaHomeServer, folderBookmark: folderBookmark,
-                           driveFileID: part.fileID, photoID: photoID, cloud: cloud, cloudHash: part.cloudHash)
+                           driveFileID: part.fileID, photoID: photoID, cloud: cloud, cloudHash: part.cloudHash, subpath: subpath)
         }
     }
 

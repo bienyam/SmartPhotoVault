@@ -127,11 +127,23 @@ enum ArchiveEngine {
 
     /// Copies each item into a Files folder, a drive or a home server, reads it back, then flushes the drive once.
     /// `saveRecord` is the archive list; tests pass their own so nothing reaches the app's store.
+    /// `subpath` (Memories) places an item in folders inside the picked one, such as "TidyAway/Abby/2026".
+    /// The record keeps the bookmark of the picked folder plus that path (owner, 2026-12-01: "Picked folder
+    /// plus path"). The Archive tab passes none, so its copies go straight into the picked folder as before.
     static func copyToFolder(_ selection: [ArchiveItem], destination: URL, home: Bool, wifi: ArchiveWiFi?,
-                             run: ArchiveRun, saveRecord: (ArchivedRecord) -> Bool = saveToStore) async -> FolderResult {
+                             run: ArchiveRun, subpath: (ArchiveItem) -> String? = { _ in nil },
+                             saveRecord: (ArchivedRecord) -> Bool = saveToStore) async -> FolderResult {
         var result = FolderResult()
         let bookmark = bookmark(for: destination)
         let check: ArchiveWiFi? = home ? wifi : nil
+        var pathOf: [String: String] = [:]
+        for item in selection { if let path = subpath(item) { pathOf[item.id] = path } }
+        // The picked folder's access covers every folder inside it, so it is held for the whole run.
+        let holdsScope = !pathOf.isEmpty && destination.startAccessingSecurityScopedResource()
+        defer { if holdsScope { destination.stopAccessingSecurityScopedResource() } }
+        // Each folder is made once, before any copy starts, so copies side by side never race to make it.
+        var folders: [String: Result<URL, Error>] = [:]
+        for path in Set(pathOf.values) { folders[path] = Result { try subfolder(path, in: destination) } }
         await withTaskGroup(of: (ArchiveItem, Result<(receipt: ArchiveReceipt, parts: [ArchivedPart]), Error>).self) { group in
             var waiting = selection[...]
             var running = 0
@@ -139,7 +151,8 @@ enum ArchiveEngine {
                 while running < copiesAtOnce, !run.stopping, let item = waiting.popFirst() {
                     run.currentID = photoID(item)
                     running += 1
-                    group.addTask { (item, Result { try VerifiedArchive.copyEvery(item, to: destination, wifi: check, flush: false) }) }
+                    let target: Result<URL, Error> = pathOf[item.id].map { folders[$0] ?? .failure(ArchiveError.unavailable) } ?? .success(destination)
+                    group.addTask { (item, Result { try VerifiedArchive.copyEvery(item, to: try target.get(), wifi: check, flush: false) }) }
                 }
                 guard let next = await group.next() else { break }
                 let (item, outcome) = next
@@ -152,7 +165,7 @@ enum ArchiveEngine {
                                                 folderName: destination.lastPathComponent, bytes: receipt.fingerprint.bytes,
                                                 digest: receipt.fingerprint.digest, date: Date(),
                                                 viaHomeServer: home, folderBookmark: bookmark, photoID: photoID(item),
-                                                parts: stored.parts.isEmpty ? nil : stored.parts)
+                                                parts: stored.parts.isEmpty ? nil : stored.parts, subpath: pathOf[item.id])
                     run.copied += 1
                     run.bytes += record.totalBytes
                     result.copiedBytes += record.totalBytes
@@ -178,6 +191,18 @@ enum ArchiveEngine {
             }
         }
         return result
+    }
+
+    /// Makes the folders of `path` inside `root` (already being accessed). Each part must be a plain name:
+    /// nothing empty, hidden, "." or "..", so a copy can never land outside the picked folder.
+    static func subfolder(_ path: String, in root: URL) throws -> URL {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && !$0.hasPrefix(".") && !$0.contains(":") }) else {
+            throw ArchiveError.missingFile
+        }
+        let folder = parts.reduce(root) { $0.appendingPathComponent($1, isDirectory: true) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
     }
 
     static func photoID(_ item: ArchiveItem) -> String? {
