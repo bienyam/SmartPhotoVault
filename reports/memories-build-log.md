@@ -18,7 +18,7 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 | 0.2 `ArchiveEngine` extraction (zero behaviour change) | **Merged** 2026-12-01 (ac0ce8b) after Ben's approval | #103; per-item folders #108; review tests #124 |
 | 0.3 Memories database, identity through delete and bring back | **Merged** 2026-12-01 (8ab29c9) | #104 |
 | 0.4 Protected best, excluded beside every favorites check | **Merged** 2026-12-01 (041beac) | #105 |
-| 0.5 Bring back re-links a photo to its memories | PR open (stacked on #105) | #106 |
+| 0.5 Bring back re-links a photo to its memories | **Merged** 2026-12-01 (1fd6b94) | #106 |
 
 ## Deviations and points raised with Ben
 - APPROVED (2026-12-01): for Files destinations, remember the picked folder plus a sub-path instead of a bookmark of each deep folder (spec 4.2 fallback as the primary). Recorded in the spec.
@@ -45,3 +45,5 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 - 2026-12-01: first Phase 1 compile build failed on two errors (a duplicate `videos` in MemoriesTab, a needless `Equatable` on Save's prepared list); fixed at their origin PRs (#113, #119) and merged forward.
 - Lessons: retarget the next stacked PR before merging and never delete a base branch; pushing many stacked branches restarts every PR's CI, so one release build on the top is the compile check.
 - 2026-12-01: merge approach for the Phase 1 stack (#107, #109 onward), approved by the coordinating session under build-process autonomy (memories/1.1 only, not main): the full suite runs on the top of the stack; then PRs merge bottom-up into memories/1.1, each retargeted first and each with its own release build green. If any lower PR gets a new commit after the top's full run started, the top is rebuilt and the full suite runs again before more merges (checked by SHA). After the last merge, the full suite runs once on memories/1.1 itself.
+- 2026-12-01: Phase 0 complete: #106 (1fd6b94), #108 (9d0142c) and #124 (294a72f) merged on green CI.
+- 2026-12-01: the Phase 1 stack was synced once with memories/1.1 (only #119 conflicted, in the engine: cloud and Google Drive sub-folders kept, flush from #124 kept). First top-of-stack run failed only on UI tests (page identifiers hiding bottom-bar buttons, the second-child test, the crawler's time budget); fixed at their origin PRs. Full suite and release build then green on the top (memories/gaps c20da09, runs 46735107517 and 46735107064). Every stacked branch checked unchanged against the SHAs saved when that run started; each PR's own release build re-run at that SHA before it merges.
