@@ -20,6 +20,8 @@ How to read the labels in this document:
 5. **No "Ready for big days"** card on the home and no event-prep screen in 2.0 (Phase 2).
 6. **Viewer:** no music toggle; Play with slow motion stays Pro; events show no place names.
 
+**Best of the year review (owner, 2026-12-01: "Approve as described"; the mockup has no screen for it):** a "Best of 2026" pill on each child-year block (the current year free, other years PRO). It opens "Abby's best of 2026": "60 picked · tap to swap", a 3-column grid, each picture with its reason ("your favorite", "a milestone", "one of the sharpest"). Tapping a picture opens a swap sheet with up to 3 look-alike alternates or "Leave it out". One button, "Keep these 60", protects them, with the line "They stay on your phone in full quality and are never suggested for deleting." Best-of size: about 60 per child per year (question 13 settled).
+
 ---
 
 ## 1. Scope summary, and what is reused vs new

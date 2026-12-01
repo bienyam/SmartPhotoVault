@@ -39,3 +39,4 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 - 2026-12-01: Ben approved all six mockup changes ("Approve all six"); recorded at the top of the spec. Still waiting on: approval of #103, the Best of the year review design.
 - 2026-12-01: Save to my drive #119 (merges #103 + #108 in; engine gains per-item folders for Google Drive, OneDrive and Dropbox), Bring back #120, Make room #121 (the shipped removal screen, unchanged). Deviation flagged: Make room rows start off (rule: nothing pre-selected), the mockup had them on.
 - Phase 1 not yet compiled in CI: one release build of the top of the stack (memories/make-room, run 46693631605) is queued; test runs on the drafts are paused until Phase 0 is through.
+- 2026-12-01: Ben approved the Best of the year review design as proposed ("Approve as described") and about 60 per child per year. Recorded in the spec.
