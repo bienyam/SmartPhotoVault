@@ -5,6 +5,7 @@ import Photos
 struct MemorySlide: Identifiable, Equatable {
     let id: String
     let photoID: String?
+    var preview: String? = nil
     let title: String
     /// "Jan 18, 2026 · Abby, 1 yr 4 mos"
     let meta: String
@@ -48,14 +49,14 @@ struct MemoryViewer: View {
             ZStack {
                 Brand.viewer.ignoresSafeArea()
                 if let slide {
-                    MemoryPhoto(photoID: slide.photoID)
+                    MemoryPhoto(photoID: slide.photoID, preview: slide.preview)
                         .blur(radius: 34)
                         .brightness(-0.3)
                         .saturation(1.2)
                         .scaleEffect(1.24)
                         .ignoresSafeArea()
                         .accessibilityHidden(true)
-                    MemoryPhoto(photoID: slide.photoID)
+                    MemoryPhoto(photoID: slide.photoID, preview: slide.preview)
                         .frame(width: geometry.size.width, height: min(548, geometry.size.height * 0.65))
                         .clipped()
                         .scaleEffect(playing && !reduceMotion && zoomed ? 1.12 : 1, anchor: index % 2 == 0 ? .topLeading : .bottomTrailing)
