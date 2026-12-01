@@ -315,7 +315,7 @@ struct DriveScreen: View {
             guard !Task.isCancelled else { return }
             let folder = status.url
             // Every file of the item: one for most, several for a Live Photo or an edited photo.
-            let files = record.files.map { (name: $0.name, expected: ArchiveProver.fingerprint(of: $0)) }
+            let files = record.files.map { (name: $0.storedPath, expected: ArchiveProver.fingerprint(of: $0)) }
             let result: Result<Void, Error> = await Task.detached(priority: .userInitiated) {
                 Result {
                     for file in files {

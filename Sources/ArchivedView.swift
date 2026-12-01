@@ -24,6 +24,15 @@ struct ArchivedRecord: Codable, Identifiable, Equatable {
     /// same way. Everything above then describes the original still. Nil for a single-file copy and in
     /// every record saved before these could be archived.
     var parts: [ArchivedPart]? = nil
+    /// Memories (2.0): the folders inside the one the person picked, such as "TidyAway/Abby/2026/First steps".
+    /// The bookmark stays the picked folder; the copy is at `storedPath` inside it. Nil for every copy made
+    /// straight into the picked folder, including all copies made before 2.0.
+    var subpath: String? = nil
+}
+
+extension ArchivedRecord {
+    /// Where the copy is, inside the folder the bookmark points to.
+    var storedPath: String { subpath.map { "\($0)/\(name)" } ?? name }
 }
 
 /// Archived items grouped by the day they were archived.
@@ -377,7 +386,7 @@ enum ArchiveRestore {
         }
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("TidyAwayRestore-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-        let receipt = ArchiveReceipt(id: record.id, url: source.appendingPathComponent(record.name), folder: source,
+        let receipt = ArchiveReceipt(id: record.id, url: source.appendingPathComponent(record.storedPath), folder: source,
                                      fingerprint: ArchiveFingerprint(bytes: record.bytes, digest: record.digest))
         let wifiCheck: ArchiveWiFi? = record.viaHomeServer ? wifi : nil
         return try await Task.detached(priority: .userInitiated) {
