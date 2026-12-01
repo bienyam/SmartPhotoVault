@@ -325,7 +325,10 @@ struct ArchivedDayView: View {
                 progress = "Putting back \(index + 1) of \(records.count)…"
                 do {
                     switch target {
-                    case .photos: try await ArchiveRestore.toPhotos(record, wifi: wifiCheck)
+                    case .photos:
+                        let newID = try await ArchiveRestore.toPhotos(record, wifi: wifiCheck)
+                        // Rejoins its memories, if Memories has ever been used. Changes nothing on screen.
+                        if let newID { BringBack.relinkIfKnown(record, newPhotoID: newID) }
                     case .folder:
                         guard let folder else { throw ArchiveError.unavailable }
                         try await ArchiveRestore.toFolder(record, folder: folder, wifi: wifiCheck)
@@ -440,20 +443,24 @@ enum ArchiveRestore {
     }
 
     /// Adds the archived original back to Apple Photos as a new item.
-    static func toPhotos(_ record: ArchivedRecord, wifi: ArchiveWiFi) async throws {
+    /// Returns the new item's Photos ID, so Memories can link it to its child, events and milestones again.
+    @discardableResult
+    static func toPhotos(_ record: ArchivedRecord, wifi: ArchiveWiFi) async throws -> String? {
         if record.hasParts {
-            try await everyPartToPhotos(record, wifi: wifi)
-            return
+            return try await everyPartToPhotos(record, wifi: wifi)
         }
         let file = try await verifiedCopy(record, wifi: wifi)
         defer { try? FileManager.default.removeItem(at: file) }
         let video = ArchivedDayView.isVideo(record.name)
+        let created = ArchiveCreatedBox()
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             let options = PHAssetResourceCreationOptions()
             options.originalFilename = record.name
             request.addResource(with: video ? .video : .photo, fileURL: file, options: options)
+            created.id = request.placeholderForCreatedAsset?.localIdentifier
         }
+        return created.id
     }
 
     /// Saves the archived original as a new file in a chosen folder, never overwriting. A Live Photo or
