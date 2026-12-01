@@ -31,7 +31,7 @@ enum ShrinkCandidates {
 
     static func pick(videos: [AssetRecord], archivedPhotoIDs: Set<String>, shrunk: [String: String]) -> (ready: [AssetRecord], notArchived: Int) {
         let smallCopies = Set(shrunk.values)
-        let eligible = videos.filter { !$0.favorite && $0.displayBytes >= minimum && shrunk[$0.id] == nil && !smallCopies.contains($0.id) }
+        let eligible = videos.filter { !$0.keptForGood && $0.displayBytes >= minimum && shrunk[$0.id] == nil && !smallCopies.contains($0.id) }
         let ready = eligible.filter { archivedPhotoIDs.contains($0.id) }
         return (ready, eligible.count - ready.count)
     }
@@ -244,7 +244,7 @@ struct MakeSmallerView: View {
         let found = ShrinkCandidates.pick(videos: videos, archivedPhotoIDs: archived, shrunk: shrunk)
         ready = found.ready
         notArchived = found.notArchived
-        waiting = videos.filter { shrunk[$0.id] != nil && !$0.favorite }
+        waiting = videos.filter { shrunk[$0.id] != nil && !$0.keptForGood }
         picked = picked.intersection(Set(ready.map(\.id)))
     }
 

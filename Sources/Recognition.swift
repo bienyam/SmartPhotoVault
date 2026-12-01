@@ -128,6 +128,7 @@ extension SmartGrouper {
     static func best(of series: [AssetRecord], insights: [String: PhotoInsight], facts: [String: AssetFacts]) -> AssetRecord? {
         series.max { a, b in
             if a.favorite != b.favorite { return b.favorite }
+            if a.keptForGood != b.keptForGood { return b.keptForGood }
             let editedA = facts[a.id]?.edited ?? false, editedB = facts[b.id]?.edited ?? false
             if editedA != editedB { return editedB }
             let sharpA = insights[a.id]?.sharpness ?? 0, sharpB = insights[b.id]?.sharpness ?? 0
@@ -138,7 +139,7 @@ extension SmartGrouper {
     static func extras(in assets: [AssetRecord], insights: [String: PhotoInsight], facts: [String: AssetFacts]) -> [AssetRecord] {
         Self.series(in: assets, insights: insights).flatMap { series -> [AssetRecord] in
             guard let best = Self.best(of: series, insights: insights, facts: facts) else { return [] }
-            return series.filter { $0.id != best.id && !$0.favorite && !(facts[$0.id]?.edited ?? false) }
+            return series.filter { $0.id != best.id && !$0.keptForGood && !(facts[$0.id]?.edited ?? false) }
         }
     }
 
@@ -162,7 +163,7 @@ extension SmartGrouper {
     private static func topics(in assets: [AssetRecord], insights: [String: PhotoInsight]) -> [SmartGroup] {
         Recognition.topics.compactMap { topic -> SmartGroup? in
             let all = assets
-                .filter { !$0.favorite && !topic.labels.isDisjoint(with: insights[$0.id]?.labels ?? []) }
+                .filter { !$0.keptForGood && !topic.labels.isDisjoint(with: insights[$0.id]?.labels ?? []) }
                 .sorted { ($0.createdAt ?? .distantPast, $0.id) < ($1.createdAt ?? .distantPast, $1.id) }
             let ready = all.filter(canArchive)
             guard ready.count >= topic.minimum else { return nil }
@@ -180,7 +181,7 @@ extension SmartGrouper {
     private static func darkShots(in assets: [AssetRecord], insights: [String: PhotoInsight]) -> SmartGroup? {
         let all = assets
             .filter { record in
-                guard record.mediaType == PHAssetMediaType.image.rawValue, !record.favorite,
+                guard record.mediaType == PHAssetMediaType.image.rawValue, !record.keptForGood,
                       let light = insights[record.id]?.brightness else { return false }
                 return light < darkLevel
             }
@@ -195,7 +196,7 @@ extension SmartGrouper {
 
     private static func videoGroups(in assets: [AssetRecord], facts: [String: AssetFacts]) -> [SmartGroup] {
         let videos = assets
-            .filter { $0.mediaType == PHAssetMediaType.video.rawValue && !$0.favorite }
+            .filter { $0.mediaType == PHAssetMediaType.video.rawValue && !$0.keptForGood }
             .sorted { $0.displayBytes == $1.displayBytes ? $0.id < $1.id : $0.displayBytes > $1.displayBytes }
         func group(_ id: String, _ title: String, _ reason: String, _ matches: (AssetRecord) -> Bool) -> SmartGroup? {
             let all = videos.filter(matches)
@@ -216,7 +217,7 @@ extension SmartGrouper {
 
     /// How likely an item is to be fine off the iPhone. Nil means it is never picked.
     static func score(_ record: AssetRecord, insight: PhotoInsight?, facts: AssetFacts?, extra: Bool, now: Date) -> Double? {
-        guard !record.favorite, canArchive(record), let taken = record.createdAt else { return nil }
+        guard !record.keptForGood, canArchive(record), let taken = record.createdAt else { return nil }
         let days = now.timeIntervalSince(taken) / 86_400
         var score = min(Double(record.displayBytes) / 100_000_000, 5)
         if days > 730 { score += 2 }

@@ -71,6 +71,8 @@ struct ScanSnapshot: Codable {
             .map { key, records in
                 DuplicateGroup(id: key, assets: records.sorted {
                     if $0.favorite != $1.favorite { return $0.favorite }
+                    // A protected copy is the one kept.
+                    if $0.keptForGood != $1.keptForGood { return $0.keptForGood }
                     return $0.id < $1.id
                 })
             }.sorted { $0.id < $1.id }

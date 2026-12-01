@@ -88,7 +88,7 @@ struct BestShotsView: View {
             let all = members(set)
             let kept = all.first { $0.id == keep.id } ?? set.keep
             let extras = all.filter { record in
-                record.id != kept.id && !record.favorite && !(record.id == set.keep.id && isProtected(set))
+                record.id != kept.id && !record.keptForGood && !(record.id == set.keep.id && isProtected(set))
             }
             return KeepSet(keep: kept, extras: extras, because: keep.reason)
         }

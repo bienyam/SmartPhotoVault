@@ -73,7 +73,7 @@ enum CleanupGrouper {
     static func groups(in snapshot: ScanSnapshot, insights: [String: PhotoInsight], facts: [String: AssetFacts],
                        now: Date = .now) -> [CleanupGroup] {
         // Favorites and photos someone edited are kept out of every smart group.
-        let candidates = snapshot.assets.filter { !$0.favorite && !(facts[$0.id]?.edited ?? false) && !$0.id.hasPrefix("sample-") }
+        let candidates = snapshot.assets.filter { !$0.keptForGood && !(facts[$0.id]?.edited ?? false) && !$0.id.hasPrefix("sample-") }
         var result: [CleanupGroup] = []
         var taken = Set<String>()
 
@@ -175,9 +175,10 @@ enum CleanupGrouper {
     static func keepSets(in assets: [AssetRecord], insights: [String: PhotoInsight], facts: [String: AssetFacts]) -> [KeepSet] {
         SmartGrouper.series(in: assets, insights: insights).compactMap { series in
             guard let keep = SmartGrouper.best(of: series, insights: insights, facts: facts) else { return nil }
-            let extras = series.filter { $0.id != keep.id && !$0.favorite && !(facts[$0.id]?.edited ?? false) }
+            let extras = series.filter { $0.id != keep.id && !$0.keptForGood && !(facts[$0.id]?.edited ?? false) }
             guard !extras.isEmpty else { return nil }
-            let because = keep.favorite ? "your favorite" : (facts[keep.id]?.edited ?? false) ? "the one you edited" : "the sharpest"
+            let because = keep.favorite ? "your favorite" : keep.keptForGood ? Protection.reason
+                : (facts[keep.id]?.edited ?? false) ? "the one you edited" : "the sharpest"
             return KeepSet(keep: keep, extras: extras, because: because)
         }
     }

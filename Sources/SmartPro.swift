@@ -58,7 +58,7 @@ enum ArchivedOnPhone {
         guard !ids.isEmpty else { return [] }
         var onPhone = Set<String>()
         PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { asset, _, _ in
-            if !asset.isFavorite { onPhone.insert(asset.localIdentifier) }
+            if !asset.keptForGood { onPhone.insert(asset.localIdentifier) }
         }
         return places(records: records, onPhone: onPhone)
     }

@@ -175,7 +175,7 @@ enum SmartGrouper {
 
     private static func largeVideos(in assets: [AssetRecord]) -> SmartGroup? {
         let videos = assets
-            .filter { $0.mediaType == PHAssetMediaType.video.rawValue && !$0.favorite && canArchive($0) }
+            .filter { $0.mediaType == PHAssetMediaType.video.rawValue && !$0.keptForGood && canArchive($0) }
             .sorted { $0.displayBytes == $1.displayBytes ? $0.id < $1.id : $0.displayBytes > $1.displayBytes }
         let huge = videos.filter { $0.displayBytes >= largeVideo }
         let chosen = huge.count >= 5 ? huge : Array(videos.filter { $0.displayBytes >= bigVideo }.prefix(10))
@@ -189,7 +189,7 @@ enum SmartGrouper {
         guard let cutoff = calendar.date(byAdding: .year, value: -2, to: now) else { return nil }
         let chosen = assets
             .filter { record in
-                record.mediaType == PHAssetMediaType.video.rawValue && !record.favorite && !except.contains(record.id)
+                record.mediaType == PHAssetMediaType.video.rawValue && !record.keptForGood && !except.contains(record.id)
                     && record.displayBytes >= bigVideo && (record.albumIDs ?? []).isEmpty
                     && (record.createdAt.map { $0 < cutoff } ?? false) && canArchive(record)
             }

@@ -13,7 +13,7 @@ struct DuplicateRemovalPlan: Equatable, Sendable {
     init?(group: DuplicateGroup, onlyRemoving selection: Set<String>? = nil) {
         guard let keep = group.assets.first, let fingerprint = keep.fingerprint else { return nil }
         let removable = group.assets.dropFirst().filter {
-            !$0.favorite && $0.fingerprint == fingerprint && (selection?.contains($0.id) ?? true)
+            !$0.keptForGood && $0.fingerprint == fingerprint && (selection?.contains($0.id) ?? true)
         }
         guard !removable.isEmpty else { return nil }
         keepID = keep.id
