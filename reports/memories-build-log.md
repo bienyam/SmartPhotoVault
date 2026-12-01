@@ -15,7 +15,7 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 | Item | State | PR / evidence |
 |---|---|---|
 | 0.1 Device-test checklist (sub-folders) | Ready for Ben (sent 2026-12-01) | #102, `reports/memories-device-test-subfolders.md` |
-| 0.2 `ArchiveEngine` extraction (zero behaviour change) | PR open, needs Ben's approval | #103 |
+| 0.2 `ArchiveEngine` extraction (zero behaviour change) | CI green, waiting for Ben's approval | #103 (run 46684481281 tests, 46684481183 release); per-item folders #108 |
 | 0.3 Memories database, identity through delete and bring back | PR open | #104 |
 | 0.4 Protected best, excluded beside every favorites check | PR open (stacked on #104) | #105 |
 | 0.5 Bring back re-links a photo to its memories | PR open (stacked on #105) | #106 |
@@ -34,3 +34,6 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 - 2026-12-01: PRs #103 (engine), #104 (database), #105 (protected), #106 (bring back re-link) opened into `memories/1.1`; waiting for CI.
 - 2026-12-01: CI runs one macOS job at a time (30 to 50 min each), so the PRs are queued. #103's release build passed. Draft #107 (Phase 1 groundwork) opened.
 - 2026-12-01: Ben approved "Picked folder plus path", one full-Phase-1 release, and the name TidyAway 2.0 "Memories".
+- 2026-12-01: #103 all green (simulator, ui-crawl, iphone-package, release). Approval note sent to Ben.
+- 2026-12-01: Phase 1 (one full release, 2.0 "Memories") started as draft PRs stacked on #106: #107 tab shell, #109 events, #110 children, #111 home + set up a child + suggestion review, #112 child page + viewer, #113 milestones, #114 folder layout, #115 best-of logic, #116 sample family + insight pass, #117 Children & privacy + privacy text, #118 Saved-only previews. Their CI was paused to let Phase 0 through; a release build of the top of the stack checks they compile.
+- Waiting on Ben: the six mockup-vs-rule calls (sign-off on Save and Bring back, Make room wording, all destinations, no prep card, no music) and the Best of the year review design (no mockup screen).
