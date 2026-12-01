@@ -85,6 +85,7 @@ struct MemoryBestPage: View {
             }
             .padding(.vertical, 8)
         }
+        .accessibilityIdentifier("best-review")
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {
                 MemoryPrimaryButton(title: "Keep these \(picks.count)", systemImage: "checkmark.shield", enabled: !picks.isEmpty && !loading) { keep() }
@@ -113,7 +114,6 @@ struct MemoryBestPage: View {
             }
             .presentationDetents([.medium])
         }
-        .accessibilityIdentifier("best-review")
     }
 
     private struct SwapRequest: Identifiable {
