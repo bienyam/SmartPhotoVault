@@ -235,6 +235,7 @@ struct MemoryChildPage: View {
                     .buttonStyle(.plain)
                 }
             }
+            ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if tally.onPhone > 0 {
                     Button {
@@ -250,6 +251,26 @@ struct MemoryChildPage: View {
                     }
                     .accessibilityIdentifier("child-year-\(year)-save")
                 }
+                if year == thisYear || pro.allows(.bestOfEveryYear) {
+                    NavigationLink { MemoryBestPage(child: child, year: year, records: items, memories: memories) } label: {
+                        Label("Best of \(String(year))", systemImage: "star")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
+                            .padding(.horizontal, 18).frame(height: 44)
+                            .background(Brand.surface, in: Capsule())
+                    }
+                    .accessibilityIdentifier("child-year-\(year)-best")
+                } else {
+                    Button { offer = .memories(.bestOfEveryYear) } label: {
+                        HStack(spacing: 6) {
+                            Label("Best of \(String(year))", systemImage: "star")
+                            ProBadge()
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
+                        .padding(.horizontal, 18).frame(height: 44)
+                        .background(Brand.surface, in: Capsule())
+                    }
+                    .accessibilityIdentifier("child-year-\(year)-best")
+                }
                 NavigationLink(value: MemoryChildYear(childID: child.id, name: child.name, year: year, photoIDs: items.map(\.id), tally: tally)) {
                     Text("See all")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
@@ -259,6 +280,7 @@ struct MemoryChildPage: View {
                 .accessibilityIdentifier("child-year-\(year)-all")
             }
             .padding(.horizontal, 20)
+            }
         }
         .padding(.top, 26)
     }
