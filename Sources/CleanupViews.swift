@@ -56,7 +56,7 @@ struct CleanupListView: View {
             toggle(asset)
         }
     }
-    private var selectable: [AssetRecord] { items.filter { !$0.favorite && !kept.contains($0.id) } }
+    private var selectable: [AssetRecord] { items.filter { !$0.keptForGood && !kept.contains($0.id) } }
     private var inSets: Set<String> { Set(sets.flatMap(\.extras).map(\.id)) }
     private var selectedRecords: [AssetRecord] { selectable.filter { selected.contains($0.id) } }
     private var selectedBytes: Int64 { selectedRecords.reduce(0) { $0 + $1.displayBytes } }
@@ -170,7 +170,7 @@ struct CleanupListView: View {
     }
 
     private func toggle(_ asset: AssetRecord) {
-        guard allowsRemoval, !asset.favorite, !kept.contains(asset.id) else { return }
+        guard allowsRemoval, !asset.keptForGood, !kept.contains(asset.id) else { return }
         if selected.contains(asset.id) { selected.remove(asset.id) } else { selected.insert(asset.id) }
         agreed = false
     }
@@ -399,6 +399,9 @@ struct AssetRow: View {
                     } else if asset.favorite {
                         Image(systemName: "heart.fill").font(.title3).foregroundStyle(Color.secondary)
                             .frame(width: 28).accessibilityHidden(true)
+                    } else if asset.keptForGood {
+                        Image(systemName: Protection.symbol).font(.title3).foregroundStyle(Color.secondary)
+                            .frame(width: 28).accessibilityHidden(true)
                     }
                     thumbnail
                     words
@@ -447,6 +450,8 @@ struct AssetRow: View {
                 Text(note).font(.caption.weight(.semibold)).foregroundStyle(Brand.safe)
             } else if asset.favorite {
                 Text("Favorite, kept").font(.caption).foregroundStyle(.secondary)
+            } else if asset.keptForGood {
+                Text(Protection.keptLabel).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
