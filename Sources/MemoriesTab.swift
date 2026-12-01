@@ -690,6 +690,7 @@ struct MemoryGroupPage: View {
         .fullScreenCover(item: Binding(get: { viewing.map { ViewerStart(index: $0) } }, set: { viewing = $0?.index })) { start in
             MemoryViewer(who: title, slides: slides, start: start.index).environmentObject(pro)
         }
+        .accessibilityIdentifier("memory-year")
         .safeAreaInset(edge: .bottom) {
             if !scopes.isEmpty {
                 Group {
@@ -711,7 +712,6 @@ struct MemoryGroupPage: View {
         .sheet(isPresented: $saving) {
             MemorySaveSheet(scopes: scopes, snapshot: snapshot, memories: memories).environmentObject(pro)
         }
-        .accessibilityIdentifier("memory-year")
     }
 
     private struct ViewerStart: Identifiable {
