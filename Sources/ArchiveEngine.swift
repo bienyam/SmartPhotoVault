@@ -30,9 +30,26 @@ enum ArchiveEngine {
     }
 
     /// Uploads each item to OneDrive or Dropbox and matches the service's own fingerprint of what it stored.
+    /// `subpath` (Memories) places an item in folders inside `folder`, such as "Abby/2026"; both services
+    /// address folders by path. With none, every item goes into `folder` as on the Archive tab.
     static func copyToCloud(_ selection: [ArchiveItem], service: CloudService, folder: OnlineFolder,
-                            accessToken: @escaping @MainActor () async throws -> String, run: ArchiveRun) async -> OnlineResult {
+                            accessToken: @escaping @MainActor () async throws -> String, run: ArchiveRun,
+                            subpath: (ArchiveItem) -> String? = { _ in nil }) async -> OnlineResult {
         var result = OnlineResult()
+        var pathOf: [String: String] = [:]
+        for item in selection { if let path = subpath(item) { pathOf[item.id] = path } }
+        func target(_ item: ArchiveItem) -> OnlineFolder {
+            guard let path = pathOf[item.id] else { return folder }
+            let joined = OnlineFolders.joined(folder, path)
+            return OnlineFolder(id: joined, path: joined)
+        }
+        if service == .oneDrive, !pathOf.isEmpty, let token = try? await accessToken() {
+            // OneDrive gets each folder made first, as the Archive tab does for its chosen folder.
+            for path in Set(pathOf.values) {
+                let joined = OnlineFolders.joined(folder, path)
+                try? await OnlineFolders.prepareOneDrive(OnlineFolder(id: joined, path: joined), token: token)
+            }
+        }
         await withTaskGroup(of: (ArchiveItem, Result<(upload: CloudUpload, parts: [ArchivedPart]), Error>).self) { group in
             var waiting = selection[...]
             var running = 0
@@ -41,9 +58,10 @@ enum ArchiveEngine {
                     run.currentID = photoID(item)
                     running += 1
                     let token = try? await accessToken()
+                    let place = target(item)
                     group.addTask {
                         guard let token else { return (item, .failure(CloudError.notConnected(service.name))) }
-                        return (item, await Result(awaiting: { try await CloudArchive.uploadEvery(item, to: service, token: token, folder: folder) }))
+                        return (item, await Result(awaiting: { try await CloudArchive.uploadEvery(item, to: service, token: token, folder: place) }))
                     }
                 }
                 guard let next = await group.next() else { break }
@@ -52,11 +70,11 @@ enum ArchiveEngine {
                 switch outcome {
                 case .success(let stored):
                     let uploaded = stored.upload
-                    let record = ArchivedRecord(id: UUID().uuidString, name: uploaded.name, folderName: folder.label(in: OnlinePlace(service)),
+                    let record = ArchivedRecord(id: UUID().uuidString, name: uploaded.name, folderName: target(item).label(in: OnlinePlace(service)),
                                                 bytes: uploaded.fingerprint.bytes, digest: uploaded.fingerprint.digest, date: Date(),
                                                 viaHomeServer: false, folderBookmark: nil, driveFileID: uploaded.fileID,
                                                 photoID: photoID(item), cloud: service, cloudHash: uploaded.serviceHash,
-                                                parts: stored.parts.isEmpty ? nil : stored.parts)
+                                                parts: stored.parts.isEmpty ? nil : stored.parts, subpath: pathOf[item.id])
                     result.records.append(record)
                     result.copiedItems.append(item)
                     run.copied += 1
@@ -74,13 +92,25 @@ enum ArchiveEngine {
     }
 
     /// Streams each item to Google Drive and checks Drive's own checksum against the original.
+    /// `subpath` (Memories) places an item in folders inside the chosen one; each path is looked up or made
+    /// once (an existing folder of that name is reused). With none, as on the Archive tab.
     static func copyToGoogleDrive(_ selection: [ArchiveItem], accessToken: @escaping @MainActor () async throws -> String,
-                                  run: ArchiveRun) async -> OnlineResult {
+                                  run: ArchiveRun, subpath: (ArchiveItem) -> String? = { _ in nil }) async -> OnlineResult {
         var result = OnlineResult()
         do {
             let chosen = OnlineFolders.chosen(.google)
             let folderID = chosen.isRoot ? try await GoogleDriveClient.archiveFolder(token: try await accessToken()) : chosen.id
             result.driveFolder = folderID
+            var pathOf: [String: String] = [:]
+            for item in selection { if let path = subpath(item) { pathOf[item.id] = path } }
+            var folders: [String: OnlineFolder] = [:]
+            for path in Set(pathOf.values).sorted() {
+                var parent = chosen
+                for part in path.split(separator: "/").map(String.init) {
+                    parent = try await OnlineFolders.create(part, in: parent, place: .google, token: try await accessToken())
+                }
+                folders[path] = parent
+            }
             await withTaskGroup(of: (ArchiveItem, Result<(fileID: String, fingerprint: ArchiveFingerprint, parts: [ArchivedPart]), Error>).self) { group in
                 var waiting = selection[...]
                 var running = 0
@@ -91,9 +121,10 @@ enum ArchiveEngine {
                         // A fresh token per item; each item streams straight from Photos or Files to
                         // Drive in small pieces, so no full copy needs room on this iPhone.
                         let token = try? await accessToken()
+                        let target = pathOf[item.id].flatMap { folders[$0]?.id } ?? folderID
                         group.addTask {
                             guard let token else { return (item, .failure(GoogleDriveError.notConnected)) }
-                            return (item, Result { try GoogleDriveClient.streamUploadEvery(item, folderID: folderID, token: token) })
+                            return (item, Result { try GoogleDriveClient.streamUploadEvery(item, folderID: target, token: token) })
                         }
                     }
                     guard let next = await group.next() else { break }
@@ -101,11 +132,13 @@ enum ArchiveEngine {
                     running -= 1
                     do {
                         let uploaded = try outcome.get()
+                        let place = pathOf[item.id].flatMap { folders[$0] } ?? chosen
                         let record = ArchivedRecord(id: UUID().uuidString, name: item.name,
-                                                    folderName: chosen.label(in: .google), bytes: uploaded.fingerprint.bytes,
+                                                    folderName: place.label(in: .google), bytes: uploaded.fingerprint.bytes,
                                                     digest: uploaded.fingerprint.digest, date: Date(),
                                                     viaHomeServer: false, folderBookmark: nil, driveFileID: uploaded.fileID,
-                                                    photoID: photoID(item), parts: uploaded.parts.isEmpty ? nil : uploaded.parts)
+                                                    photoID: photoID(item), parts: uploaded.parts.isEmpty ? nil : uploaded.parts,
+                                                    subpath: pathOf[item.id])
                         result.records.append(record)
                         result.copiedItems.append(item)
                         run.copied += 1

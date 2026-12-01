@@ -173,6 +173,22 @@ enum MilestoneRules {
 }
 
 extension MemoryStore {
+    /// Kept milestones of a child with the Photos IDs (on the phone now) of their pictures, for saving into folders.
+    func keptMilestonePhotos(childID: String) throws -> [(title: String, photoIDs: [String])] {
+        let found = try rows("""
+            SELECT m.title, item.photo_id FROM milestone m JOIN milestone_item mi ON mi.milestone_id = m.id
+            JOIN item ON item.id = mi.item_id WHERE m.child_id=? AND m.status='confirmed' AND item.photo_id IS NOT NULL
+            ORDER BY m.id
+            """, [.text(childID)]) { (Self.text($0, 0) ?? "", Self.text($0, 1) ?? "") }
+        var order: [String] = []
+        var photos: [String: [String]] = [:]
+        for (title, photo) in found {
+            if photos[title] == nil { order.append(title) }
+            photos[title, default: []].append(photo)
+        }
+        return order.map { ($0, photos[$0] ?? []) }
+    }
+
     /// Rules already suggested, kept or turned down for this child, so none is offered twice.
     func decidedRules(childID: String) throws -> Set<String> {
         Set(try rows("SELECT rule FROM milestone WHERE child_id=? AND rule IS NOT NULL", [.text(childID)]) { Self.text($0, 0) }.compactMap { $0 })

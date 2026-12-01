@@ -49,6 +49,7 @@ struct MemoryChildPage: View {
     @State private var editing = false
     @State private var offer: ProOffer?
     @State private var reviewing: [MemoryMilestone]?
+    @State private var saving: [MemorySaveScope]?
 
     struct ViewerRequest: Identifiable {
         let id = UUID()
@@ -108,6 +109,9 @@ struct MemoryChildPage: View {
                 .environmentObject(pro)
         }
         .sheet(isPresented: $editing) { MemoryChildEdit(child: child) }
+        .sheet(isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } })) {
+            MemorySaveSheet(scopes: saving ?? [], snapshot: snapshot, memories: memories).environmentObject(pro)
+        }
         .sheet(item: Binding(get: { reviewing.map { ReviewList(items: $0) } }, set: { reviewing = $0?.items }),
                onDismiss: { Task { await loadMilestones() } }) { list in
             MilestoneReview(milestones: list.items, children: [child], demo: memories.demo).environmentObject(pro)
@@ -231,14 +235,30 @@ struct MemoryChildPage: View {
                     .buttonStyle(.plain)
                 }
             }
-            NavigationLink(value: MemoryChildYear(childID: child.id, name: child.name, year: year, photoIDs: items.map(\.id), tally: tally)) {
-                Text("See all")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
-                    .padding(.horizontal, 18).frame(height: 44)
-                    .background(Brand.surface, in: Capsule())
+            HStack(spacing: 8) {
+                if tally.onPhone > 0 {
+                    Button {
+                        saving = [MemorySaveScope(id: "child-year", symbol: "calendar", title: "This year",
+                                                  detail: "\(child.name)'s \(String(year))", photoIDs: items.map(\.id)),
+                                  MemorySaveScope(id: "child", symbol: "person", title: "\(child.name), every year", detail: "Every year",
+                                                  photoIDs: Array(summary.photoIDs))]
+                    } label: {
+                        Label("Save to my drive", systemImage: "arrow.up")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
+                            .padding(.horizontal, 18).frame(height: 44)
+                            .background(Brand.surface, in: Capsule())
+                    }
+                    .accessibilityIdentifier("child-year-\(year)-save")
+                }
+                NavigationLink(value: MemoryChildYear(childID: child.id, name: child.name, year: year, photoIDs: items.map(\.id), tally: tally)) {
+                    Text("See all")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink)
+                        .padding(.horizontal, 18).frame(height: 44)
+                        .background(Brand.surface, in: Capsule())
+                }
+                .accessibilityIdentifier("child-year-\(year)-all")
             }
             .padding(.horizontal, 20)
-            .accessibilityIdentifier("child-year-\(year)-all")
         }
         .padding(.top, 26)
     }

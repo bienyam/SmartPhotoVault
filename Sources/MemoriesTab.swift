@@ -41,6 +41,7 @@ final class MemoriesModel: ObservableObject {
     @Published private(set) var milestones: [MemoryMilestone] = []
     @Published private(set) var loading = false
     private(set) var demo = false
+    private var lastInsights: [String: PhotoInsight] = [:]
     private var loadedFor: Date?
     private var lastSnapshot: ScanSnapshot?
 
@@ -48,6 +49,7 @@ final class MemoriesModel: ObservableObject {
         guard let snapshot, force || loadedFor != snapshot.date || years.isEmpty else { return }
         self.demo = demo
         lastSnapshot = snapshot
+        lastInsights = insights
         loading = true
         defer { loading = false }
         let assets = snapshot.assets
@@ -67,6 +69,38 @@ final class MemoriesModel: ObservableObject {
 
     func reload(insights: [String: PhotoInsight]) async {
         await load(lastSnapshot, demo: demo, insights: insights, force: true)
+    }
+
+    /// After a save, bring back or removal: statuses changed, recognition didn't.
+    func reloadKeepingInsights() async {
+        await load(lastSnapshot, demo: demo, insights: lastInsights, force: true)
+    }
+
+    /// Where each photo goes when saved (ArchiveLayout): its children, a kept milestone of its one child,
+    /// and a kept event.
+    func placements(for photoIDs: [String]) async -> [String: ArchiveLayout.Placement] {
+        let wanted = Set(photoIDs)
+        let taken = Dictionary(uniqueKeysWithValues: (lastSnapshot?.assets ?? []).filter { wanted.contains($0.id) }.map { ($0.id, $0.createdAt) })
+        let children = self.children
+        let events = self.events
+        let demo = self.demo
+        let milestonePhotos: [String: String] = await Task.detached(priority: .userInitiated) {
+            guard !demo, let store = try? MemoryStore.openDefault() else { return [:] }
+            var result: [String: String] = [:]
+            for child in children {
+                for milestone in (try? store.keptMilestonePhotos(childID: child.child.id)) ?? [] {
+                    for photo in milestone.photoIDs where wanted.contains(photo) { result[photo] = milestone.title }
+                }
+            }
+            return result
+        }.value
+        var result: [String: ArchiveLayout.Placement] = [:]
+        for id in photoIDs {
+            let names = children.filter { $0.photoIDs.contains(id) }.map(\.child.name)
+            let event = events.first { $0.photoIDs.contains(id) }.map { (title: $0.group.title, starts: $0.group.starts) }
+            result[id] = ArchiveLayout.Placement(childNames: names, taken: taken[id] ?? nil, milestone: milestonePhotos[id], event: event)
+        }
+        return result
     }
 
     private struct Reading: Sendable {
@@ -211,21 +245,25 @@ struct MemoriesTabView: View {
             .background(Brand.backdrop.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: MemoryYear.self) { year in
+                let ids = photoIDs(inYear: year.year)
                 MemoryGroupPage(title: year.title, subtitle: "\(year.photos.formatted()) photos · \(year.videos.formatted()) videos",
-                                tally: year.tally, photoIDs: photoIDs(inYear: year.year),
-                                awayItems: memories.away.filter { $0.year == year.year }, memories: memories, snapshot: snapshot)
+                                tally: year.tally, photoIDs: ids,
+                                awayItems: memories.away.filter { $0.year == year.year }, memories: memories, snapshot: snapshot,
+                                scopes: [MemorySaveScope(id: "year", symbol: "calendar", title: "This year", detail: "All of \(year.title)", photoIDs: ids)])
             }
             .navigationDestination(for: MemoryChildSummary.self) { summary in
                 MemoryChildPage(summary: summary, snapshot: snapshot, memories: memories)
             }
             .navigationDestination(for: MemoryChildYear.self) { entry in
                 MemoryGroupPage(title: "\(entry.name)'s \(String(entry.year))", subtitle: "\(entry.photoIDs.count.formatted()) photos",
-                                tally: entry.tally, photoIDs: entry.photoIDs, awayItems: [], memories: memories, snapshot: snapshot)
+                                tally: entry.tally, photoIDs: entry.photoIDs, awayItems: [], memories: memories, snapshot: snapshot,
+                                scopes: childScopes(entry))
             }
             .navigationDestination(for: MemoryEventSummary.self) { event in
                 MemoryGroupPage(title: event.group.title,
                                 subtitle: "\(MemoryEvents.dates(event.group.starts, event.group.ends, calendar: .current)) · \(event.photoIDs.count.formatted()) items",
-                                tally: event.tally, photoIDs: event.photoIDs, awayItems: [], memories: memories, snapshot: snapshot)
+                                tally: event.tally, photoIDs: event.photoIDs, awayItems: [], memories: memories, snapshot: snapshot,
+                                scopes: eventScopes(event))
             }
             .accessibilityIdentifier("memories-home")
         }
@@ -437,6 +475,22 @@ struct MemoriesTabView: View {
         }
     }
 
+    private func eventScopes(_ event: MemoryEventSummary) -> [MemorySaveScope] {
+        let year = Calendar.current.component(.year, from: event.group.starts)
+        return [MemorySaveScope(id: "event", symbol: "photo", title: "This event", detail: event.group.title, photoIDs: event.photoIDs),
+                MemorySaveScope(id: "year", symbol: "calendar", title: "This year", detail: "All of \(year)", photoIDs: photoIDs(inYear: year))]
+    }
+
+    private func childScopes(_ entry: MemoryChildYear) -> [MemorySaveScope] {
+        var scopes = [MemorySaveScope(id: "child-year", symbol: "calendar", title: "This year", detail: "\(entry.name)'s \(String(entry.year))",
+                                      photoIDs: entry.photoIDs)]
+        if let child = memories.children.first(where: { $0.child.id == entry.childID }) {
+            scopes.append(MemorySaveScope(id: "child", symbol: "person", title: "\(entry.name), every year", detail: "Every year",
+                                          photoIDs: Array(child.photoIDs)))
+        }
+        return scopes
+    }
+
     private func photoIDs(inYear year: Int?) -> [String] {
         let calendar = Calendar.current
         return (snapshot?.assets ?? [])
@@ -562,9 +616,12 @@ struct MemoryGroupPage: View {
     let awayItems: [MemoryItem]
     @ObservedObject var memories: MemoriesModel
     let snapshot: ScanSnapshot?
+    /// What "Save to my drive" offers from here; none hides the button.
+    var scopes: [MemorySaveScope] = []
     @EnvironmentObject private var pro: ProStore
     @State private var filter = Filter.all
     @State private var viewing: Int?
+    @State private var saving = false
 
     private struct Tile: Identifiable {
         let id: String
@@ -631,6 +688,27 @@ struct MemoryGroupPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: Binding(get: { viewing.map { ViewerStart(index: $0) } }, set: { viewing = $0?.index })) { start in
             MemoryViewer(who: title, slides: slides, start: start.index).environmentObject(pro)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !scopes.isEmpty {
+                Group {
+                    if tally.onPhone > 0 {
+                        MemoryPrimaryButton(title: "Save to my drive", systemImage: "arrow.up",
+                                            detail: "\(tally.onPhone.formatted()) not saved yet") { saving = true }
+                            .accessibilityIdentifier("group-save")
+                    } else {
+                        Label("All saved", systemImage: "checkmark.circle")
+                            .font(.headline).foregroundStyle(Brand.safe)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(Brand.safeTile, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                }
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                .background(Brand.backdrop)
+            }
+        }
+        .sheet(isPresented: $saving) {
+            MemorySaveSheet(scopes: scopes, snapshot: snapshot, memories: memories).environmentObject(pro)
         }
         .accessibilityIdentifier("memory-year")
     }
