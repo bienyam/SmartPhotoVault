@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memories Build Plan</title>
+<style>
+:root{--bg:#F7F6F2;--card:#fff;--ink:#1B1F3B;--muted:#5d6278;--line:#e4e2da;--accent:#E8572A;--safe:#1f8a5b;--chip:#f0eee8;--star:#b7791f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1226;--card:#171B34;--ink:#eef0f8;--muted:#a3a8c0;--line:#2a2f52;--chip:#22274a;--star:#f2c14e}}
+:root[data-theme="dark"]{--bg:#0f1226;--card:#171B34;--ink:#eef0f8;--muted:#a3a8c0;--line:#2a2f52;--chip:#22274a;--star:#f2c14e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:40px 16px 80px}
+h1{font-size:34px;line-height:1.15;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:22px;margin:44px 0 12px;letter-spacing:-.01em}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px}
+.sub{color:var(--muted);margin-bottom:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:0 0 14px}
+.cta{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.grid .card{margin:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);margin-right:6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+td.e{white-space:nowrap;color:var(--muted)}
+.timeline{display:flex;gap:0;border-radius:12px;overflow:hidden;margin:14px 0 6px;font-size:13px;font-weight:600;color:#fff}
+.timeline div{padding:10px 12px}
+ol.q{padding-left:22px;margin:0}
+ol.q li{margin:0 0 12px}
+.star{color:var(--star);font-weight:700}
+.ask{border-left:4px solid var(--accent)}
+.muted{color:var(--muted)}
+ul{margin:0 0 8px;padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+<h1>Memories made simple: the plan</h1>
+<p class="sub">Next version after 1.0.2 (working name 1.1) · draft 1 December 2026 · nothing built yet. The full engineering spec is <code>reports/next-version-memories-spec.md</code>.</p>
+
+<div class="card cta">
+  <div style="flex:1;min-width:240px">
+    <h3>Start here: the clickable mockup</h3>
+    <p class="muted" style="margin:0">Every screen in this plan, tappable, in light and dark. Best viewed on a phone or in a narrow window.</p>
+  </div>
+  <a class="btn" href="mockup/index.html">Open the mockup</a>
+</div>
+
+<h2>The promise</h2>
+<p><strong>"Your photos, organized for you, safe on storage you own, back in a tap, with room to spare."</strong> One new tab, <em>Memories</em>, does four jobs. It's far simpler than iCloud: every photo always shows where it is (<em>On phone</em>, <em>Saved</em>, or <em>On phone + saved</em>), and the AI only ever makes suggestions.</p>
+
+<div class="grid">
+  <div class="card"><h3>1 · Organize</h3><p class="muted" style="margin:0">Years, events and trips, and children, grouped on the phone. Each grouping is a card you keep, rename or skip.</p></div>
+  <div class="card"><h3>2 · Kids' Memory Vault</h3><p class="muted" style="margin:0">One page per child, with their age on every moment, suggested milestones you confirm, the best of each year and a full-screen viewer.</p></div>
+  <div class="card"><h3>3 · Save and bring back</h3><p class="muted" style="margin:0">"Save Abby's 2026 to my drive" in one tap, into readable folders. Bring anything back in one tap.</p></div>
+  <div class="card"><h3>4 · Make room</h3><p class="muted" style="margin:0">Only photos that are safely saved can leave the phone. Protected favorites never do. Uses the existing checked delete, confirmed twice.</p></div>
+</div>
+
+<h2>How we build it</h2>
+<p>One developer or coding agent with review. These estimates don't include your device testing or App Review time.</p>
+<div class="timeline">
+  <div style="background:#6b7194;flex:3.5">Phase 0 · foundations · 3–4 wks</div>
+  <div style="background:#E8572A;flex:9.5">Phase 1 · the version you'll see · 8–11 wks</div>
+</div>
+<p class="muted">About 11–15 weeks to a TestFlight build. <strong>A faster option:</strong> ship 1.1 as "Family archive by year" (organize by year and event, save, bring back, make room) in about <strong>6–8 weeks</strong>. The Vault would then follow as 1.2.</p>
+
+<div class="card">
+<h3>Phase 0: foundations (users see no change)</h3>
+<table>
+<tr><th>Work</th><th>Size</th></tr>
+<tr><td>Device test of saving into sub-folders, then checking and restoring them, on a USB-C drive, a home server, iCloud Drive and each cloud</td><td class="e">≤1 wk</td></tr>
+<tr><td>Pull the three copy loops out of the Archive screen into one shared engine. The Archive tab must behave exactly as it does today. This is the biggest risk, so it ships in its own PR</td><td class="e">2–4 wks</td></tr>
+<tr><td>Memories database on the phone, with each photo's identity kept through delete and bring back</td><td class="e">1–3 wks</td></tr>
+<tr><td>"Protected" best photos, excluded everywhere favorites already are</td><td class="e">1–2 wks</td></tr>
+<tr><td>Bring back links a photo to its memories again</td><td class="e">≤1 wk</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h3>Phase 1: the version you'll see</h3>
+<table>
+<tr><th>Work</th><th>Size</th></tr>
+<tr><td>Memories tab, home screen, Years, status marks</td><td class="e">1–3 wks</td></tr>
+<tr><td>Events and trips: suggestions, keep, rename</td><td class="e">1–3 wks</td></tr>
+<tr><td>Children by album or hand-picked, birth date, age timeline, child page</td><td class="e">1–3 wks</td></tr>
+<tr><td>Save to my drive in readable folders (<code>TidyAway/Abby/2026/First steps/</code>)</td><td class="e">1–3 wks</td></tr>
+<tr><td>Bring back from a photo, an event or a year</td><td class="e">1–3 wks</td></tr>
+<tr><td>Make room from Memories (into the existing removal screen)</td><td class="e">≤1 wk</td></tr>
+<tr><td>Milestones: suggested, confirmed, or added by hand</td><td class="e">1–3 wks</td></tr>
+<tr><td>Best of the year: picked, reviewed, protected</td><td class="e">1–3 wks</td></tr>
+<tr><td>Full-screen viewer (no music yet), with Reduce Motion support</td><td class="e">1–3 wks</td></tr>
+<tr><td>Background "getting to know your photos" pass that rests when the phone is warm</td><td class="e">1–3 wks</td></tr>
+<tr><td>Pro gates, the Children &amp; privacy screen, erase buttons, privacy text</td><td class="e">~2 wks</td></tr>
+<tr><td>Demo data, UI tests, store screenshots, accessibility pass</td><td class="e">1–3 wks</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h3>Later versions (Phase 2)</h3>
+<ul>
+<li><strong>"Find them for me" (automatic face matching of your child):</strong> 4–6 weeks. Needs counsel's written answer first.</li>
+<li>"Play the year" with music (licensed tracks needed), and a reminder before a birthday that brings back last year's best.</li>
+<li>Better first-steps and first-word suggestions from videos, place names for events, and moving to a new phone.</li>
+<li>Both parents sharing one archive.</li>
+</ul>
+</div>
+
+<h2>Free vs Pro (proposal)</h2>
+<p class="muted">The principle: charge for work saved, never for getting your photos out. Bring back, make room and viewing are always free.</p>
+<div class="card">
+<table>
+<tr><th>Feature</th><th>Free</th><th>Pro</th></tr>
+<tr><td>Years, events, suggestions</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Vault and milestones</td><td>One child</td><td>Every child</td></tr>
+<tr><td>Best of the year</td><td>This year</td><td>Every year</td></tr>
+<tr><td>Full-screen viewer</td><td>Yes</td><td>Yes, plus "Play the year"</td></tr>
+<tr><td>Save to my drive</td><td>First 5 GB (as today)</td><td>Unlimited</td></tr>
+<tr><td>Bring back · Make room</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Reminder before birthdays</td><td>No</td><td>Yes</td></tr>
+</table>
+</div>
+
+<h2>Main risks</h2>
+<div class="card">
+<ul>
+<li><strong>Child face matching and the law.</strong> Biometric laws (Illinois, Texas and others) apply to children's face data. Plan: launch without it; children are found by album or picked by hand. Matching comes later, off by default, once counsel signs off.</li>
+<li><strong>Breaking the checked copy</strong> while sharing the engine. This is the app's core promise. Plan: extract it with no change in behavior, in its own PR, with every archive test and the device checklist re-run.</li>
+<li><strong>Sub-folders on some drives or servers.</strong> Plan: the device test runs first and decides the design.</li>
+<li><strong>A wrong child or milestone suggestion.</strong> Plan: everything is worded as a question, with its reason, and rejections are remembered.</li>
+<li><strong>Scope.</strong> Four pillars is a lot for one version. Plan: phasing, and the 6–8 week cut above.</li>
+</ul>
+</div>
+
+<h2>Your decisions</h2>
+<p class="muted">★ marks my recommendation. Questions 1 and 2 must be answered before any code. The others can wait until we reach them.</p>
+<div class="card ask">
+<ol class="q">
+<li><strong>Which first build?</strong> <span class="star">★</span> Full Phase 1 without face matching (11–15 wks), or the faster "Family archive by year" 1.1 (6–8 wks) with the Vault in 1.2. <em>I recommend the faster 1.1 if you want it out by spring, because it answers the top researched pain (deleting photos for space).</em></li>
+<li><strong>A fourth tab, "Memories", second in the bar?</strong> <span class="star">★ Yes.</span> Free up stays the launch tab and nothing else moves. This changes a shipped screen, so it needs your yes.</li>
+<li><strong>Child face matching in the first build?</strong> <span class="star">★ No.</span> Use albums and hand-picking first, then matching once counsel clears it.</li>
+<li><strong>Photos with two of your children:</strong> <span class="star">★</span> save once, under <code>Family/</code> (no duplicates).</li>
+<li><strong>Folder names:</strong> <span class="star">★</span> plain title (<code>First steps</code>), adding the date only when two names clash.</li>
+<li><strong>The sign-off tick on Save and Bring back:</strong> <span class="star">★</span> keep it every time (today's rule).</li>
+<li><strong>Protected photos:</strong> <span class="star">★</span> TidyAway only, with no album added in Apple Photos for now.</li>
+<li><strong>Free plan:</strong> <span class="star">★</span> one child with unlimited milestones, this year's best, 5 GB of saving.</li>
+<li><strong>Minimum iOS:</strong> <span class="star">★</span> stay on iOS 17. Older phones are the ones short on space.</li>
+<li><strong>Phone backups:</strong> <span class="star">★</span> back up names, birthdays, events and milestones. Face data is never backed up.</li>
+<li><strong>Place names like "Lake Tahoe":</strong> <span class="star">★</span> leave out for now (they would send rough locations to Apple).</li>
+<li><strong>Music in "Play the year":</strong> <span class="star">★</span> later, with licensed tracks.</li>
+<li><strong>Countries, if matching ships:</strong> US first.</li>
+<li><strong>Best-of size:</strong> about 60 per child per year.</li>
+<li><strong>Welcome story:</strong> add one Memories panel, or leave it as is?</li>
+<li><strong>Copies from 1.0.x:</strong> <span class="star">★</span> show them as Saved where they are. Don't re-copy.</li>
+</ol>
+</div>
+
+<h2>What happens after you approve</h2>
+<div class="card">
+<ol class="q">
+<li>You react to the mockup. I change anything you want, and the mockup becomes the agreed design.</li>
+<li>Phase 0 starts on a branch. Users see no change. The engine extraction gets its own PR, which you approve before it merges.</li>
+<li>I send counsel the child-face-data question so the answer is back before Phase 2.</li>
+<li>You get a TestFlight build at the end of the first build, before anything goes to the App Store.</li>
+</ol>
+</div>
+<p class="muted" style="margin-top:28px">Effort figures are estimates and will be checked against Phase 0. Nothing in this plan has been built, merged or released.</p>
+</main>
+</body>
+</html>
