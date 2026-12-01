@@ -650,6 +650,10 @@ final class PromoCaptureUITests: XCTestCase {
         func inside() -> Bool {
             hosts.contains { host in
                 if host.navigationBars[name].exists { return true }
+                // iOS 26 picker (run 5): inside the folder the back button
+                // reads "On My iPhone", and the browsing root's identifier ends "Title: <name>".
+                if host.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "BackButton", "On My iPhone")).count > 0 { return true }
+                if host.otherElements.matching(NSPredicate(format: "identifier ENDSWITH %@", "Title: " + name)).count > 0 { return true }
                 // The folder's title sits in the top bar; its icon label in the grid sits lower.
                 let titles = host.staticTexts.matching(NSPredicate(format: "label == %@", name))
                 for index in 0..<titles.count where titles.element(boundBy: index).frame.midY < 170 {
@@ -661,6 +665,8 @@ final class PromoCaptureUITests: XCTestCase {
         var attempt = 0
         while !inside() && attempt < 6 {
             note("folder attempt \(attempt)")
+            // Never act on an element that has gone: a tap on a missing element ends the whole test (run 5).
+            if attempt != 2 && attempt != 5 && !folder.exists { pause(1); attempt += 1; continue }
             switch attempt {
             case 0: folder.tap()
             case 1: folder.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -55)).tap()
