@@ -203,7 +203,7 @@ enum ArchiveProver {
             return try Self.stamp(of: try await GoogleDriveClient.storedFile(fileID, token: token), for: record)
         }
         let folder = try Self.folder(of: record)
-        let name = record.name
+        let name = record.storedPath
         let wifiCheck: ArchiveWiFi? = record.viaHomeServer ? wifi : nil
         let stamp = try await Task.detached(priority: .userInitiated) {
             try VerifiedArchive.copyStamp(named: name, in: folder, wifi: wifiCheck)
