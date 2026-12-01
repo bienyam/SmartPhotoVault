@@ -286,7 +286,10 @@ struct MemoryChildPage: View {
     }
 
     private func loadMilestones() async {
-        guard !memories.demo else { return }
+        guard !memories.demo else {
+            milestones = memories.milestones.filter { $0.childID == child.id }
+            return
+        }
         let id = child.id
         milestones = await Task.detached(priority: .userInitiated) {
             (try? MemoryStore.openDefault().milestones(childID: id)) ?? []
