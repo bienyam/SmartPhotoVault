@@ -44,7 +44,7 @@ struct MemorySaveSheet: View {
     @State private var wifi = ArchiveWiFi()
 
     /// The items ready to copy, their folders, and what was left out and why.
-    struct Prepared: Equatable {
+    struct Prepared {
         let items: [ArchiveItem]
         let paths: [String: String]
         let bytes: Int64
