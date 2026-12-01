@@ -189,7 +189,15 @@ struct MemoriesTabView: View {
                     MemoryStatusLegend()
                         .padding(.horizontal, 20)
                         .padding(.top, 22)
-                        .padding(.bottom, 24)
+                    NavigationLink { MemoryPrivacyView() } label: {
+                        Label("Children & privacy", systemImage: "lock")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Brand.primary)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 16)
+                    .padding(.bottom, 24)
+                    .accessibilityIdentifier("memories-privacy")
                 }
             }
             .background(Brand.backdrop.ignoresSafeArea())

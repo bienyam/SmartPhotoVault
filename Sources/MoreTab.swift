@@ -637,6 +637,12 @@ struct PrivacyView: View {
                               text: "The Storage Checkup and Storage insights keep a short history of free space (sizes and dates only) on this \(Device.name). Your choice of Light or Dark is kept on this \(Device.name) too.",
                               identifier: "privacy-history", open: $open)
             }
+            Section("New in 2.0: Memories") {
+                AccordionText(title: "What Memories keeps", text: MemoryPrivacyText.keeps, identifier: "privacy-memories", open: $open)
+                AccordionText(title: "No face recognition", text: MemoryPrivacyText.noFaces, identifier: "privacy-faces", open: $open)
+                AccordionText(title: "Folder names", text: MemoryPrivacyText.folders, identifier: "privacy-folders", open: $open)
+                AccordionText(title: "Erasing Memories data", text: MemoryPrivacyText.erase, identifier: "privacy-erase", open: $open)
+            }
         }
         .navigationTitle("Privacy")
         .navigationBarTitleDisplayMode(.inline)
