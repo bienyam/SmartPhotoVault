@@ -197,16 +197,16 @@ extension MemoryStore {
     /// Writes new suggestions as `suggested` milestones with their pictures.
     func addSuggestions(_ suggestions: [MilestoneSuggestion], childID: String, at date: Date = Date()) throws {
         for suggestion in suggestions {
-            let items = try items(forPhotos: suggestion.photoIDs.map { (photoID: $0, taken: nil as Date?, media: PHAssetMediaType.image.rawValue) })
+            let found = try items(forPhotos: suggestion.photoIDs.map { (photoID: $0, taken: nil as Date?, media: PHAssetMediaType.image.rawValue) })
             let id = "\(childID)-\(suggestion.rule)"
             try run("""
                 INSERT OR IGNORE INTO milestone(id,child_id,rule,title,date,status,cover_item,created,reason)
                 VALUES(?,?,?,?,?,'suggested',?,?,?)
                 """, [.text(id), .text(childID), .text(suggestion.rule), .text(suggestion.title),
-                      .real(suggestion.date.timeIntervalSince1970), .text(suggestion.coverPhotoID.flatMap { items[$0]?.id }),
+                      .real(suggestion.date.timeIntervalSince1970), .text(suggestion.coverPhotoID.flatMap { found[$0]?.id }),
                       .real(date.timeIntervalSince1970), .text(suggestion.reason)])
             for photo in suggestion.photoIDs {
-                if let item = items[photo] {
+                if let item = found[photo] {
                     try run("INSERT OR IGNORE INTO milestone_item(milestone_id,item_id) VALUES(?,?)", [.text(id), .text(item.id)])
                 }
             }
