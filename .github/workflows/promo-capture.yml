@@ -140,6 +140,17 @@ jobs:
             for b in com.bienyam.SmartPhotoVaultUITests.xctrunner com.bienyam.SmartPhotoVaultUITests; do
               xcrun simctl privacy "$DEVICE_ID" grant photos "$b" && echo "photos granted: $b" | tee -a "$NOTES/setup.txt" || true
             done
+            # Grant again the moment the test asks (it writes a flag file into the runner's temp folder).
+            ( DEVDATA="$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data"
+              for i in $(seq 1 900); do
+                if find "$DEVDATA/Containers/Data/Application" -maxdepth 3 -name promo-grant-photos.flag 2>/dev/null | grep -q .; then
+                  for b in com.bienyam.SmartPhotoVaultUITests.xctrunner com.bienyam.SmartPhotoVaultUITests; do
+                    xcrun simctl privacy "$DEVICE_ID" grant photos "$b" && echo "photos granted on request: $b" >> "$NOTES/setup.txt" || true
+                  done
+                  exit 0
+                fi
+                sleep 2
+              done ) &
             run_scene testP2ArchiveAndGetBack     p2-archive-files-getback
             ls -la build/promo-clips
             exit 0

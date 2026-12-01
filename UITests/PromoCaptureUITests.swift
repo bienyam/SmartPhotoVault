@@ -594,8 +594,17 @@ final class PromoCaptureUITests: XCTestCase {
         let close = app.buttons["completion-done"]
         if close.waitForExistence(timeout: 8) && close.isHittable { close.tap() } else { note("no completion-done") }
         pause(2)
-        // The workflow grants the test runner Photos access with simctl (the runner has no usage string, so it must never prompt).
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        // The workflow grants the test runner Photos access with simctl when it sees this flag file (the runner has no
+        // usage string, so it must never prompt; run 7 showed a grant made before the scene doesn't survive the runner install).
+        let flag = FileManager.default.temporaryDirectory.appendingPathComponent("promo-grant-photos.flag")
+        FileManager.default.createFile(atPath: flag.path, contents: Data("1".utf8))
+        note("grant flag: \(flag.path)")
+        var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let wait = Date().addingTimeInterval(60)
+        while status != .authorized && Date() < wait {
+            pause(1)
+            status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        }
         note("runner photos status: \(status.rawValue)")
         guard status == .authorized else { note("runner has no Photos access; originals not removed"); return }
         var deadline = Date()
