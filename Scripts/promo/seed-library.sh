@@ -14,6 +14,18 @@ echo "file,title,creator,license,source" > "$OUT/credits.csv"
 # EXIF date N days ago at a given hour (Photos sorts and groups by it).
 ago() { date -u -v-"$1"d -v"$2"H -v"$3"M +"%Y:%m:%d %H:%M:00"; }
 
+# SEED_MODE=h2 (December H2 re-shoot): phone-sized files (about 3-4 MB, like the 3.5 MB per photo the app
+# assumes), only the board's two look-alike sets (dog, cake) so the list fits one screen, no exact-copy
+# test files, more of the everyday misses a phone collects (blurry, dark, pocket), camera-style names
+# (IMG_4xxx.JPG), and no long videos (H2 doesn't film Large videos).
+SEED_MODE="${SEED_MODE:-${SEED_SCENES:-all}}"
+
+# fullsize <jpg>: long side 4032 and a fine sensor-like grain, so the file is about 2.6-4.5 MB (Scripts/promo/grain.py).
+fullsize() {
+  [ "$SEED_MODE" = "h2" ] || return 0
+  python3 "$(dirname "$0")/grain.py" "$1" >> "$OUT/sizes.txt" 2>&1 || true
+}
+
 # fetch <query> <count> <prefix> <min-days-ago> <max-days-ago>
 fetch() {
   local q="$1" n="$2" p="$3" lo="$4" hi="$5" i=0 page=1
@@ -66,50 +78,77 @@ fetch "flowers garden"      8 flower      5 500
 fetch "city street"         8 street      5 500
 fetch "birthday cake"       6 cake       30 400
 
-# Look-alike sets: 5 near-identical frames a second apart from 4 photos.
-n=0
-for base in "$OUT"/lib/dog-0.jpg "$OUT"/lib/food-1.jpg "$OUT"/lib/beach-2.jpg "$OUT"/lib/cake-0.jpg; do
-  [ -f "$base" ] || continue
-  stamp=$(ago $(( 2 + n * 9 )) 15 $(( 10 + n )))
-  for k in 1 2 3 4; do
-    out="$OUT/lib/alike$n-$k.jpg"
-    magick "$base" -gravity center -crop "$(( 100 - k ))%x$(( 100 - k ))%+$(( k * 3 ))+0" +repage \
-      -modulate "$(( 98 + k )),100,100" -quality 88 "$out"
-    exiftool -q -overwrite_original "-AllDates=${stamp%:*}:0$k" "$out" || true
+if [ "$SEED_MODE" = "h2" ]; then
+  for f in "$OUT"/lib/*.jpg; do fullsize "$f"; done
+  # The board's two look-alike sets only: dog (3 frames) and cake (2 frames), so the whole list fits on one screen.
+  n=0
+  for spec in "dog-0:3:9" "cake-0:2:4"; do
+    base="$OUT/lib/${spec%%:*}.jpg"; rest="${spec#*:}"; frames="${rest%%:*}"; days="${rest#*:}"
+    [ -f "$base" ] || continue
+    stamp=$(ago "$days" 15 $(( 10 + n )))
+    for k in $(seq 1 $(( frames - 1 ))); do
+      out="$OUT/lib/alike$n-$k.jpg"
+      magick "$base" -gravity center -crop "$(( 100 - k ))%x$(( 100 - k ))%+$(( k * 3 ))+0" +repage \
+        -modulate "$(( 98 + k )),100,100" -quality 92 "$out"
+      fullsize "$out"
+      exiftool -q -overwrite_original "-AllDates=${stamp%:*}:0$k" "$out" || true
+    done
+    exiftool -q -overwrite_original "-AllDates=${stamp%:*}:00" "$base" || true
+    n=$((n + 1))
   done
-  exiftool -q -overwrite_original "-AllDates=${stamp%:*}:00" "$base" || true
-  n=$((n + 1))
-done
+else
+  # Look-alike sets: 5 near-identical frames a second apart from 4 photos.
+  n=0
+  for base in "$OUT"/lib/dog-0.jpg "$OUT"/lib/food-1.jpg "$OUT"/lib/beach-2.jpg "$OUT"/lib/cake-0.jpg; do
+    [ -f "$base" ] || continue
+    stamp=$(ago $(( 2 + n * 9 )) 15 $(( 10 + n )))
+    for k in 1 2 3 4; do
+      out="$OUT/lib/alike$n-$k.jpg"
+      magick "$base" -gravity center -crop "$(( 100 - k ))%x$(( 100 - k ))%+$(( k * 3 ))+0" +repage \
+        -modulate "$(( 98 + k )),100,100" -quality 88 "$out"
+      exiftool -q -overwrite_original "-AllDates=${stamp%:*}:0$k" "$out" || true
+    done
+    exiftool -q -overwrite_original "-AllDates=${stamp%:*}:00" "$base" || true
+    n=$((n + 1))
+  done
+fi
 
-# Blurry: out-of-focus copies of 8 ordinary photos.
+# Blurry: out-of-focus copies of ordinary photos (8; 24 in h2 mode).
+NBLUR=8; NDARK=7; NPOCKET=7
+if [ "$SEED_MODE" = "h2" ]; then NBLUR=24; NDARK=15; NPOCKET=15; fi
 i=0
-for f in "$OUT"/lib/street-*.jpg "$OUT"/lib/flower-*.jpg; do
-  [ "$i" -ge 8 ] && break
+for f in "$OUT"/lib/street-*.jpg "$OUT"/lib/flower-*.jpg "$OUT"/lib/food-*.jpg "$OUT"/lib/mountain-*.jpg; do
+  [ "$i" -ge "$NBLUR" ] && break
   out="$OUT/lib/blurry-$i.jpg"
   magick "$f" -blur 0x90 -quality 92 "$out"
+  fullsize "$out"
   exiftool -q -overwrite_original "-AllDates=$(ago $(( 4 + i * 11 )) 13 $i)" "$out" || true
   i=$((i + 1))
 done
 
 # Too dark to see: nearly black frames.
-for i in $(seq 0 7); do
+for i in $(seq 0 "$NDARK"); do
   out="$OUT/lib/dark-$i.jpg"
   magick -size 3024x4032 xc:"#050404" -attenuate 0.15 +noise Gaussian -blur 0x2 -quality 88 "$out"
+  fullsize "$out"
   exiftool -q -overwrite_original "-AllDates=$(ago $(( 3 + i * 9 )) 22 $i)" "$out" || true
 done
 
 # Accidental: dim, soft fabric-and-floor frames with nothing in them.
-for i in $(seq 0 7); do
+for i in $(seq 0 "$NPOCKET"); do
   out="$OUT/lib/pocket-$i.jpg"
   magick -size 756x1008 plasma:"#3a2a1e"-"#0c0907" -resize 3024x4032 -blur 0x24 -attenuate 0.25 +noise Gaussian \
     -modulate 70 -quality 88 "$out"
+  fullsize "$out"
   exiftool -q -overwrite_original "-AllDates=$(ago $(( 6 + i * 7 )) 17 $i)" "$out" || true
 done
 
 # Exact duplicates: two photos saved twice.
-for f in beach-0 mountain-0; do
-  [ -f "$OUT/lib/$f.jpg" ] && cp "$OUT/lib/$f.jpg" "$OUT/lib/$f-copy.jpg"
-done
+if [ "$SEED_MODE" != "h2" ]; then
+  for f in beach-0 mountain-0; do
+    [ -f "$OUT/lib/$f.jpg" ] && cp "$OUT/lib/$f.jpg" "$OUT/lib/$f-copy.jpg"
+  done
+fi
 
 # Receipts: fictional shops, printed on paper, photographed at an angle on a table. 3 to 10 months old.
 FONT="/System/Library/Fonts/Supplemental/Courier New.ttf"
@@ -138,6 +177,7 @@ $(printf '%-18s %6d.%02d' TOTAL $(( total / 100 )) $(( total % 100 )))
   table="$OUT/lib/table-$(( i % 3 )).jpg"; [ -f "$table" ] || table="xc:#7a5a3c"
   out="$OUT/lib/receipt-$i.jpg"
   magick \( "$table" -resize 3024x4032^ -gravity center -extent 3024x4032 \)     \( "$OUT/raw/rcpt-$i.png" -resize 1700x -background none -rotate "$(( RANDOM % 17 - 8 ))"        \( +clone -background black -shadow 60x25+20+30 \) +swap -background none -layers merge +repage \)     -gravity center -geometry "$(printf '%+d%+d' $(( RANDOM % 200 - 100 )) $(( RANDOM % 200 - 100 )))" -composite     -modulate "$(( 88 + RANDOM % 14 )),95,100" -blur 0x1.2 -quality 88 "$out" || continue
+  fullsize "$out"
   exiftool -q -overwrite_original "-AllDates=$(ago $(( 90 + i * 20 )) $(( 9 + RANDOM % 10 )) $i)" "$out" || true
 done
 rm -f "$OUT"/lib/table-*.jpg
@@ -150,7 +190,7 @@ mk_clip() { # <photo> <seconds> <out> <days-ago>
 }
 mk_clip "$OUT/lib/beach-1.jpg"    20 "$OUT/clips/clip-beach.mov"  12
 mk_clip "$OUT/lib/dog-1.jpg"      15 "$OUT/clips/clip-dog.mov"     4
-if [ "${SEED_SCENES:-all}" != "p2" ]; then
+if [ "$SEED_MODE" != "h2" ] && [ "$SEED_MODE" != "p2" ]; then
 # A 12-minute recording (lands in Long videos and Large videos).
 mk_clip "$OUT/lib/mountain-1.jpg" 720 "$OUT/clips/clip-concert.mov" 40
 # A few more ordinary home videos of a few minutes each, so Large videos has a real list (P1).
@@ -159,8 +199,32 @@ mk_clip "$OUT/lib/flower-1.jpg"   150 "$OUT/clips/clip-garden.mov"  95
 mk_clip "$OUT/lib/cake-1.jpg"      90 "$OUT/clips/clip-cake.mov"   130
 fi
 
+# Camera-style names, numbered in the order the photos were taken (as an iPhone numbers them).
+if [ "$SEED_MODE" = "h2" ]; then
+  echo "camera_name,seed_name" > "$OUT/names.csv"
+  {
+    for f in "$OUT"/lib/*.jpg; do
+      printf '%s\t%s\n' "$(exiftool -s3 -d '%Y%m%d%H%M%S' -DateTimeOriginal "$f" 2>/dev/null || echo 0)" "$f"
+    done
+    printf '%s\t%s\n' "$(date -u -v-12d +%Y%m%d%H%M%S)" "$OUT/clips/clip-beach.mov"
+    printf '%s\t%s\n' "$(date -u -v-4d +%Y%m%d%H%M%S)" "$OUT/clips/clip-dog.mov"
+  } | sort | {
+    num=4127
+    while IFS=$'\t' read -r _ f; do
+      [ -f "$f" ] || continue
+      ext=JPG; case "$f" in *.mov) ext=MOV ;; esac
+      new="$(dirname "$f")/IMG_$num.$ext"
+      mv "$f" "$new"
+      echo "IMG_$num.$ext,$(basename "$f")" >> "$OUT/names.csv"
+      num=$(( num + 1 + RANDOM % 3 ))
+    done
+  }
+  ls -l "$OUT"/lib | awk '{s+=$5} END {print "library photo bytes:", s}'
+  ls -l "$OUT"/lib | awk '$5>0 && $5<2000000 {n++} END {print "photos under 2 MB:", n+0}'
+fi
+
 shopt -s nullglob
-media=("$OUT"/lib/*.jpg "$OUT"/clips/*.mov)
-echo "Adding ${#media[@]} files: $(ls "$OUT"/lib/*.jpg 2>/dev/null | wc -l) photos, $(ls "$OUT"/clips/*.mov 2>/dev/null | wc -l) videos"
+media=("$OUT"/lib/*.jpg "$OUT"/lib/*.JPG "$OUT"/clips/*.mov "$OUT"/clips/*.MOV)
+echo "Adding ${#media[@]} files: $(ls "$OUT"/lib/*.jpg "$OUT"/lib/*.JPG 2>/dev/null | wc -l) photos, $(ls "$OUT"/clips/*.mov "$OUT"/clips/*.MOV 2>/dev/null | wc -l) videos"
 [ "${#media[@]}" -ge 60 ] || { echo "Too few files to make a believable library"; exit 1; }
 xcrun simctl addmedia "$UDID" "${media[@]}"

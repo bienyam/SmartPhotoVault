@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       scenes:
-        description: "all, or p2 (P2 re-capture only)"
+        description: "all, p2 (P2 re-capture only) or h2 (H2 re-shoot only)"
         default: all
 
 permissions:
@@ -27,7 +27,8 @@ jobs:
       TEST_RUNNER_PROMO_CAPTURE: "1"
       NOTES: build/promo-notes
       # A promo/*-p2-* branch re-films P2 only (no long clips, no H2 disk fill).
-      SCENES: ${{ inputs.scenes || (contains(github.ref_name, '-p2-') && 'p2' || 'all') }}
+      # A promo/*-h2-* branch re-films H2 only (re-seeded library, morning clock).
+      SCENES: ${{ inputs.scenes || (contains(github.ref_name, '-p2-') && 'p2' || (contains(github.ref_name, '-h2-') && 'h2' || 'all')) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +44,24 @@ jobs:
           git rev-parse HEAD FETCH_HEAD > "$NOTES/commits.txt"
 
       - name: Tools
-        run: brew install xcodegen imagemagick ffmpeg exiftool
+        run: |
+          brew install xcodegen imagemagick ffmpeg exiftool
+          if [ "$SCENES" = "h2" ]; then
+            python3 -m pip install --quiet --break-system-packages pillow numpy || python3 -m pip install --quiet --user pillow numpy || true
+            python3 -c "import PIL, numpy; print('pillow', PIL.__version__, 'numpy', numpy.__version__)" || true
+          fi
+
+      # H2 only: a morning clock on the iPhone, so the reminder's Time row reads like a planning parent's
+      # (run 4 showed 3:19 AM). Only the time zone changes, not the clock, so certificates and uploads are unaffected.
+      # The zone is picked so that about 55 minutes from now, when the H2 scenes should start, it is about 9:10 AM.
+      - name: Morning time zone (H2)
+        if: env.SCENES == 'h2'
+        run: |
+          off=$(python3 -c 'import time; t=time.gmtime(time.time()+55*60); d=(9*60+10)-(t.tm_hour*60+t.tm_min); o=round(d/60)%24; print(o-24 if o>14 else o)')
+          if [ "$off" -ge 0 ]; then zone="Etc/GMT-$off"; else zone="Etc/GMT+$(( -off ))"; fi
+          sudo ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime || true
+          killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true
+          echo "time zone $zone, local now $(date)" | tee -a "$NOTES/setup.txt"
 
       - name: Pick and boot a large iPhone
         run: |
@@ -140,6 +158,21 @@ jobs:
             ls -la build/promo-clips
             exit 0
           fi
+          if [ "$SCENES" = "h2" ]; then
+            # Run 5: H2 only, on the re-seeded library (IMG_ names, two look-alike sets, phone-sized files).
+            run_scene testH2Prep                    -
+            disk before-fill
+            python3 Scripts/promo/fill-volume.py fill 6200000000 "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+            disk after-fill
+            run_scene testH2aCalendarEvent          h2-1-calendar-new-event
+            run_scene testH2CalendarCheckIns        h2-2-checkins-calendar-allow
+            run_scene testH2bCheckInBanner          h2-3-checkin-banner
+            disk before-unfill
+            python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+            run_scene testH2cLookAlikeSignOff       h2-4-look-alikes-signoff
+            ls -la build/promo-clips
+            exit 0
+          fi
           run_scene testP3Scan                    p3-s2-freeup-scanning
           run_scene testP1FreeUpLargeVideos       p1-freeup-large-videos-signoff
           run_scene testP3DuplicatesSignOff       p3-s3-duplicates-signoff
@@ -169,6 +202,7 @@ jobs:
         if: always()
         run: |
           cp build/promo-media/credits.csv "$NOTES/" || true
+          cp build/promo-media/names.csv build/promo-media/sizes.txt "$NOTES/" 2>/dev/null || true
           # The seeded CC0 photos the ads may show as stills (credited in credits.csv).
           mkdir -p "$NOTES/seed-stills"
           cp build/promo-media/lib/mountain-*.jpg "$NOTES/seed-stills/" || true

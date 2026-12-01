@@ -275,7 +275,10 @@ final class PromoCaptureUITests: XCTestCase {
     func testH2Prep() {
         launch(pro: true)
         waitForResults()
-        pause(2)
+        // Run 4's reminder said "Clear 1.5 MB": Free up's first pass at launch, made before the saved
+        // recognition results load, was recorded as the last check. Stay on Free up until the groups are made
+        // with recognition, so the check the reminder quotes is the full one (nothing is edited).
+        settleSmartGroups()
         openTab("More")
         pause(1)
         tapIfPresent("more-checkins", scroll: true)
@@ -301,11 +304,21 @@ final class PromoCaptureUITests: XCTestCase {
             if choice.waitForExistence(timeout: 4) { choice.tap() } else { note("no \(ordinal(day)) in the menu") }
         } else { note("missing checkins-day") }
         pause(1)
-        // Time: now + 10 minutes (the disk fill, the Calendar take and the Check-ins take run in between). The reminder 3 days before an event 3 days away is planned for today at this time.
-        let when = Date().addingTimeInterval(10 * 60)
+        // Time: now + 14 minutes (the disk fill, the Calendar take and the Check-ins take run in between). The reminder 3 days before an event 3 days away is planned for today at this time.
+        let when = Date().addingTimeInterval(14 * 60)
         setTime(to: when)
         pause(1)
         keep("h2-prep-settings")
+        // What the last check found, as the app's own report shows it (not filmed).
+        let report = app.descendants(matching: .any)["checkins-report"].firstMatch
+        reveal(report)
+        if report.exists {
+            report.tap()
+            pause(2)
+            let headline = app.descendants(matching: .any)["report-headline"].firstMatch
+            note("last check: \(headline.exists ? headline.label : "?")")
+            keep("h2-prep-report")
+        } else { note("no checkins-report row") }
         app.terminate()
     }
 
@@ -364,7 +377,7 @@ final class PromoCaptureUITests: XCTestCase {
         app.resetAuthorizationStatus(for: .calendar)
         launch(pro: true, reuse: true)
         waitForResults()
-        pause(1.5)
+        settleSmartGroups()
         openTab("More")
         pause(1.5)
         tapIfPresent("more-checkins", scroll: true)
@@ -402,12 +415,18 @@ final class PromoCaptureUITests: XCTestCase {
 
     func testH2bCheckInBanner() {
         launch(pro: true)
-        pause(4)
+        waitForResults()
+        settleSmartGroups()
+        // Every open re-plans the reminders; leave and come back once so the plan uses the full check.
+        XCUIDevice.shared.press(.home)
+        pause(2)
+        app.activate()
+        pause(5)
         mark("h2b-home")
         XCUIDevice.shared.press(.home)
         let banner = springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS[c] %@", "Grandma")).firstMatch
-        let deadline = Date().addingTimeInterval(11 * 60)
+        let deadline = Date().addingTimeInterval(16 * 60)
         while !banner.exists && Date() < deadline { pause(1) }
         guard banner.exists else { note("no check-in banner"); keep("h2b-no-banner"); return }
         mark("h2b-banner")
@@ -501,6 +520,16 @@ final class PromoCaptureUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Free up remakes its groups when the saved recognition results load (a few seconds after launch) and
+    /// records that as the last check. Wait on Free up until that has happened.
+    private func settleSmartGroups() {
+        let look = app.buttons["smart-look-alike"]
+        let deadline = Date().addingTimeInterval(45)
+        while !look.exists && Date() < deadline { pause(1) }
+        note("look-alike row before planning: \(look.exists)")
+        pause(8)
+    }
 
     private func launch(pro: Bool, reuse: Bool = false) {
         if !reuse || app == nil { app = XCUIApplication() }
