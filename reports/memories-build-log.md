@@ -14,10 +14,10 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 ## Phase 0
 | Item | State | PR / evidence |
 |---|---|---|
-| 0.1 Device-test checklist (sub-folders) | Ready for Ben (sent 2026-12-01) | #102, `reports/memories-device-test-subfolders.md` |
-| 0.2 `ArchiveEngine` extraction (zero behaviour change) | CI green, waiting for Ben's approval | #103 (run 46684481281 tests, 46684481183 release); per-item folders #108 |
-| 0.3 Memories database, identity through delete and bring back | PR open | #104 |
-| 0.4 Protected best, excluded beside every favorites check | PR open (stacked on #104) | #105 |
+| 0.1 Device-test checklist (sub-folders) | Merged with the docs (b573748); Ben runs Part A | #102, `reports/memories-device-test-subfolders.md` |
+| 0.2 `ArchiveEngine` extraction (zero behaviour change) | **Merged** 2026-12-01 (ac0ce8b) after Ben's approval | #103; per-item folders #108; review tests #124 |
+| 0.3 Memories database, identity through delete and bring back | **Merged** 2026-12-01 (8ab29c9) | #104 |
+| 0.4 Protected best, excluded beside every favorites check | **Merged** 2026-12-01 (041beac) | #105 |
 | 0.5 Bring back re-links a photo to its memories | PR open (stacked on #105) | #106 |
 
 ## Deviations and points raised with Ben
@@ -40,3 +40,7 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 - 2026-12-01: Save to my drive #119 (merges #103 + #108 in; engine gains per-item folders for Google Drive, OneDrive and Dropbox), Bring back #120, Make room #121 (the shipped removal screen, unchanged). Deviation flagged: Make room rows start off (rule: nothing pre-selected), the mockup had them on.
 - Phase 1 not yet compiled in CI: one release build of the top of the stack (memories/make-room, run 46693631605) is queued; test runs on the drafts are paused until Phase 0 is through.
 - 2026-12-01: Ben approved the Best of the year review design as proposed ("Approve as described") and about 60 per child per year. Recorded in the spec.
+- 2026-12-01: Ben approved #103 ("Approve #103"); merged (ac0ce8b) on green CI (runs 46684481281, 46684481183). #102 (docs, b573748) and #105 (041beac) merged. #108 retargeted to memories/1.1 and brought up to date; #106 retargeted to memories/1.1 (its simulator job was lost on the runner, re-run).
+- 2026-12-01: independent review of #103 found no behaviour change; follow-up tests for the failed drive flush, Google Drive and OneDrive/Dropbox paths in #124.
+- 2026-12-01: first Phase 1 compile build failed on two errors (a duplicate `videos` in MemoriesTab, a needless `Equatable` on Save's prepared list); fixed at their origin PRs (#113, #119) and merged forward.
+- Lessons: retarget the next stacked PR before merging and never delete a base branch; pushing many stacked branches restarts every PR's CI, so one release build on the top is the compile check.
