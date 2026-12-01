@@ -11,6 +11,15 @@ How to read the labels in this document:
 - **OPEN** = a decision or a check that belongs to the owner or to counsel.
 - **MODIFIES EXISTING** = touches a shipped screen or behavior, so it needs the owner's explicit yes under the hard rule in `CLAUDE.md`.
 
+## Approved changes to the mockup (owner, 2026-12-01: "Approve all six")
+
+1. **Save to my drive** shows the unchecked sign-off tick (wording from `ACTION_AUTHORIZATION.md`) above "Save N items". The mockup had none.
+2. **Bring back** shows the same sign-off tick. The mockup had none.
+3. **Make room** uses the mockup's checklist layout, but with the shipped sign-off wording and the shipped checks (every copy proven again, one brought back as a test, Apple's own prompt). No new authorization text.
+4. **Where to save** offers every existing destination (plugged-in drive first, Google Drive, iCloud Drive, Other Files location, Home file server, Another Apple Account, OneDrive, Dropbox where available), not only the four in the mockup.
+5. **No "Ready for big days"** card on the home and no event-prep screen in 2.0 (Phase 2).
+6. **Viewer:** no music toggle; Play with slow motion stays Pro; events show no place names.
+
 ---
 
 ## 1. Scope summary, and what is reused vs new

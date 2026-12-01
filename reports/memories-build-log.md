@@ -36,4 +36,4 @@ Sub-folders (owner, 2026-12-01): "Picked folder plus path" for Files destination
 - 2026-12-01: Ben approved "Picked folder plus path", one full-Phase-1 release, and the name TidyAway 2.0 "Memories".
 - 2026-12-01: #103 all green (simulator, ui-crawl, iphone-package, release). Approval note sent to Ben.
 - 2026-12-01: Phase 1 (one full release, 2.0 "Memories") started as draft PRs stacked on #106: #107 tab shell, #109 events, #110 children, #111 home + set up a child + suggestion review, #112 child page + viewer, #113 milestones, #114 folder layout, #115 best-of logic, #116 sample family + insight pass, #117 Children & privacy + privacy text, #118 Saved-only previews. Their CI was paused to let Phase 0 through; a release build of the top of the stack checks they compile.
-- Waiting on Ben: the six mockup-vs-rule calls (sign-off on Save and Bring back, Make room wording, all destinations, no prep card, no music) and the Best of the year review design (no mockup screen).
+- 2026-12-01: Ben approved all six mockup changes ("Approve all six"); recorded at the top of the spec. Still waiting on: approval of #103, the Best of the year review design.
