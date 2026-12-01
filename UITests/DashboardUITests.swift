@@ -183,7 +183,7 @@ final class DashboardUITests: XCTestCase {
         app.tabBars.buttons["Memories"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["memory-child-sample-abby"].waitForExistence(timeout: 10))
         app.buttons["memories-add"].tap()
-        XCTAssertTrue(app.staticTexts["A page for each child"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["pro-sheet-title"].waitForExistence(timeout: 5), "The Pro half sheet opens.")
         XCTAssertFalse(app.staticTexts["Who is this page for?"].exists)
     }
 
