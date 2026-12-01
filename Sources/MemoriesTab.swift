@@ -873,7 +873,7 @@ struct MemoryPhoto: View {
 
     private func load(size: CGSize) async {
         guard let photoID else {
-            if let preview { image = await Task.detached(priority: .utility) { ArchiveThumbnails.cached(preview) }.value }
+            if let preview { image = await Task.detached(priority: .utility) { ArchiveThumbnails.keptPicture(preview) }.value }
             return
         }
         guard !photoID.hasPrefix("sample-") else { return }
