@@ -21,7 +21,7 @@ final class MemoryStatusViewsTests: XCTestCase {
     func testMemoriesSourcesAvoidBannedWordsAndNetworking() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
         let files = ["MemoryStore.swift", "MemoryYears.swift", "MemoryStatusViews.swift", "MemoriesTab.swift", "Protection.swift", "BringBack.swift",
-                     "MemoryEvents.swift", "MemoryChildren.swift", "MemorySheets.swift", "MemoryViewer.swift", "MemoryChildPage.swift", "MilestoneRules.swift", "MilestoneReview.swift", "MemorySave.swift", "MemoryBringBack.swift", "MemoryPrivacy.swift", "ArchiveLayout.swift", "BestOf.swift"]
+                     "MemoryEvents.swift", "MemoryChildren.swift", "MemorySheets.swift", "MemoryViewer.swift", "MemoryChildPage.swift", "MilestoneRules.swift", "MilestoneReview.swift", "MemorySave.swift", "MemoryBringBack.swift", "MemoryMakeRoom.swift", "MemoryPrivacy.swift", "ArchiveLayout.swift", "BestOf.swift"]
         for name in files {
             guard let text = try? String(contentsOf: sources.appendingPathComponent(name), encoding: .utf8) else { continue }
             let lower = text.lowercased()
