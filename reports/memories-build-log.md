@@ -10,16 +10,19 @@ Open: decision #1 (full Phase 1, or "Family archive by year" 1.1 with the Vault 
 ## Phase 0
 | Item | State | PR / evidence |
 |---|---|---|
-| 0.1 Device-test checklist (sub-folders) | Ready for Ben | `reports/memories-device-test-subfolders.md` |
-| 0.2 `ArchiveEngine` extraction (zero behaviour change) | In progress | |
-| 0.3 Memories database, identity through delete and bring back | Not started | |
-| 0.4 Protected best, excluded beside every favorites check | Not started | |
-| 0.5 Bring back re-links a photo to its memories | Not started | |
+| 0.1 Device-test checklist (sub-folders) | Ready for Ben (sent 2026-12-01) | #102, `reports/memories-device-test-subfolders.md` |
+| 0.2 `ArchiveEngine` extraction (zero behaviour change) | PR open, needs Ben's approval | #103 |
+| 0.3 Memories database, identity through delete and bring back | PR open | #104 |
+| 0.4 Protected best, excluded beside every favorites check | PR open (stacked on #104) | #105 |
+| 0.5 Bring back re-links a photo to its memories | PR open (stacked on #105) | #106 |
 
 ## Deviations and points raised with Ben
 - Proposed (not done): for Files destinations, remember the picked folder plus a sub-path instead of a bookmark of each deep folder (spec 4.2 fallback as the primary). Needs Ben's yes.
 - Mockup note on the Event screen mentions place names ("Pine Lake"); the ★ decision is no place names, so events are named by moment or date.
+- Engine PR #103 is a pure move. Per-item folders (spec 4.2) follow in a separate PR once the device test is back, so the risky extraction stays reviewable on its own.
+- Bring back does not yet set the capture date on the new Photos item; device test step 5 decides whether Phase 1 must.
 - Mockup note on Make room says its sign-off sentence is shorter than 1.0.1's; the build uses `ACTION_AUTHORIZATION.md` wording only.
 
 ## Log
 - 2026-12-01: branch cut, design files copied into `reports/` and `mockups/`, device-test checklist written.
+- 2026-12-01: PRs #103 (engine), #104 (database), #105 (protected), #106 (bring back re-link) opened into `memories/1.1`; waiting for CI.
