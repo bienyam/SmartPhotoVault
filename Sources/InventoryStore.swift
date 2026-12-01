@@ -20,6 +20,8 @@ final class InventoryStore: @unchecked Sendable {
         try execute("CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL)")
         try execute("CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp REAL NOT NULL, message TEXT NOT NULL)")
         try execute("CREATE TABLE IF NOT EXISTS archived (id TEXT PRIMARY KEY, timestamp REAL NOT NULL, payload TEXT NOT NULL)")
+        // Memories looks copies up by Photos item. Additive; a failure here only makes that lookup slower.
+        try? execute("CREATE INDEX IF NOT EXISTS archived_photo ON archived(json_extract(payload, '$.photoID'))")
     }
 
     deinit { sqlite3_close(database) }
@@ -143,6 +145,32 @@ final class InventoryStore: @unchecked Sendable {
                 records.append(record)
             }
         }
+    }
+
+    /// Archive copies of these Photos items, found through the `archived_photo` index.
+    func archived(photoIDs: [String]) throws -> [ArchivedRecord] {
+        lock.lock()
+        defer { lock.unlock() }
+        let decoder = JSONDecoder()
+        var records: [ArchivedRecord] = []
+        var start = 0
+        while start < photoIDs.count {
+            let chunk = Array(photoIDs[start..<min(start + 500, photoIDs.count)])
+            start += chunk.count
+            let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+            let statement = try prepare("SELECT payload FROM archived WHERE json_extract(payload, '$.photoID') IN (\(marks)) ORDER BY timestamp, id")
+            defer { sqlite3_finalize(statement) }
+            for (offset, id) in chunk.enumerated() { sqlite3_bind_text(statement, Int32(offset + 1), id, -1, transient) }
+            while true {
+                let status = sqlite3_step(statement)
+                if status == SQLITE_DONE { break }
+                guard status == SQLITE_ROW, let value = sqlite3_column_text(statement, 0) else { throw error() }
+                if let record = try? decoder.decode(ArchivedRecord.self, from: Data(String(cString: value).utf8)) {
+                    records.append(record)
+                }
+            }
+        }
+        return records
     }
 
     func activity() throws -> [ActivityEntry] {
