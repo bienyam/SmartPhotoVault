@@ -418,6 +418,9 @@ final class MemoryStore: @unchecked Sendable {
     }
 
     private static let itemColumns = "id,photo_id,cloud_id,digest,bytes,taken,media,year,lat,lon,on_phone,saved,saved_checked,protected,protected_by,left_phone"
+    /// The same columns qualified with the table name, for joins.
+    static var itemColumnList: String { itemColumns.split(separator: ",").map { "item.\($0)" }.joined(separator: ",") }
+    static func readItemRow(_ s: OpaquePointer) -> MemoryItem { readItem(s) }
 
     private static func readItem(_ s: OpaquePointer) -> MemoryItem {
         MemoryItem(id: text(s, 0) ?? "", photoID: text(s, 1), cloudID: text(s, 2), digest: text(s, 3), bytes: int(s, 4),

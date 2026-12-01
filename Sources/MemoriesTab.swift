@@ -17,6 +17,8 @@ struct MemoryChildSummary: Identifiable, Equatable, Hashable, Sendable {
 struct MemoryEventSummary: Identifiable, Equatable, Hashable, Sendable {
     let group: MemoryGroup
     let photoIDs: [String]
+    /// Items of this event that are only on the drive.
+    var awayItems: [MemoryItem] = []
     let tally: MemoryTally
     let coverPhotoID: String?
     var id: String { group.id }
@@ -182,8 +184,10 @@ final class MemoriesModel: ObservableObject {
             kept.formUnion(ids)
             var tally = MemoryTally()
             for id in ids { tally.add(reading.statuses[id] ?? .onPhone) }
+            let away = (try? store.awayItems(inGroup: group.id)) ?? []
+            for _ in away { tally.add(.saved) }
             let cover = ids.first { media[$0]?.mediaType == PHAssetMediaType.image.rawValue }
-            reading.events.append(MemoryEventSummary(group: group, photoIDs: ids, tally: tally, coverPhotoID: cover))
+            reading.events.append(MemoryEventSummary(group: group, photoIDs: ids, awayItems: away, tally: tally, coverPhotoID: cover))
         }
         let seen = (try? store.seenKeys()) ?? []
         reading.suggestions = MemoryEvents.suggestions(assets: assets, insights: insights, children: children, excluding: kept, skipped: seen)
@@ -262,7 +266,7 @@ struct MemoriesTabView: View {
             .navigationDestination(for: MemoryEventSummary.self) { event in
                 MemoryGroupPage(title: event.group.title,
                                 subtitle: "\(MemoryEvents.dates(event.group.starts, event.group.ends, calendar: .current)) · \(event.photoIDs.count.formatted()) items",
-                                tally: event.tally, photoIDs: event.photoIDs, awayItems: [], memories: memories, snapshot: snapshot,
+                                tally: event.tally, photoIDs: event.photoIDs, awayItems: event.awayItems, memories: memories, snapshot: snapshot,
                                 scopes: eventScopes(event))
             }
             .accessibilityIdentifier("memories-home")
@@ -622,6 +626,7 @@ struct MemoryGroupPage: View {
     @State private var filter = Filter.all
     @State private var viewing: Int?
     @State private var saving = false
+    @State private var bringingBack = false
 
     private struct Tile: Identifiable {
         let id: String
@@ -691,12 +696,16 @@ struct MemoryGroupPage: View {
         }
         .safeAreaInset(edge: .bottom) {
             if !scopes.isEmpty {
-                Group {
+                VStack(spacing: 8) {
+                    if !awayItems.isEmpty {
+                        MemorySoftButton(title: "Bring back \(awayItems.count.formatted())", systemImage: "arrow.down") { bringingBack = true }
+                            .accessibilityIdentifier("group-bring-back")
+                    }
                     if tally.onPhone > 0 {
                         MemoryPrimaryButton(title: "Save to my drive", systemImage: "arrow.up",
                                             detail: "\(tally.onPhone.formatted()) not saved yet") { saving = true }
                             .accessibilityIdentifier("group-save")
-                    } else {
+                    } else if awayItems.isEmpty {
                         Label("All saved", systemImage: "checkmark.circle")
                             .font(.headline).foregroundStyle(Brand.safe)
                             .frame(maxWidth: .infinity, minHeight: 56)
@@ -709,6 +718,9 @@ struct MemoryGroupPage: View {
         }
         .sheet(isPresented: $saving) {
             MemorySaveSheet(scopes: scopes, snapshot: snapshot, memories: memories).environmentObject(pro)
+        }
+        .navigationDestination(isPresented: $bringingBack) {
+            MemoryBringBackPage(title: title, items: awayItems, memories: memories)
         }
         .accessibilityIdentifier("memory-year")
     }

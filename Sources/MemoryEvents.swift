@@ -147,6 +147,14 @@ extension MemoryStore {
         }
     }
 
+    /// Items of a kept group that are only on the person's drive now.
+    func awayItems(inGroup groupID: String) throws -> [MemoryItem] {
+        try rows("""
+            SELECT \(Self.itemColumnList) FROM grp_item JOIN item ON item.id = grp_item.item_id
+            WHERE grp_item.grp_id=? AND item.photo_id IS NULL AND item.saved=1
+            """, [.text(groupID)], Self.readItemRow)
+    }
+
     /// Photos IDs of the items in a kept group that are on the phone now.
     func photoIDs(inGroup groupID: String) throws -> [String] {
         try rows("SELECT item.photo_id FROM grp_item JOIN item ON item.id = grp_item.item_id WHERE grp_item.grp_id=? AND item.photo_id IS NOT NULL",
