@@ -21,7 +21,7 @@ struct ArchiveSuggestionFilter {
     func matches(in snapshot: ScanSnapshot, now: Date = .now) -> [AssetRecord] {
         let cutoff = olderThanYears.flatMap { Calendar.current.date(byAdding: .year, value: -$0, to: now) }
         return snapshot.assets.filter { record in
-            guard record.issue == nil, !record.favorite, record.resources.count == 1,
+            guard record.issue == nil, !record.keptForGood, record.resources.count == 1,
                   record.bytes >= minimumBytes else { return false }
             guard kindMatches(record) else { return false }
             if let cutoff, !(record.createdAt.map { $0 < cutoff } ?? false) { return false }

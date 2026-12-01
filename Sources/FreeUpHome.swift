@@ -622,15 +622,15 @@ struct TidyTotals: Equatable {
         var safe: [String: Int64] = [:]
         var look: [String: Int64] = [:]
         var move: [String: Int64] = [:]
-        let favorites = Set(rescue.snapshot.assets.filter(\.favorite).map(\.id))
+        let favorites = Set(rescue.snapshot.assets.filter(\.keptForGood).map(\.id))
         let kept = Set((sets + smart.flatMap(\.sets)).map(\.keep.id))
         func count(_ item: AssetRecord, _ shelf: inout [String: Int64], keptStays: Bool = false) {
-            guard !item.favorite, !favorites.contains(item.id), !(keptStays && kept.contains(item.id)) else { return }
+            guard !item.keptForGood, !favorites.contains(item.id), !(keptStays && kept.contains(item.id)) else { return }
             shelf[item.id] = item.localBytes
         }
         for group in rescue.duplicateGroups {
             guard let plan = DuplicateRemovalPlan(group: group) else { continue }
-            for asset in group.assets where plan.removeIDs.contains(asset.id) && !asset.favorite { safe[asset.id] = asset.bytes }
+            for asset in group.assets where plan.removeIDs.contains(asset.id) && !asset.keptForGood { safe[asset.id] = asset.bytes }
         }
         for item in rescue.screenshots.items { count(item, &safe) }
         for place in archived {

@@ -189,7 +189,8 @@ final class DashboardModel: ObservableObject {
     private func delete(_ ids: [String], bytes: Int64, operation: String) async -> DuplicateRemovalOutcome {
         let targets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
         var includesFavorite = false
-        targets.enumerateObjects { asset, _, _ in if asset.isFavorite { includesFavorite = true } }
+        // Protected photos are refused here too: the backstop if one slipped into a list.
+        targets.enumerateObjects { asset, _, _ in if asset.keptForGood { includesFavorite = true } }
         guard targets.count == ids.count, !includesFavorite else {
             return blocked(operation, "An item changed since the scan, so nothing was removed. Refresh and try again.")
         }

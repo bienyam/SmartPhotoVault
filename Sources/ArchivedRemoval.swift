@@ -30,7 +30,7 @@ struct ArchiveCompletion: Identifiable {
     var removable: [ArchiveItem] {
         var favorites = Set(photoIDs)
         PHAsset.fetchAssets(withLocalIdentifiers: photoIDs, options: nil).enumerateObjects { asset, _, _ in
-            if !asset.isFavorite { favorites.remove(asset.localIdentifier) }
+            if !asset.keptForGood { favorites.remove(asset.localIdentifier) }
         }
         return items.filter { item in
             if case let .photo(id, _) = item.source { return !favorites.contains(id) }
