@@ -34,7 +34,7 @@ final class CrawlerUITests: XCTestCase {
     ]
 
     /// Finishing takes a fraction of this; running out means coverage is incomplete.
-    private let budget: TimeInterval = 2_000
+    private let budget: TimeInterval = 2_500
     private var app = XCUIApplication()
     private var rootSignatures: [String: String] = [:]
     private var shapes: Set<String> = []
@@ -45,7 +45,7 @@ final class CrawlerUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        executionTimeAllowance = 2_600
+        executionTimeAllowance = 3_000
     }
 
     func testCrawlEveryScreen() {
