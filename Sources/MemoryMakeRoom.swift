@@ -155,7 +155,7 @@ struct MemoryMakeRoomPage: View {
             if loading {
                 ProgressView().padding(.vertical, 8)
             } else {
-                Text(allBytes.fileSize).font(.system(size: 52, weight: .bold, design: .rounded)).foregroundStyle(Brand.ink)
+                Text(allBytes.fileSize).font(.memory(52, .bold, design: .rounded)).foregroundStyle(Brand.ink)
                 Text(allCount == 0 ? "Nothing yet. Save something to your drive first, then it can leave this \(Device.name)."
                                    : "\(allCount.formatted()) photos and videos, each with a checked copy\(placeLine).")
                     .font(.footnote).foregroundStyle(Brand.muted)

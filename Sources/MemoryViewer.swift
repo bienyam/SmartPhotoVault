@@ -139,7 +139,7 @@ struct MemoryViewer: View {
             Spacer()
             if let slide {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(slide.title).font(.system(size: 30, weight: .bold))
+                    Text(slide.title).font(.memory(30, .bold))
                     Text(slide.meta).font(.subheadline).opacity(0.9)
                 }
                 .padding(.horizontal, 22)
@@ -206,7 +206,7 @@ struct MemoryViewer: View {
     private func introOverlay(_ intro: (small: String, big: String)) -> some View {
         VStack(spacing: 8) {
             Text(intro.small.uppercased()).font(.footnote.weight(.semibold)).tracking(2.6)
-            Text(intro.big).font(.system(size: 44, weight: .bold)).multilineTextAlignment(.center)
+            Text(intro.big).font(.memory(44, .bold)).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Brand.viewer.opacity(0.35))

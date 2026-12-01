@@ -481,7 +481,7 @@ struct MemoriesTabView: View {
             section("Room on your \(Device.name)")
             VStack(alignment: .leading, spacing: 10) {
                 if memories.roomBytes > 0 {
-                    Text(memories.roomBytes.fileSize).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Brand.ink)
+                    Text(memories.roomBytes.fileSize).font(.memory(30, .bold, design: .rounded)).foregroundStyle(Brand.ink)
                     Text("is safely saved to your drive and could leave this \(Device.name). Your protected best always stay.")
                         .font(.footnote).foregroundStyle(Brand.muted)
                 } else {
@@ -618,7 +618,7 @@ struct MemoryChildCard: View {
             MemoryPhoto(photoID: summary.coverPhotoID)
             LinearGradient(colors: [Brand.photoGlass.opacity(0), Brand.photoGlass.opacity(0.75)], startPoint: .center, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
-                Text(summary.child.name).font(.system(size: 28, weight: .bold))
+                Text(summary.child.name).font(.memory(28, .bold))
                 if let age = ChildAge.text(born: summary.child.birthDate, at: .now) {
                     Text(age).font(.subheadline.weight(.semibold))
                 }
@@ -668,7 +668,7 @@ struct MemoryYearCard: View {
             LinearGradient(colors: [Brand.photoGlass.opacity(0.05), Brand.photoGlass.opacity(0.7)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
                 Text(year.title)
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .font(.memory(26, .bold, design: .rounded))
                 Text("\(year.photos.formatted()) \(year.photos == 1 ? "photo" : "photos")")
                     .font(.caption).opacity(0.9)
             }
@@ -854,7 +854,7 @@ struct MemoryGroupPage: View {
     private func count(_ value: Int, _ status: MemoryStatus) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(value.formatted())
-                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .font(.memory(24, .bold, design: .rounded))
                 .foregroundStyle(Brand.ink)
             MemoryStatusChip(status: status)
         }

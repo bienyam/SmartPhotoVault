@@ -129,7 +129,7 @@ struct MemoryChildPage: View {
             LinearGradient(stops: [.init(color: Brand.photoGlass.opacity(0.35), location: 0), .init(color: .clear, location: 0.3),
                                    .init(color: Brand.photoGlass.opacity(0.82), location: 1)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 4) {
-                Text(child.name).font(.system(size: 46, weight: .bold))
+                Text(child.name).font(.memory(46, .bold))
                 if let age = ChildAge.text(born: child.birthDate, at: .now) {
                     Text(age).font(.title3.weight(.semibold))
                 }
@@ -219,7 +219,7 @@ struct MemoryChildPage: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(String(year)).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Brand.ink)
+                    Text(String(year)).font(.memory(30, .bold, design: .rounded)).foregroundStyle(Brand.ink)
                     Text(line).font(.footnote).foregroundStyle(Brand.muted)
                 }
                 Spacer()

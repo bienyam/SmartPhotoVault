@@ -104,7 +104,7 @@ struct MemoryThumbnailMarks: ViewModifier {
             .overlay(alignment: .topLeading) {
                 if isProtected {
                     Image(systemName: "checkmark.shield")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.memory(12, .semibold))
                         .foregroundStyle(Brand.shield)
                         .frame(width: 20, height: 20)
                         .background(Brand.onPhotoGlass.opacity(0.92), in: Circle())
@@ -117,7 +117,7 @@ struct MemoryThumbnailMarks: ViewModifier {
 
     private func badge(_ symbol: String, fill: AnyShapeStyle) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 12, weight: .bold))
+            .font(.memory(12, .bold))
             .foregroundStyle(Brand.onPhotoGlass)
             .frame(minWidth: 22, minHeight: 22)
             .background(fill, in: Capsule())
@@ -147,5 +147,12 @@ struct MemoryStatusLegend: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityIdentifier("memory-legend")
+    }
+}
+
+extension Font {
+    /// The mockup's sizes, at the default text size, growing with Dynamic Type so the largest sizes work.
+    static func memory(_ size: CGFloat, _ weight: Font.Weight, design: Font.Design = .default) -> Font {
+        .system(size: UIFontMetrics.default.scaledValue(for: size), weight: weight, design: design)
     }
 }

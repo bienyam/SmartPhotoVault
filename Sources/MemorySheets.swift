@@ -56,7 +56,7 @@ struct MemoryDoneMark: View {
 
     var body: some View {
         Image(systemName: "checkmark")
-            .font(.system(size: 40, weight: .bold))
+            .font(.memory(40, .bold))
             .foregroundStyle(soft ? Brand.primary : Brand.safe)
             .frame(width: 92, height: 92)
             .background(soft ? Brand.surface : Brand.safeTile, in: Circle())
@@ -407,7 +407,7 @@ struct MemoryChildSetup: View {
     }
 
     private func title(_ text: String) -> some View {
-        Text(text).font(.system(size: 28, weight: .bold)).foregroundStyle(Brand.ink).accessibilityAddTraits(.isHeader)
+        Text(text).font(.memory(28, .bold)).foregroundStyle(Brand.ink).accessibilityAddTraits(.isHeader)
     }
 
     private func lead(_ text: String) -> some View {
@@ -514,7 +514,7 @@ struct MemorySuggestionReview: View {
     }
 
     @ViewBuilder private func asking(_ suggestion: MemoryEventSuggestion) -> some View {
-        Text("Looks like \(suggestion.title)").font(.system(size: 28, weight: .bold)).foregroundStyle(Brand.ink)
+        Text("Looks like \(suggestion.title)").font(.memory(28, .bold)).foregroundStyle(Brand.ink)
         Text("\(MemoryEvents.dates(suggestion.starts, suggestion.ends, calendar: .current)) · \(suggestion.photoIDs.count) items")
             .font(.callout).foregroundStyle(Brand.muted)
         Text("Keep as an event?").font(.headline).foregroundStyle(Brand.ink)
@@ -526,7 +526,7 @@ struct MemorySuggestionReview: View {
     }
 
     @ViewBuilder private func renaming(_ suggestion: MemoryEventSuggestion) -> some View {
-        Text("What would you call it?").font(.system(size: 28, weight: .bold)).foregroundStyle(Brand.ink)
+        Text("What would you call it?").font(.memory(28, .bold)).foregroundStyle(Brand.ink)
         TextField(suggestion.title, text: $newName)
             .font(.title3.weight(.semibold))
             .padding(14)
