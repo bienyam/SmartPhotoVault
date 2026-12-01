@@ -12,6 +12,16 @@ enum ChildAge {
         return (parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
+    /// The long form on Set up a child: "2 years, 3 months". Nil before birth.
+    static func long(born birth: Date, at date: Date, calendar: Calendar = .current) -> String? {
+        guard let age = parts(born: birth, at: date, calendar: calendar) else { return nil }
+        var words: [String] = []
+        if age.years > 0 { words.append("\(age.years) \(age.years == 1 ? "year" : "years")") }
+        if age.months > 0 { words.append("\(age.months) \(age.months == 1 ? "month" : "months")") }
+        if words.isEmpty { return "\(age.days) \(age.days == 1 ? "day" : "days")" }
+        return words.joined(separator: ", ")
+    }
+
     /// "2 yrs 3 mos", "1 yr", "5 mos", "12 days", "Newborn". Nil before birth.
     static func text(born birth: Date, at date: Date, calendar: Calendar = .current) -> String? {
         guard let age = parts(born: birth, at: date, calendar: calendar) else { return nil }
@@ -75,4 +85,10 @@ extension MemoryStore {
     }
 
     func child(id: String) throws -> MemoryChild? { try children().first { $0.id == id } }
+
+    func milestoneCount(childID: String, status: MemoryDecision) throws -> Int {
+        try rows("SELECT COUNT(*) FROM milestone WHERE child_id=? AND status=?", [.text(childID), .text(status.rawValue)]) {
+            Int(sqlite3_column_int64($0, 0))
+        }.first ?? 0
+    }
 }

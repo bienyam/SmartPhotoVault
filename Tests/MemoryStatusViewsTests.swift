@@ -20,7 +20,8 @@ final class MemoryStatusViewsTests: XCTestCase {
     /// Memories files never use the words the brand avoids, and never reach the network (spec 8.2).
     func testMemoriesSourcesAvoidBannedWordsAndNetworking() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
-        let files = ["MemoryStore.swift", "MemoryYears.swift", "MemoryStatusViews.swift", "MemoriesTab.swift", "Protection.swift", "BringBack.swift"]
+        let files = ["MemoryStore.swift", "MemoryYears.swift", "MemoryStatusViews.swift", "MemoriesTab.swift", "Protection.swift", "BringBack.swift",
+                     "MemoryEvents.swift", "MemoryChildren.swift", "MemorySheets.swift"]
         for name in files {
             guard let text = try? String(contentsOf: sources.appendingPathComponent(name), encoding: .utf8) else { continue }
             let lower = text.lowercased()

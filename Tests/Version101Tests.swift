@@ -136,7 +136,9 @@ final class Version101Tests: XCTestCase {
 
     /// Option B, as approved, plus Make smaller (owner, 2026-11-30). Anything new must be added here on purpose.
     func testOnlyTheApprovedFeaturesArePro() {
-        XCTAssertEqual(ProFeature.allCases, [.smartPicks, .smartPro, .archiveGroups, .unlimitedArchive, .extraCheckIns, .makeSmaller])
+        // Memories (2.0, owner 2026-12-01, spec 7): more children, best of every year, Play the year.
+        XCTAssertEqual(ProFeature.allCases, [.smartPicks, .smartPro, .archiveGroups, .unlimitedArchive, .extraCheckIns, .makeSmaller,
+                                             .moreChildren, .bestOfEveryYear, .playTheYear])
     }
 
     /// The Pro page's "Always free" list, word for word. It must match the App Store description.
