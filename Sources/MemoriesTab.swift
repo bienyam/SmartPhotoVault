@@ -166,8 +166,9 @@ final class MemoriesModel: ObservableObject {
             let cover = records.filter { $0.mediaType == PHAssetMediaType.image.rawValue }
                 .max { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }?.id
             // New milestone suggestions: each rule once per child, never one already kept or turned down.
-            let videos = records.filter { $0.mediaType == PHAssetMediaType.video.rawValue }
-            let input = MilestoneRules.Input(child: child, records: records, insights: insights, facts: AssetFacts.all(for: videos), trips: trips)
+            let videoRecords = records.filter { $0.mediaType == PHAssetMediaType.video.rawValue }
+            let input = MilestoneRules.Input(child: child, records: records, insights: insights, facts: AssetFacts.all(for: videoRecords),
+                                             trips: trips)
             let decided = (try? store.decidedRules(childID: child.id)) ?? []
             try? store.addSuggestions(MilestoneRules.suggestions(input, decided: decided), childID: child.id)
             reading.milestones += ((try? store.milestones(childID: child.id)) ?? []).filter { $0.status == .suggested }
