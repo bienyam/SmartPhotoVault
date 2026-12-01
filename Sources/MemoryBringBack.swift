@@ -68,13 +68,13 @@ struct MemoryBringBackPage: View {
             }
             .padding(20)
         }
+        .accessibilityIdentifier("memory-bring-back")
         .safeAreaInset(edge: .bottom) { footer.padding(.horizontal, 20).padding(.vertical, 10).background(Brand.backdrop) }
         .background(Brand.backdrop.ignoresSafeArea())
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(phase == .running)
         .task { await load() }
-        .accessibilityIdentifier("memory-bring-back")
     }
 
     @ViewBuilder private var footer: some View {
