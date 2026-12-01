@@ -121,6 +121,7 @@ struct MemoryMakeRoomPage: View {
             }
             .padding(20)
         }
+        .accessibilityIdentifier("memory-make-room")
         .safeAreaInset(edge: .bottom) {
             MemoryPrimaryButton(title: chosen.isEmpty ? "Pick something above" : "Make room",
                                 detail: chosen.isEmpty ? nil : "\(selectedBytes.fileSize) · \(selected.count.formatted()) items · you confirm twice",
@@ -144,7 +145,6 @@ struct MemoryMakeRoomPage: View {
             Text("Your picks are saved in more than one place. Each place is checked on its own.")
         }
         .memoryToast($toast)
-        .accessibilityIdentifier("memory-make-room")
     }
 
     private var summary: some View {
