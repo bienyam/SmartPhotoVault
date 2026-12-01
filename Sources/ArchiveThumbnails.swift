@@ -91,7 +91,7 @@ enum ArchiveThumbnails {
         guard let folder = try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &stale) else { return nil }
         let active = folder.startAccessingSecurityScopedResource()
         defer { if active { folder.stopAccessingSecurityScopedResource() } }
-        let file = folder.appendingPathComponent(record.name)
+        let file = folder.appendingPathComponent(record.storedPath)
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
         if let image = imageThumbnail(file) { return image }
         return videoThumbnail(file)

@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TidyAway: Memories made simple (clickable mockup)</title>
+<style>
+/* ---------- Tokens (from Sources/Brand.swift) ---------- */
+:root{
+  --page:#F1E9E0;--pageInk:#1B1F3B;--pageMuted:#5A5F73;--pageLine:#DCCFC2;--pageCard:#FFFCF8;
+  --bg:#FFF8F0;--glow:#FBE3D2;--card:#FFFFFF;--edge:#F1E4D6;--hair:#EFE4D8;
+  --ink:#1B1F3B;--muted:#4A4F63;--primary:#C8501F;--onPrimary:#FFFFFF;--surface:#FFE7D3;
+  --safe:#1E7A4F;--safeBack:#DFF3E8;--safeText:#186642;--caution:#9A6200;--chipBack:#FDEFCB;--chipText:#7A5200;
+  --navy:#1F2547;--navyAccent:#FF9D76;--track:#E8E0D6;--bar:rgba(255,248,240,.82);--shadow:0 10px 30px rgba(120,70,30,.10);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.32,.72,0,1);--t:.52s;
+}
+:root[data-theme="dark"]{
+  --page:#0C0E1C;--pageInk:#FFF7EE;--pageMuted:#B9B0AC;--pageLine:#2C3150;--pageCard:#171B34;
+  --bg:#171B34;--glow:#4A2C2A;--card:#242A45;--edge:#3B4160;--hair:#384060;
+  --ink:#FFF7EE;--muted:#C9BDB4;--primary:#FF8A5C;--onPrimary:#14161F;--surface:#30365A;
+  --safe:#3DDC97;--safeBack:#17402F;--safeText:#3DDC97;--caution:#F2C14E;--chipBack:#4A3D17;--chipText:#F2C14E;
+  --navy:#2A3158;--navyAccent:#FF9D76;--track:#3A4060;--bar:rgba(23,27,52,.8);--shadow:0 10px 30px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--pageInk);font:15px/1.45 var(--font);-webkit-font-smoothing:antialiased;transition:background .4s,color .4s}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #4A8CFF;outline-offset:2px}
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic.f{fill:currentColor;stroke:none}
+i[data-ic]{display:inline-flex;font-style:normal}
+
+/* ---------- Page layout ---------- */
+.page{min-height:100%;display:grid;grid-template-columns:minmax(200px,250px) auto minmax(240px,330px);gap:36px;justify-content:center;align-items:start;padding:24px 20px}
+.index{position:sticky;top:24px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(150deg,#FFB48C,#C8501F);display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:0 4px 10px rgba(200,80,31,.3)}
+.brand b{font-size:16px;letter-spacing:-.01em}
+.index h1{font-size:21px;line-height:1.2;margin:12px 0 4px;letter-spacing:-.02em}
+.index p{margin:0 0 14px;color:var(--pageMuted);font-size:13px}
+.index ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.index li button{width:100%;display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;font-size:13.5px;font-weight:500;color:var(--pageMuted);transition:background .2s,color .2s}
+.index li button:hover{background:var(--pageCard)}
+.index li button .n{width:22px;height:22px;border-radius:7px;background:var(--pageLine);color:var(--pageInk);font:700 11px var(--round);display:grid;place-items:center;flex:none}
+.index li button[aria-current="true"]{background:var(--pageCard);color:var(--pageInk);font-weight:650;box-shadow:0 1px 0 var(--pageLine)}
+.index li button[aria-current="true"] .n{background:var(--primary);color:var(--onPrimary)}
+.pro{display:inline-block;font:700 10px/1 var(--font);letter-spacing:.06em;padding:3px 6px;border-radius:6px;background:var(--navy);color:#fff;vertical-align:middle;border:1px solid transparent}
+:root[data-theme="dark"] .pro{border-color:var(--navyAccent)}
+.tools{display:flex;gap:6px;margin-top:16px;flex-wrap:wrap}
+.tools button{font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:999px;border:1px solid var(--pageLine);color:var(--pageInk)}
+.tools button[aria-pressed="true"]{background:var(--pageInk);color:var(--page);border-color:var(--pageInk)}
+.notes{position:sticky;top:24px;background:var(--pageCard);border:1px solid var(--pageLine);border-radius:18px;padding:18px}
+.notes .eyebrow{font:700 11px var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--primary)}
+.notes h2{font-size:18px;margin:4px 0 6px;letter-spacing:-.01em}
+.notes p{margin:0 0 10px;font-size:13.5px;color:var(--pageMuted)}
+.notes h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin:14px 0 6px;color:var(--pageInk)}
+.notes ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--pageMuted);display:grid;gap:5px}
+.hint{font-size:12px;color:var(--pageMuted);margin-top:12px}
+.link{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-weight:600;font-size:14px}
+@media (max-width:1120px){.page{grid-template-columns:minmax(180px,230px) auto}.notes{grid-column:1/-1;position:static;max-width:640px;justify-self:center}}
+@media (max-width:720px){.page{grid-template-columns:minmax(0,1fr);gap:16px;padding:14px 16px}.index{position:static}.index ol{display:flex;overflow-x:auto;gap:6px;padding-bottom:6px}.index li button{white-space:nowrap;border:1px solid var(--pageLine)}.index h1{font-size:18px}.stage{justify-self:center}}
+
+/* ---------- Phone ---------- */
+.stage{--s:1;width:calc(410px*var(--s));height:calc(864px*var(--s))}
+.device{width:410px;height:864px;transform:scale(var(--s));transform-origin:top left;border-radius:58px;background:#08080C;padding:10px;box-shadow:0 0 0 1.5px #3a3a44 inset,0 40px 80px rgba(40,20,10,.28),0 8px 20px rgba(0,0,0,.2);position:relative}
+.display{position:relative;width:390px;height:844px;border-radius:48px;overflow:hidden;background:#000;color:var(--ink);font:16px/1.35 var(--font);isolation:isolate}
+.status{position:absolute;left:0;right:0;top:0;height:50px;z-index:90;display:flex;justify-content:space-between;align-items:center;padding:14px 30px 0 38px;font:600 16px var(--font);color:var(--ink);pointer-events:none;transition:color .35s}
+.status.light{color:#fff}
+.status .r{display:flex;gap:6px;align-items:center}
+.island{position:absolute;top:11px;left:50%;width:120px;height:35px;margin-left:-60px;background:#000;border-radius:20px;z-index:91}
+.homebar{position:absolute;bottom:8px;left:50%;width:138px;height:5px;margin-left:-69px;border-radius:3px;background:var(--ink);opacity:.9;z-index:92;pointer-events:none;transition:background .35s}
+.homebar.light{background:#fff}
+
+.screen{position:absolute;inset:0;background:var(--bg);transform:translate3d(100%,0,0);visibility:hidden;overflow:hidden;
+  transition:transform var(--t) var(--ease),opacity var(--t) var(--ease),filter var(--t) var(--ease),border-radius var(--t) var(--ease),visibility 0s linear var(--t)}
+.screen::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(420px 420px at 100% 0,var(--glow),transparent 70%),linear-gradient(180deg,transparent 50%,color-mix(in srgb,var(--glow) 55%,transparent));opacity:.9}
+.screen.k-modal,.screen.k-fade{background:transparent}
+.screen.k-modal::before,.screen.k-fade::before{display:none}
+.screen.k-modal{transform:translate3d(0,100%,0)}
+.screen.k-fade{transform:scale(1.04);opacity:0}
+.screen.left{transform:translate3d(-30%,0,0)}
+.screen.under{transform:translate3d(0,14px,0) scale(.92);visibility:visible;border-radius:26px;filter:brightness(.55);transition-delay:0s}
+.screen.stay{transform:none;visibility:visible;transition-delay:0s}
+.screen.active{transform:none;opacity:1;visibility:visible;transition-delay:0s}
+.notrans .screen,.notrans .screen *{transition:none!important}
+
+.scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain;padding:58px 0 110px}
+.scroll::-webkit-scrollbar{display:none}
+.pad{padding:0 20px}
+
+/* nav bar */
+.nav{position:absolute;top:0;left:0;right:0;height:98px;z-index:20;display:flex;align-items:flex-end;justify-content:space-between;padding:0 12px 8px;pointer-events:none}
+.nav::before{content:"";position:absolute;inset:0;background:var(--bar);backdrop-filter:saturate(1.6) blur(20px);-webkit-backdrop-filter:saturate(1.6) blur(20px);border-bottom:1px solid var(--hair);opacity:0;transition:opacity .25s}
+.nav.solid::before{opacity:1}
+.nav>*{position:relative;pointer-events:auto}
+.nav .ttl{position:absolute;left:70px;right:70px;bottom:17px;text-align:center;font-weight:650;font-size:17px;opacity:0;transition:opacity .25s;pointer-events:none}
+.nav.solid .ttl{opacity:1}
+.rbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:21px;color:var(--primary);background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid var(--edge);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .15s var(--ease),background .25s,color .25s}
+.rbtn:active{transform:scale(.92)}
+.nav.onphoto:not(.solid) .rbtn{background:rgba(20,16,14,.34);border-color:rgba(255,255,255,.22);color:#fff}
+
+.topblur{position:absolute;top:0;left:0;right:0;height:62px;z-index:19;pointer-events:none;background:linear-gradient(180deg,var(--bg) 55%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);-webkit-mask-image:linear-gradient(180deg,#000 60%,transparent);mask-image:linear-gradient(180deg,#000 60%,transparent)}
+/* type */
+.large{font:700 34px/1.08 var(--font);letter-spacing:-.025em;margin:0}
+.sub{color:var(--muted);font-size:15px;margin:6px 0 0}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:26px 20px 10px}
+.sec h3{font:700 21px/1.15 var(--font);letter-spacing:-.02em;margin:0}
+.sec .more{font-size:15px;color:var(--primary);font-weight:600}
+.foot{font-size:13px;color:var(--muted)}
+
+/* cards, rows */
+.card{background:var(--card);border:1px solid var(--edge);border-radius:24px;padding:16px;box-shadow:var(--shadow)}
+.press{transition:transform .16s var(--ease),opacity .16s}
+.press:active{transform:scale(.97);opacity:.85}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border-radius:18px;background:var(--primary);color:var(--onPrimary);font-weight:700;font-size:17px;text-align:center;padding:0 16px;transition:transform .14s var(--ease),opacity .2s,background .3s}
+.cta:active{transform:scale(.97);opacity:.85}
+.cta[disabled]{opacity:.4;cursor:default}
+.cta.soft{background:var(--surface);color:var(--ink)}
+.cta.safe{background:var(--safeBack);color:var(--safeText)}
+.cta.ghost{background:none;color:var(--primary);min-height:46px;font-weight:650}
+.cta small{display:block;font-weight:500;font-size:12.5px;opacity:.9}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* status chips */
+.chip{display:inline-flex;align-items:center;gap:4px;font:650 12px/1 var(--font);padding:5px 9px 5px 7px;border-radius:999px;white-space:nowrap}
+.chip .ic{font-size:13px;stroke-width:2.2}
+.chip.phone{background:var(--surface);color:var(--ink)}
+.chip.saved{background:transparent;color:var(--safeText);box-shadow:inset 0 0 0 1.5px var(--safeText)}
+.chip.both{background:var(--safeBack);color:var(--safeText)}
+.chip.note{background:var(--chipBack);color:var(--chipText)}
+.chip.glass{background:rgba(20,16,14,.42);color:#fff;box-shadow:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+/* placeholder photos */
+.ph{position:relative;display:block;overflow:hidden;background:#d9c6b4}
+.ph>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ph::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 30% 20%,rgba(255,255,255,.16),transparent 55%),radial-gradient(130% 110% at 50% 45%,transparent 60%,rgba(30,12,4,.2));pointer-events:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.tile{position:relative;aspect-ratio:1;display:block;width:100%;overflow:hidden}
+.tile .ph{position:absolute;inset:0;transition:filter .6s,opacity .6s,transform .3s var(--ease)}
+.tile .bdg{position:absolute;right:6px;bottom:6px;display:flex;gap:2px;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:rgba(20,16,14,.5);color:#fff;font-size:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tile .bdg .ic{stroke-width:2.4}
+.tile .bdg.ok{background:#1E7A4F}
+.tile .shield{position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.92);color:#C8501F;display:grid;place-items:center;font-size:12px}
+.tile .vid{position:absolute;left:6px;bottom:5px;color:#fff;font:650 11px var(--font);text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.tile.away .ph{filter:saturate(.35) brightness(1.05);opacity:.6}
+.tile.away{background:var(--track)}
+.tile.hide{display:none}
+.tile .sel{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.18);display:grid;place-items:center;color:transparent;font-size:14px;transition:background .2s,transform .2s var(--ease)}
+.tile.on .sel{background:var(--primary);color:#fff;transform:scale(1.08)}
+.tile.on .ph{transform:scale(.9);border-radius:10px}
+.gridround{border-radius:18px;overflow:hidden}
+
+/* home */
+.hscroll{display:flex;gap:12px;overflow-x:auto;padding:2px 20px 14px;scrollbar-width:none;scroll-snap-type:x proximity}
+.hscroll::-webkit-scrollbar{display:none}
+.hscroll>*{flex:none;scroll-snap-align:start}
+.kid{position:relative;width:232px;height:278px;border-radius:28px;overflow:hidden;color:#fff;box-shadow:0 14px 28px rgba(90,45,15,.22)}
+.kid .ph{position:absolute;inset:0}
+.kid .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.12) 0,transparent 30%,transparent 42%,rgba(20,10,4,.86) 92%)}
+.kid .top{position:absolute;left:12px;top:12px}
+.kid .txt{position:absolute;left:16px;right:16px;bottom:14px}
+.kid .txt b{display:block;font:700 28px/1.05 var(--font);letter-spacing:-.02em}
+.kid .txt span{display:block;font-weight:600;font-size:15px;opacity:.95;margin-top:2px}
+.kid .txt small{display:block;font-size:13px;opacity:.85;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kid.add{width:150px;background:transparent;color:var(--ink);border:2px dashed color-mix(in srgb,var(--primary) 45%,transparent);box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;font-weight:650;padding:12px}
+.kid.add .plus{width:48px;height:48px;border-radius:50%;background:var(--surface);color:var(--primary);display:grid;place-items:center;font-size:24px}
+.kid.add small{font-weight:500;color:var(--muted);font-size:12.5px}
+.sugg{display:flex;gap:12px;align-items:center;width:100%}
+.sugg .thumb{width:58px;height:58px;border-radius:14px;flex:none}
+.sugg b{display:block;font-size:16px;line-height:1.25}
+.sugg small{color:var(--muted);font-size:13.5px}
+.spark{display:inline-flex;align-items:center;gap:5px;font:700 12px var(--font);color:var(--primary);letter-spacing:.01em;margin-bottom:2px}
+.chev{color:var(--muted);font-size:18px;margin-left:auto;opacity:.6}
+.year{position:relative;width:132px;height:156px;border-radius:22px;overflow:hidden;color:#fff}
+.year .ph{position:absolute;inset:0}
+.year .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(20,10,4,.7))}
+.year b{position:absolute;left:12px;bottom:26px;font:700 26px/1 var(--round);letter-spacing:-.01em}
+.year small{position:absolute;left:12px;bottom:10px;font-size:12px;opacity:.9}
+.year .chip{position:absolute;left:8px;top:8px}
+.rows{padding:4px 16px}
+.row{display:flex;gap:12px;align-items:center;width:100%;padding:10px 0;border-bottom:1px solid var(--hair)}
+.row:last-child{border-bottom:0}
+.row .thumb{width:60px;height:60px;border-radius:14px;flex:none}
+.row b{display:block;font-size:16px;font-weight:650}
+.row small{display:block;color:var(--muted);font-size:13.5px;margin-top:1px}
+.row .end{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.room{display:grid;gap:12px}
+.room .big{font:700 30px/1 var(--round);letter-spacing:-.02em}
+.bar3{height:10px;border-radius:5px;background:var(--track);display:flex;gap:2px;overflow:hidden}
+.bar3 i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:8px 8px;align-items:center}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:86px;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);padding:8px 10px 26px;background:var(--bar);backdrop-filter:saturate(1.6) blur(22px);-webkit-backdrop-filter:saturate(1.6) blur(22px);border-top:1px solid var(--hair)}
+.tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--muted)}
+.tabbar button .ic{font-size:25px;stroke-width:1.7}
+.tabbar button.on{color:var(--primary)}
+
+/* hero pages */
+.hero{position:relative;height:430px;margin-top:-58px;color:#fff}
+.hero .ph{position:absolute;inset:0}
+.hero .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.28) 0,transparent 26%,transparent 46%,rgba(18,9,4,.82))}
+.hero .txt{position:absolute;left:20px;right:20px;bottom:20px}
+.hero h2{font:700 46px/1 var(--font);letter-spacing:-.03em;margin:0}
+.hero .age{font-weight:650;font-size:18px;margin-top:6px}
+.hero .meta{font-size:13.5px;opacity:.85;margin-top:3px}
+.playbtn{display:inline-flex;align-items:center;gap:8px;margin-top:14px;height:46px;padding:0 18px 0 14px;border-radius:23px;background:rgba(255,255,255,.94);color:#1B1F3B;font-weight:700;font-size:16px;transition:transform .15s var(--ease)}
+.playbtn:active{transform:scale(.96)}
+.playbtn .ic{font-size:18px;color:#C8501F}
+.mosaic{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:3px;height:330px;margin-top:-58px;position:relative}
+.mosaic .ph:first-child{grid-row:1/3}
+.mosaic .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.3),transparent 30%);pointer-events:none}
+.ms{position:relative;width:158px;border-radius:22px;overflow:hidden;background:var(--card);border:1px solid var(--edge);box-shadow:var(--shadow)}
+.ms .ph{height:150px}
+.ms .t{padding:10px 12px 12px}
+.ms b{display:block;font-size:15.5px;line-height:1.2;font-weight:700}
+.ms small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+.ms .tag{position:absolute;left:8px;top:8px}
+.ms.suggested{border:2px dashed var(--primary);box-shadow:none}
+.yearhd{display:flex;align-items:flex-end;justify-content:space-between;margin:28px 20px 10px}
+.yearhd b{font:700 30px/1 var(--round);letter-spacing:-.02em}
+.yearhd div span{display:block;color:var(--muted);font-size:13.5px;margin-top:4px}
+.yearft{display:flex;gap:10px;padding:10px 20px 0}
+.pill{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 16px;border-radius:22px;background:var(--surface);color:var(--ink);font-weight:650;font-size:14px;transition:transform .15s var(--ease)}
+.pill:active{transform:scale(.96)}
+.pill .ic{color:var(--primary);font-size:16px}
+.infocard{display:flex;gap:12px;align-items:flex-start}
+.infocard .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex:none;background:var(--surface);color:var(--primary)}
+.infocard .ico.g{background:var(--safeBack);color:var(--safeText)}
+.infocard b{display:block;font-size:15.5px}
+.infocard p{margin:2px 0 0;color:var(--muted);font-size:13.5px;line-height:1.4}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--track);border-radius:11px;padding:2px;margin:14px 20px 10px}
+.seg button{height:44px;border-radius:9px;text-align:center;font-size:13.5px;font-weight:600;transition:background .25s,box-shadow .25s}
+.seg button.on{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:left;margin-bottom:12px}
+.counts b{display:block;font:700 24px/1 var(--round)}
+.counts small{display:block;margin-top:5px}
+.sticky{position:absolute;left:0;right:0;bottom:0;z-index:25;padding:12px 20px 30px;background:linear-gradient(180deg,transparent,var(--bg) 26%)}
+
+/* sheets */
+.panel{position:absolute;left:0;right:0;top:58px;bottom:0;background:var(--bg);border-radius:30px 30px 0 0;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+.panel.short{top:auto;max-height:780px}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--muted);opacity:.35;margin:8px auto 0;flex:none}
+.shd{display:flex;align-items:center;justify-content:space-between;padding:8px 14px 6px 20px;flex:none;min-height:52px}
+.shd b{font-size:17px;font-weight:700}
+.shd .x{position:relative;width:44px;height:44px;margin-right:-6px;display:grid;place-items:center;font-size:14px;color:var(--muted);isolation:isolate}
+.shd .x::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--surface);z-index:-1}
+.sbody{flex:1;overflow-y:auto;scrollbar-width:none;padding:4px 20px 16px}
+.sbody::-webkit-scrollbar{display:none}
+.sfoot{flex:none;padding:10px 20px 30px;display:grid;gap:4px}
+.lbl{font:700 12.5px var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:16px 4px 8px}
+.opts{background:var(--card);border:1px solid var(--edge);border-radius:20px;overflow:hidden}
+.opt{display:flex;gap:12px;align-items:center;width:100%;padding:13px 14px;border-bottom:1px solid var(--hair)}
+.opt:last-child{border-bottom:0}
+.opt .ico{width:34px;height:34px;border-radius:10px;background:var(--surface);color:var(--primary);display:grid;place-items:center;font-size:18px;flex:none}
+.opt b{display:block;font-size:15.5px;font-weight:650}
+.opt small{display:block;color:var(--muted);font-size:13px}
+.radio{margin-left:auto;width:24px;height:24px;border-radius:50%;border:2px solid var(--track);flex:none;display:grid;place-items:center;color:transparent;font-size:14px;transition:background .2s,border-color .2s}
+.opt.on .radio,.signoff.on .radio{background:var(--primary);border-color:var(--primary);color:var(--onPrimary)}
+.radio .ic{stroke-width:3}
+.folder{margin-top:10px;background:var(--navy);color:#fff;border-radius:18px;padding:14px 16px}
+.folder .cap{font-size:12.5px;opacity:.75;display:flex;gap:6px;align-items:center}
+.folder code{display:block;font:600 14.5px/1.5 var(--mono);margin-top:6px;word-break:break-word;color:#FFD9C7}
+.folder small{display:block;font-size:12.5px;opacity:.75;margin-top:4px}
+.center{display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center;gap:6px;padding:10px 24px;flex:1}
+.center h3{font:700 25px/1.15 var(--font);letter-spacing:-.02em;margin:14px 0 0}
+.center p{margin:4px 0 0;color:var(--muted);font-size:15px;max-width:300px}
+.ring{position:relative;width:150px;height:150px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:11}
+.ring .tr{stroke:var(--track)}
+.ring .fg{stroke:var(--primary);stroke-linecap:round;stroke-dasharray:377;stroke-dashoffset:377;transition:stroke .4s}
+.ring.ok .fg{stroke:var(--safe)}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 30px/1 var(--round)}
+.ring .num small{font:500 12.5px var(--font);color:var(--muted);margin-top:4px}
+.donemark{width:92px;height:92px;border-radius:50%;background:var(--safeBack);color:var(--safeText);display:grid;place-items:center;font-size:46px;animation:pop .6s var(--ease) both}
+.donemark .ic{stroke-width:2.6;stroke-dasharray:30;stroke-dashoffset:30;animation:draw .5s .25s ease-out forwards}
+@keyframes pop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.fadein{animation:fadein .5s var(--ease) both}
+@keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.steps{display:grid;gap:10px;width:100%;text-align:left;margin-top:12px}
+.stepl{display:flex;gap:10px;align-items:center;font-size:14.5px;color:var(--muted)}
+.stepl .d{width:22px;height:22px;border-radius:50%;border:2px solid var(--track);display:grid;place-items:center;font-size:12px;color:transparent;flex:none;transition:all .3s}
+.stepl.done{color:var(--ink)}
+.stepl.done .d{background:var(--safe);border-color:var(--safe);color:var(--bg)}
+.stepl.now{color:var(--ink);font-weight:650}
+.stepl.now .d{border-color:var(--primary)}
+
+/* forms */
+.field{background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:4px 16px}
+.field label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;border-bottom:1px solid var(--hair);font-weight:600}
+.field label:last-child{border-bottom:0}
+.field input{font:inherit;color:var(--ink);background:none;border:0;text-align:right;min-width:0;flex:1;padding:8px 0;accent-color:var(--primary);color-scheme:inherit}
+.field input[type=date]{flex:none;background:var(--surface);border-radius:10px;padding:7px 10px;font-weight:600}
+.dots{display:flex;gap:6px;justify-content:center}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--track);transition:all .3s}
+.dots i.on{background:var(--primary);width:20px;border-radius:4px}
+.h2{font:700 28px/1.12 var(--font);letter-spacing:-.025em;margin:8px 0 6px}
+.lead{color:var(--muted);font-size:15.5px;margin:0 0 16px}
+.switch{margin-left:auto;width:51px;height:31px;border-radius:16px;background:var(--track);position:relative;flex:none;transition:background .25s}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .28s var(--ease)}
+.on>.switch,.switch.on{background:var(--safe)}
+.on>.switch::after,.switch.on::after{transform:translateX(20px)}
+.names{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.names button{min-height:44px;padding:8px 14px;border-radius:999px;background:var(--surface);font-size:14px;font-weight:600}
+.textin{width:100%;font:650 18px var(--font);color:var(--ink);background:var(--card);border:1.5px solid var(--primary);border-radius:16px;padding:14px 16px}
+
+.tagr{display:inline-block;margin-left:6px;font:600 11px/1 var(--font);padding:4px 7px;border-radius:999px;background:var(--safeBack);color:var(--safeText);vertical-align:2px}
+.tagl{display:inline-block;margin-left:6px;font:600 11px/1 var(--font);padding:4px 7px;border-radius:999px;background:var(--track);color:var(--muted);vertical-align:2px}
+.opt.dim{cursor:default}
+.opt.dim .ico,.opt.dim b{opacity:.5}
+.opt .athumb{width:52px;height:52px;border-radius:12px;flex:none}
+.opt .bigradio{width:26px;height:26px}
+/* review */
+.rv-photo{position:relative;height:330px;border-radius:26px;overflow:hidden;box-shadow:0 18px 36px rgba(90,45,15,.25)}
+.rv-photo .ph{position:absolute;inset:0}
+.rv-photo .dur{position:absolute;right:12px;bottom:12px}
+.rv-photo .pl{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:rgba(255,255,255,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:grid;place-items:center;color:#fff;font-size:26px}
+.why{display:flex;gap:8px;font-size:13.5px;color:var(--muted);background:var(--surface);border-radius:14px;padding:10px 12px;margin-top:12px;line-height:1.4}
+.why .ic{font-size:17px;color:var(--primary);margin-top:1px}
+
+/* viewer */
+#s-viewer .stagev{position:absolute;inset:0;background:#000;overflow:hidden}
+.vs{position:absolute;inset:0;opacity:0;transition:opacity 1.3s ease;background:#000}
+.vs.on{opacity:1}
+.vs .amb{position:absolute;inset:-12%;filter:blur(34px) brightness(.55) saturate(1.2)}
+.vs .amb .ph{position:absolute;inset:0}
+.vs .amb .ph::after{display:none}
+.vs .frame{position:absolute;left:0;right:0;top:118px;height:548px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.vs .frame .ph{position:absolute;inset:-4%}
+.vs.kb0 .frame .ph{animation:kb0 9s ease-out both}.vs.kb1 .frame .ph{animation:kb1 9s ease-out both}.vs.kb2 .frame .ph{animation:kb2 9s ease-out both}.vs.kb3 .frame .ph{animation:kb3 9s ease-out both}
+.paused .vs .frame .ph{animation-play-state:paused}
+@keyframes kb0{from{transform:scale(1) translate(0,0)}to{transform:scale(1.14) translate(-2.5%,-2%)}}
+@keyframes kb1{from{transform:scale(1.14) translate(2.5%,1%)}to{transform:scale(1) translate(0,0)}}
+@keyframes kb2{from{transform:scale(1.02) translate(-2%,2%)}to{transform:scale(1.13) translate(2%,-1.5%)}}
+@keyframes kb3{from{transform:scale(1.12) translate(0,-2.5%)}to{transform:scale(1.02) translate(0,1%)}}
+.vshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45) 0,transparent 16%,transparent 62%,rgba(0,0,0,.78) 88%);pointer-events:none;transition:opacity .5s}
+.vchrome{position:absolute;inset:0;color:#fff;transition:opacity .45s;pointer-events:none}
+.vchrome>*{pointer-events:auto}
+.nochrome .vchrome,.nochrome .vshade{opacity:0}
+.nochrome .vchrome>*{pointer-events:none}
+.vprog{position:absolute;left:16px;right:16px;top:56px;display:flex;gap:4px}
+.vprog i{flex:1;height:2.5px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.vprog i b{display:block;height:100%;width:0;background:#fff}
+.vprog i.past b{width:100%}
+.vtop{position:absolute;left:16px;right:16px;top:70px;display:flex;justify-content:space-between;align-items:center}
+.vtop .who{font-weight:700;font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.gbtn{width:44px;height:44px;border-radius:50%;background:rgba(40,36,34,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:grid;place-items:center;font-size:18px;color:#fff;transition:transform .15s var(--ease),background .25s}
+.gbtn:active{transform:scale(.9)}
+.gbtn.on{background:rgba(255,255,255,.92);color:#1B1F3B}
+.vcap{position:absolute;left:22px;right:22px;bottom:104px}
+.vcap h3{font:700 30px/1.1 var(--font);letter-spacing:-.02em;margin:0;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.vcap p{margin:6px 0 0;font-size:15px;opacity:.9;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.vctl{position:absolute;left:22px;right:22px;bottom:42px;display:flex;align-items:center;gap:10px}
+.vctl .sp{flex:1}
+.vplay{white-space:nowrap;flex:none;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;border-radius:22px;background:rgba(255,255,255,.94);color:#1B1F3B;font-weight:600;font-size:15px}
+.vplay .ic{font-size:17px;color:#C8501F}
+.browse .vs .frame .ph{animation:none!important;transform:none}
+.browse .playonly,.playing .browseonly{display:none!important}
+.vpos{font-weight:500;opacity:.8}
+.vtap{position:absolute;top:120px;bottom:160px;width:30%}
+.vintro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .9s;text-align:center}
+.vintro.on{opacity:1}
+.vintro small{font:650 13px var(--font);letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+.vintro b{font:700 44px/1.05 var(--font);letter-spacing:-.03em;margin-top:8px;text-shadow:0 2px 20px rgba(0,0,0,.4)}
+
+/* make room confirm */
+.overlay{position:absolute;inset:0;z-index:40;background:rgba(10,8,14,.5);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.overlay.on{opacity:1;visibility:visible;transition-delay:0s}
+.overlay .panel{transform:translateY(100%);transition:transform var(--t) var(--ease)}
+.overlay.on .panel{transform:none}
+.checks{display:grid;gap:0}
+.ck{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--hair);align-items:flex-start}
+.ck:last-child{border-bottom:0}
+.ck .d{width:26px;height:26px;border-radius:50%;background:var(--safeBack);color:var(--safeText);display:grid;place-items:center;font-size:15px;flex:none}
+.ck .d .ic{stroke-width:2.8}
+.ck.todo .d{background:none;border:2px solid var(--track);color:transparent}
+.ck b{display:block;font-size:15.5px}
+.ck small{display:block;color:var(--muted);font-size:13.5px;line-height:1.35}
+.signoff{display:flex;gap:12px;align-items:flex-start;width:100%;background:var(--card);border:1.5px solid var(--edge);border-radius:18px;padding:14px;margin-top:12px;font-size:14.5px;line-height:1.4;transition:border-color .25s}
+.signoff.on{border-color:var(--primary)}
+.signoff .radio{margin:1px 0 0;border-radius:8px}
+.alert{position:absolute;left:50%;top:50%;width:274px;transform:translate(-50%,-50%) scale(1.12);opacity:0;background:rgba(246,244,242,.94);color:#000;border-radius:16px;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);text-align:center;overflow:hidden;transition:transform .3s var(--ease),opacity .25s;font-family:var(--font)}
+:root[data-theme="dark"] .alert{background:rgba(44,44,48,.94);color:#fff}
+.overlay.on .alert{transform:translate(-50%,-50%);opacity:1}
+.alert .tx{padding:20px 16px 16px}
+.alert b{display:block;font-size:17px;line-height:1.25}
+.alert p{margin:6px 0 0;font-size:13px;line-height:1.35}
+.alert .bt{display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid rgba(128,128,128,.45)}
+.alert .bt button{height:46px;text-align:center;font-size:17px;color:#0A7AFF}
+.alert .bt button+button{border-left:.5px solid rgba(128,128,128,.45);font-weight:600;color:#FF3B30}
+.alert .tagline{font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;opacity:.5;margin-bottom:8px}
+
+/* prep */
+.prephero{position:relative;height:210px;border-radius:26px;overflow:hidden;margin-bottom:16px}
+.prephero .ph{position:absolute;inset:0}
+.cal{position:absolute;left:14px;bottom:14px;width:62px;border-radius:14px;overflow:hidden;background:#fff;color:#1B1F3B;text-align:center;box-shadow:0 8px 18px rgba(0,0,0,.25)}
+.cal i{display:block;font:700 10.5px/20px var(--font);letter-spacing:.08em;background:#C8501F;color:#fff;font-style:normal}
+.cal b{display:block;font:700 28px/40px var(--round)}
+
+.toast{position:absolute;left:50%;bottom:104px;transform:translate(-50%,20px);z-index:95;max-width:320px;width:max-content;background:rgba(27,31,59,.94);color:#fff;font-size:14px;font-weight:550;line-height:1.35;text-align:center;padding:11px 16px;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .3s,transform .4s var(--ease);backdrop-filter:blur(12px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+[hidden]{display:none!important}
+
+.reduce{--t:.01s}
+.reduce .vs .frame .ph,.reduce .donemark,.reduce .donemark .ic,.reduce .fadein{animation:none!important}
+.reduce .donemark .ic{stroke-dashoffset:0}
+.reduce .vs{transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){
+  :root{--t:.01s}
+  .vs .frame .ph,.donemark,.donemark .ic,.fadein{animation:none!important}
+  .donemark .ic{stroke-dashoffset:0}
+  .vs{transition:opacity .2s}
+  *{scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.6"/><path d="M11 17.6h2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.6.6 0 00.9.5l11-6.8a.6.6 0 000-1l-11-6.8a.6.6 0 00-.9.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.500-7-5-7-9.500V6z"/><path d="M9 12l2.200 2.200L15 10.300"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3l1.900 5.600L18.500 10.500l-5.600 1.900L11 18l-1.900-5.600L3.500 10.500l5.600-1.900z"/><path d="M19 15.500v4M17 17.500h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.700" cy="17.500" r="2.300"/><circle cx="16.700" cy="15.500" r="2.300"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.500a2 2 0 012-2h4l2 2h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8.500 11V8a3.500 3.500 0 017 0v3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.600v.1"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h.1M12 12h.1M16 12h.1"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.500a4 4 0 01-.5-8 5.500 5.500 0 0110.600-1.200A4.600 4.600 0 0117.500 18.500z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="6" rx="2"/><rect x="4" y="13" width="16" height="6" rx="2"/><path d="M7.500 8h.1M7.500 16h.1"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 6.500h16v3.500H4zM5.500 10v8.500h13V10M10 13.500h4"/></symbol>
+  <symbol id="i-photos" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M4 16l4.500-4.500 4 4 2.500-2.500 5 5"/><circle cx="15.500" cy="9.500" r="1.300"/></symbol>
+  <symbol id="i-room" viewBox="0 0 24 24"><path d="M11 3l1.700 4.800L17.500 9.500l-4.800 1.700L11 16l-1.700-4.800L4.500 9.500l4.800-1.700zM18 15l.8 2.200L21 18l-2.200.8L18 21l-.8-2.200L15 18l2.200-.8z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="3.500"/><path d="M5 20c.6-3.600 3.400-5.500 7-5.500s6.400 1.900 7 5.500"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l4.200-1L19.500 7.700l-3.200-3.200L5 15.800z"/></symbol>
+</svg>
+
+<div class="page">
+  <!-- ============ screen index ============ -->
+  <nav class="index" aria-label="Screens">
+    <div class="brand"><span class="mark"><i data-ic="spark"></i></span><b>TidyAway</b></div>
+    <h1>Memories made simple</h1>
+    <p>Clickable mockup for approval. Tap through the phone, or jump to any screen here.</p>
+    <ol id="index"></ol>
+    <div class="tools" role="group" aria-label="Appearance">
+      <button data-theme-btn="light">Light</button><button data-theme-btn="dark">Dark</button>
+      <button id="reset">Start over</button>
+    </div>
+    <p class="hint">Sample family: Abby (2) and Noah (5). Photos are drawn placeholders. Esc or the back arrow goes back.</p>
+  </nav>
+
+  <!-- ============ phone ============ -->
+  <div class="stage" id="stage"><div class="device"><div class="display" id="display">
+    <div class="status" id="status"><span>9:41</span><span class="r">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx=".8"/><rect x="5" y="5.500" width="3" height="6.500" rx=".8"/><rect x="10" y="3" width="3" height="9" rx=".8"/><rect x="15" y="0" width="3" height="12" rx=".8"/></svg>
+      <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"><path d="M1.500 4.500a10 10 0 0114 0M4 7.200a6.300 6.300 0 019 0"/><circle cx="8.500" cy="10" r="1.200" fill="currentColor" stroke="none"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.800" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2.400" fill="currentColor"/><rect x="25" y="4" width="1.800" height="5" rx=".9" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+    <div class="island"></div>
+
+    <!-- 1 HOME -->
+    <section class="screen" id="s-home" aria-label="Memories home">
+      <div class="topblur"></div>
+      <div class="scroll">
+        <div class="pad" style="display:flex;justify-content:space-between;align-items:flex-start;padding-top:10px">
+          <div><h2 class="large">Memories</h2><p class="sub">Your family's photos, in their place.</p></div>
+          <button class="rbtn" data-go="setup" aria-label="Add a child"><i data-ic="plus"></i></button>
+        </div>
+
+        <div class="sec" style="margin-top:20px"><h3>Your children</h3></div>
+        <div class="hscroll">
+          <button class="kid press" data-go="child"><span class="ph" data-ph="steps"></span><span class="shade"></span><span class="top" data-chip="both" data-glass></span>
+            <span class="txt"><b>Abby</b><span>2 yrs 3 mos</span><small>1,284 photos · <span id="h-ms">3 milestones</span></small></span></button>
+          <button class="kid press" data-toast="Noah's page works just like Abby's. This mockup opens Abby's."><span class="ph" data-ph="bike"></span><span class="shade"></span><span class="top" data-chip="phone" data-glass></span>
+            <span class="txt"><b>Noah</b><span>5 yrs 8 mos</span><small>3,410 photos · 6 milestones</small></span></button>
+          <button class="kid add press" data-go="setup"><span class="plus"><i data-ic="plus"></i></span>Add a child<small>A second child is part of <span class="pro">PRO</span></small></button>
+        </div>
+
+        <div class="pad" id="h-sugg"><button class="card sugg press" data-go="review">
+          <span class="ph thumb" data-ph="steps" data-h="-8"></span>
+          <span><span class="spark"><i data-ic="spark"></i> 1 new suggestion</span><b>Looks like Abby's first steps</b><small>Keep it as a milestone? You decide.</small></span>
+          <i data-ic="fwd" class="chev"></i></button></div>
+
+
+        <div class="sec"><h3>Years</h3></div>
+        <div class="hscroll">
+          <button class="year press" data-event="y2026"><span class="ph" data-ph="beach"></span><span class="shade"></span><span data-chip="phone" data-glass></span><b>2026</b><small>2,140 photos</small></button>
+          <button class="year press" data-event="y2025"><span class="ph" data-ph="pumpkin"></span><span class="shade"></span><span data-chip="both" data-glass></span><b>2025</b><small>2,655 photos</small></button>
+          <button class="year press" data-back="y2024"><span class="ph" data-ph="feet"></span><span class="shade"></span><span data-chip="saved" data-glass id="h-2024"></span><b>2024</b><small>1,902 photos</small></button>
+          <button class="year press" data-toast="Earlier years open the same way."><span class="ph" data-ph="park" data-h="20"></span><span class="shade"></span><span data-chip="saved" data-glass></span><b>2023</b><small>1,488 photos</small></button>
+        </div>
+
+        <div class="sec"><h3>Events &amp; trips</h3></div>
+        <div class="pad"><div class="card rows">
+          <button class="row press" data-event="lake"><span class="ph thumb" data-ph="lake"></span><span><b>Lake weekend</b><small>Aug 14 to 16 · 54 items</small></span><span class="end"><span data-chip="phone" id="h-lake"></span></span></button>
+          <button class="row press" data-event="bday"><span class="ph thumb" data-ph="cake"></span><span><b>Abby's 2nd birthday</b><small>Aug 28, 2026 · 96 items</small></span><span class="end"><span data-chip="both"></span></span></button>
+          <button class="row press" data-back="pumpkin"><span class="ph thumb" data-ph="pumpkin" data-h="-10"></span><span><b>Pumpkin patch</b><small>Oct 11, 2025 · 41 items</small></span><span class="end"><span data-chip="saved" id="h-pumpkin"></span></span></button>
+        </div></div>
+
+        <div class="sec"><h3>Room on your iPhone</h3></div>
+        <div class="pad"><div class="card room">
+          <div><div class="big" id="h-room">6.2 GB</div><div class="foot" style="margin-top:6px" id="h-roomtx">is safely saved to your drive and could leave this iPhone. Your protected best always stay.</div></div>
+          <div class="bar3" aria-hidden="true"><i style="width:58%;background:var(--primary)"></i><i style="width:34.600%;background:var(--muted);opacity:.45"></i></div>
+          <div class="foot" style="display:flex;justify-content:space-between"><span>Photos and videos 74 GB</span><span>9.4 GB free of 128 GB</span></div>
+          <button class="cta soft" data-go="makeroom"><i data-ic="room"></i> Make room</button>
+        </div></div>
+
+        <div class="pad" style="margin-top:14px"><button class="card infocard press" data-go="prep" style="width:100%">
+          <span class="ico"><i data-ic="cal"></i></span>
+          <span><b>Ready for big days <span class="pro">PRO</span></b><p>Before a birthday or holiday, TidyAway offers to make room and bring back last year's best.</p></span></button></div>
+
+        <div class="pad" style="margin-top:22px">
+          <div class="foot" style="font-weight:650;margin-bottom:8px">Where a memory lives, at a glance</div>
+          <div class="legend"><span data-chip="phone"></span><span data-chip="saved"></span><span data-chip="both"></span></div>
+          <p class="foot" style="margin:8px 0 0">On phone: only on this iPhone. Saved: a checked copy is on your own drive, with a small preview here. Both: on your phone and saved.</p>
+        </div>
+      </div>
+      <div class="tabbar">
+        <button data-toast="Free up stays as it is today, and TidyAway still opens there."><i data-ic="room"></i>Free up</button>
+        <button class="on" aria-current="page"><i data-ic="photos"></i>Memories</button>
+        <button data-toast="The Archive tab stays as it is today."><i data-ic="box"></i>Archive</button>
+        <button data-toast="More stays as it is today."><i data-ic="more"></i>More</button>
+      </div>
+    </section>
+
+    <!-- 3 CHILD TIMELINE -->
+    <section class="screen" id="s-child" aria-label="Abby's page">
+      <div class="nav onphoto"><button class="rbtn" data-pop aria-label="Back"><i data-ic="back"></i></button><span class="ttl">Abby</span><button class="rbtn" data-toast="Here: change Abby's name, birth date or album, or remove her page." aria-label="More"><i data-ic="more"></i></button></div>
+      <div class="scroll" style="padding-bottom:50px">
+        <div class="hero"><span class="ph" data-ph="steps"></span><span class="shade"></span>
+          <div class="txt"><h2>Abby</h2><div class="age">2 yrs 3 mos</div><div class="meta">1,284 photos · 62 videos · born Aug 28, 2024</div>
+            <button class="playbtn" data-view="y2026" data-play><i data-ic="play"></i> Play Abby's 2026 <span class="pro">PRO</span></button></div></div>
+
+        <div class="sec"><h3>Milestones</h3><span class="foot" id="c-mscount">3 kept · 1 to look at</span></div>
+        <div class="hscroll" id="c-ms"></div>
+
+        <div id="c-years"></div>
+
+        <div class="pad" style="margin-top:26px"><div class="card infocard">
+          <span class="ico"><i data-ic="shield"></i></span>
+          <span><b>Protected best</b><p>Abby's milestones and the favorites you pick stay on your phone in full quality. They are never suggested for deleting, unless you say otherwise.</p></span></div></div>
+        <div class="pad" style="margin-top:12px"><div class="card infocard">
+          <span class="ico g"><i data-ic="lock"></i></span>
+          <span><b>Private, on this iPhone</b><p>Abby's page, name and birth date live only on this iPhone. Her photos go nowhere except the copies you choose to save to your own drive.</p></span></div></div>
+      </div>
+    </section>
+
+    <!-- 6 EVENT / YEAR PAGE -->
+    <section class="screen" id="s-event" aria-label="Event page">
+      <div class="nav onphoto"><button class="rbtn" data-pop aria-label="Back"><i data-ic="back"></i></button><span class="ttl" id="e-nav"></span><button class="rbtn" id="e-play" aria-label="Play as a slideshow (PRO)"><i data-ic="play"></i></button></div>
+      <div class="scroll" style="padding-bottom:130px">
+        <div class="mosaic" id="e-mosaic"></div>
+        <div class="pad" style="margin-top:16px">
+          <h2 class="large" id="e-title"></h2><p class="sub" id="e-sub"></p>
+        </div>
+        <div class="pad" style="margin-top:16px"><div class="card">
+          <div class="counts" id="e-counts"></div>
+          <div class="bar3" id="e-bar"></div>
+          <p class="foot" style="margin:10px 0 0" id="e-line"></p>
+        </div></div>
+        <div class="seg" id="e-seg"><button class="on" data-f="all">All</button><button data-f="p">On phone</button><button data-f="s">Saved</button></div>
+        <div class="grid" id="e-grid"></div>
+        <p class="foot pad" style="margin-top:12px">A green check means a photo is on your phone and saved. Faded photos are only on your drive. A shield marks your protected best.</p>
+      </div>
+      <div class="sticky" id="e-sticky"></div>
+    </section>
+
+    <!-- 8 BRING BACK -->
+    <section class="screen" id="s-bringback" aria-label="Bring back">
+      <div class="nav"><button class="rbtn" data-pop aria-label="Back"><i data-ic="back"></i></button><span class="ttl" id="b-nav"></span><span style="width:40px"></span></div>
+      <div class="scroll" style="padding-top:104px;padding-bottom:170px">
+        <div class="pad"><h2 class="large" id="b-title"></h2><p class="sub" id="b-sub"></p></div>
+        <div class="pad" style="margin-top:16px"><div class="card infocard" id="b-card"></div></div>
+        <div class="grid" id="b-grid" style="margin-top:16px"></div>
+      </div>
+      <div class="sticky" id="b-sticky"></div>
+    </section>
+
+    <!-- 9 MAKE ROOM -->
+    <section class="screen" id="s-makeroom" aria-label="Make room">
+      <div class="nav"><button class="rbtn" data-pop aria-label="Back"><i data-ic="back"></i></button><span class="ttl">Make room</span><span style="width:40px"></span></div>
+      <div class="scroll" style="padding-top:104px;padding-bottom:150px" id="m-main">
+        <div class="pad"><h2 class="large">Make room</h2><p class="sub">Only things with a checked copy on your drive are listed here.</p></div>
+        <div class="pad" style="margin-top:16px"><div class="card">
+          <div class="foot" style="font-weight:650">Could leave this iPhone</div>
+          <div style="font:700 52px/1 var(--round);letter-spacing:-.03em;margin:6px 0 4px" id="m-gb">6.2 GB</div>
+          <div class="foot" id="m-n">928 photos and videos, each with a checked copy in Google Drive.</div>
+        </div></div>
+        <div class="lbl pad" style="margin-left:24px">Safe to leave your phone</div>
+        <div class="pad"><div class="card rows" id="m-rows"></div></div>
+        <div class="lbl pad" style="margin-left:24px">Staying on your phone</div>
+        <div class="pad"><div class="card" style="display:grid;gap:14px">
+          <div class="infocard"><span class="ico"><i data-ic="shield"></i></span><span><b>214 protected best</b><p>Abby's and Noah's milestones and favorites are never on this list, even though they are saved too. They stay here in full quality so they are always with you.</p>
+            <button class="link" data-toast="You can let a protected photo leave from the child's page. It is always your call.">Can I change that?</button></span></div>
+          <div class="infocard"><span class="ico"><i data-ic="phone"></i></span><span><b>2,310 not saved yet</b><p>Anything without a checked copy stays until you save it.</p></span></div>
+        </div></div>
+      </div>
+      <div class="sticky" id="m-sticky"><button class="cta" id="m-cta">Make room</button></div>
+      <div class="overlay" id="m-sign"><div class="panel">
+        <div class="grab"></div>
+        <div class="shd"><b>Before anything is deleted</b><button class="x" data-close="m-sign" aria-label="Close"><i data-ic="x"></i></button></div>
+        <div class="sbody">
+          <div class="card checks" id="m-checks"></div>
+          <button class="signoff" id="m-ok"><span class="radio"><i data-ic="check"></i></span><span id="m-oktx"></span></button>
+          <p class="foot" style="margin:12px 4px 0">If iCloud Photos is on, they are also deleted from iCloud and your other devices. Apple keeps them in Recently Deleted for 30 days. Your saved copies stay on your drive.</p>
+        </div>
+        <div class="sfoot"><button class="cta" id="m-go" disabled>Continue</button><button class="cta ghost" data-close="m-sign">Not now</button></div>
+      </div></div>
+      <div class="overlay" id="m-alert"><div class="alert" role="alertdialog" aria-label="Apple confirmation">
+        <div class="tx"><div class="tagline">Apple asks too</div><b id="m-alerttx"></b><p>These items will be deleted from Photos on this iPhone. They stay in Recently Deleted for 30 days.</p></div>
+        <div class="bt"><button id="m-no">Don't Allow</button><button id="m-yes">Delete</button></div>
+      </div></div>
+      <div class="overlay" id="m-done" style="background:var(--bg)"><div class="center" style="position:absolute;inset:60px 0 0" id="m-donebody"></div></div>
+    </section>
+
+    <!-- 2 SET UP A CHILD -->
+    <section class="screen k-modal" id="s-setup" aria-label="Set up a child">
+      <div class="panel">
+        <div class="grab"></div>
+        <div class="shd"><div class="dots" id="su-dots"><i class="on"></i><i></i><i></i></div><button class="x" data-pop aria-label="Close"><i data-ic="x"></i></button></div>
+        <div class="sbody" id="su-body"></div>
+        <div class="sfoot" id="su-foot"></div>
+      </div>
+    </section>
+
+    <!-- 4 MILESTONE REVIEW -->
+    <section class="screen k-modal" id="s-review" aria-label="Milestone suggestion">
+      <div class="panel">
+        <div class="grab"></div>
+        <div class="shd"><span class="spark" style="margin:0"><i data-ic="spark"></i> Suggestion 1 of 3</span><button class="x" data-pop aria-label="Close"><i data-ic="x"></i></button></div>
+        <div class="sbody" id="rv-body"></div>
+        <div class="sfoot" id="rv-foot"></div>
+      </div>
+    </section>
+
+    <!-- 7 ARCHIVE ON DEMAND -->
+    <section class="screen k-modal" id="s-archive" aria-label="Save to my drive">
+      <div class="panel">
+        <div class="grab"></div>
+        <div class="shd"><b>Save to my drive</b><button class="x" data-pop aria-label="Close"><i data-ic="x"></i></button></div>
+        <div class="sbody" id="a-body"></div>
+        <div class="sfoot" id="a-foot"></div>
+      </div>
+    </section>
+
+    <!-- 10 EVENT PREP -->
+    <section class="screen k-modal" id="s-prep" aria-label="Event prep">
+      <div class="panel">
+        <div class="grab"></div>
+        <div class="shd"><span style="display:flex;gap:8px;align-items:center"><b>Ready for the day</b><span class="pro">PRO</span></span><button class="x" data-pop aria-label="Close"><i data-ic="x"></i></button></div>
+        <div class="sbody" id="p-body"></div>
+        <div class="sfoot" id="p-foot"></div>
+      </div>
+    </section>
+
+    <!-- 5 IMMERSIVE VIEWER -->
+    <section class="screen k-fade" id="s-viewer" aria-label="Immersive viewer">
+      <div class="stagev" id="v-stage">
+        <div class="vs" id="v-a"></div><div class="vs" id="v-b"></div>
+        <div class="vshade"></div>
+        <button class="vtap" style="left:0" id="v-prev" aria-label="Previous"></button>
+        <button class="vtap" style="left:30%;width:40%" id="v-mid" aria-label="Show or hide controls"></button>
+        <button class="vtap" style="right:0" id="v-next" aria-label="Next"></button>
+        <div class="vintro" id="v-intro"><small id="v-introS"></small><b id="v-introT"></b></div>
+        <div class="vchrome">
+          <div class="vprog" id="v-prog"></div>
+          <div class="vtop"><span class="who"><span id="v-who"></span> <span class="pro playonly">PRO</span><span class="vpos browseonly" id="v-pos"></span></span><button class="gbtn" data-pop aria-label="Close"><i data-ic="x"></i></button></div>
+          <div class="vcap"><h3 id="v-title"></h3><p id="v-meta"></p></div>
+          <div class="vctl">
+            <button class="gbtn playonly" id="v-pp" aria-label="Pause"><i data-ic="pause"></i></button>
+            <button class="gbtn playonly" id="v-music" aria-label="Gentle music" aria-pressed="false"><i data-ic="music"></i></button>
+            <button class="vplay browseonly" id="v-playit"><i data-ic="play"></i><span id="v-playtx">Play</span> <span class="pro">PRO</span></button>
+            <span class="sp"></span><span id="v-chip"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status"></div>
+    <div class="homebar" id="homebar"></div>
+  </div></div></div>
+
+  <!-- ============ notes ============ -->
+  <aside class="notes" aria-live="polite">
+    <div class="eyebrow" id="n-eye"></div><h2 id="n-title"></h2><p id="n-what"></p>
+    <h3>For you to weigh in on</h3><ul id="n-ask"></ul>
+  </aside>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches||/[?&]reduce=1/.test(location.search);
+if(reduce)document.documentElement.classList.add('reduce');
+function ic(n,c){return '<svg class="ic'+(c?' '+c:'')+'" aria-hidden="true"><use href="#i-'+n+'"/></svg>'}
+var CHIPLBL={phone:'Only on your phone',saved:'Saved to your drive, not on your phone',both:'On your phone and saved to your drive'};
+function chip(k,glass){var t={phone:ic('phone')+'On phone',saved:ic('cloud')+'Saved',both:ic('phone')+ic('check')+'Both'}[k];return '<span class="chip '+k+(glass?' glass':'')+'" role="img" aria-label="'+CHIPLBL[k]+'">'+t+'</span>'}
+
+/* ---------- placeholder photo scenes (drawn, no real people, no faces) ---------- */
+var gid=0;
+function lg(a,b,c){var id='g'+(++gid);return {d:'<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+a+'"/>'+(c?'<stop offset=".55" stop-color="'+c+'"/>':'')+'<stop offset="1" stop-color="'+b+'"/></linearGradient></defs>',u:'url(#'+id+')'}}
+function bg(a,b,c){var g=lg(a,b,c);return g.d+'<rect width="100" height="100" fill="'+g.u+'"/>'}
+function kid(x,y,s,coat,hair){return '<g transform="translate('+x+' '+y+') scale('+s+')"><ellipse cx="0" cy="24" rx="9" ry="1.800" fill="#000" opacity=".12"/><rect x="-5" y="12" width="4.200" height="11" rx="2.100" fill="#3F4466"/><rect x=".8" y="12" width="4.200" height="11" rx="2.100" fill="#3F4466"/><rect x="-12" y="1" width="6" height="3.600" rx="1.800" fill="'+coat+'" transform="rotate(-18 -9 3)"/><rect x="6" y="1" width="6" height="3.600" rx="1.800" fill="'+coat+'" transform="rotate(18 9 3)"/><path d="M-6.500 1.500Q0-3.500 6.500 1.500L7.500 14.500Q0 17.500-7.500 14.500Z" fill="'+coat+'"/><circle cx="0" cy="-7.500" r="6.200" fill="'+hair+'"/><rect x="-1.800" y="-2.500" width="3.600" height="3" fill="#E7B691"/></g>'}
+function sun(x,y,r,c){return '<circle cx="'+x+'" cy="'+y+'" r="'+(r*2.600)+'" fill="'+c+'" opacity=".18"/><circle cx="'+x+'" cy="'+y+'" r="'+(r*1.600)+'" fill="'+c+'" opacity=".28"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>'}
+var SC={
+ steps:function(){return bg('#F8E2C6','#EDC198')+'<rect x="58" y="10" width="30" height="40" rx="2" fill="#FFF6E4"/><path d="M73 10v40M58 30h30" stroke="#E9C9A2" stroke-width="1.500"/><path d="M58 50L28 100h46L88 50z" fill="#FFF3D6" opacity=".45"/><rect y="68" width="100" height="32" fill="#C9925F"/><path d="M0 78h100M0 89h100" stroke="#B57F4E" stroke-width=".6" opacity=".6"/><ellipse cx="46" cy="86" rx="30" ry="7" fill="#F4E3CB" opacity=".9"/><ellipse cx="46" cy="86" rx="24" ry="5" fill="none" stroke="#E49B74" stroke-width="1"/>'+kid(45,60,1.050,'#F0845C','#6B4A36')+'<rect x="8" y="52" width="16" height="16" rx="2" fill="#9CC6B8"/><rect x="11" y="42" width="10" height="10" rx="2" fill="#F2C14E"/>'},
+ cake:function(){return bg('#3B2338','#8A4A3E','#5A2E40')+'<circle cx="14" cy="18" r="7" fill="#FFD9A0" opacity=".25"/><circle cx="84" cy="14" r="9" fill="#FF9D76" opacity=".25"/><circle cx="68" cy="30" r="5" fill="#FFE7B8" opacity=".22"/><circle cx="30" cy="34" r="4" fill="#FFB3C7" opacity=".25"/><circle cx="92" cy="40" r="6" fill="#FFD9A0" opacity=".18"/><rect y="78" width="100" height="22" fill="#5B3528"/><ellipse cx="50" cy="78" rx="34" ry="5" fill="#F7EFE6"/><rect x="26" y="56" width="48" height="22" rx="4" fill="#FBE4EC"/><path d="M26 62q6 6 12 0t12 0 12 0 12 0v-4H26z" fill="#F29BB5"/><rect x="34" y="42" width="32" height="15" rx="3.500" fill="#FFF4F7"/><path d="M34 47q4 4 8 0t8 0 8 0 8 0v-3H34z" fill="#F5B7C8"/><rect x="42.500" y="32" width="2.500" height="10" rx="1" fill="#8FD0C0"/><rect x="55" y="32" width="2.500" height="10" rx="1" fill="#F2C14E"/><circle cx="43.800" cy="28" r="6" fill="#FFD27A" opacity=".35"/><circle cx="56.300" cy="28" r="6" fill="#FFD27A" opacity=".35"/><ellipse cx="43.800" cy="28.500" rx="1.700" ry="3" fill="#FFE9A8"/><ellipse cx="56.300" cy="28.500" rx="1.700" ry="3" fill="#FFE9A8"/>'},
+ balloons:function(){return bg('#8EC9EE','#FDE7CF','#CDE6F2')+'<path d="M30 46q4 20-2 54M52 36q-3 30 0 64M70 50q-6 22 2 50" stroke="#fff" stroke-width=".7" fill="none" opacity=".8"/><ellipse cx="30" cy="30" rx="13" ry="16" fill="#F0845C"/><ellipse cx="52" cy="20" rx="13" ry="16" fill="#F2C14E"/><ellipse cx="70" cy="34" rx="13" ry="16" fill="#E86A8E"/><ellipse cx="25" cy="24" rx="3" ry="5" fill="#fff" opacity=".35"/><ellipse cx="47" cy="14" rx="3" ry="5" fill="#fff" opacity=".35"/><ellipse cx="65" cy="28" rx="3" ry="5" fill="#fff" opacity=".35"/><ellipse cx="14" cy="64" rx="9" ry="11" fill="#7FC8B5" opacity=".9"/><ellipse cx="88" cy="66" rx="8" ry="10" fill="#9D8FE0" opacity=".9"/>'},
+ beach:function(){return bg('#8FD3F0','#FCE7C8','#C9E9F1')+sun(76,22,7,'#FFE9A8')+'<rect y="50" width="100" height="20" fill="#3FA9C6"/><path d="M0 56q12-3 25 0t25 0 25 0 25 0" stroke="#fff" stroke-width=".8" fill="none" opacity=".6"/><path d="M0 66q14-5 30-1t34-2 36 1v36H0z" fill="#F3DCAE"/><path d="M0 66q14-5 30-1t34-2 36 1" stroke="#fff" stroke-width="1.400" fill="none" opacity=".9"/>'+kid(36,66,.75,'#F2C14E','#8A5A3C')+'<path d="M62 78h12l-2 10H64z" fill="#E8506A"/><path d="M62 78q6-8 12 0" stroke="#E8506A" stroke-width="1" fill="none"/><circle cx="84" cy="90" r="5" fill="#fff"/><path d="M79 90a5 5 0 0110 0z" fill="#F0845C"/>'},
+ park:function(){return bg('#A9DCF2','#E9F5D8')+sun(18,18,5,'#FFF1B8')+'<path d="M0 62q25-16 50-6t50-8v52H0z" fill="#9CCB7A"/><path d="M0 76q30-14 60-4t40-6v34H0z" fill="#7DB85F"/><rect x="74" y="44" width="4" height="26" rx="1.500" fill="#7A5236"/><circle cx="76" cy="36" r="15" fill="#4F9A56"/><circle cx="66" cy="42" r="9" fill="#5FAA60"/><circle cx="86" cy="43" r="9" fill="#458C4E"/>'+kid(34,70,.72,'#E8506A','#3A2A22')+'<path d="M40 66Q50 40 58 24" stroke="#fff" stroke-width=".5" fill="none"/><path d="M58 14l6 9-6 7-5-7z" fill="#F0845C"/>'},
+ blocks:function(){return bg('#F1E6F6','#E3D3EE')+'<rect y="76" width="100" height="24" fill="#D9C3A5"/><rect x="18" y="56" width="20" height="20" rx="2.500" fill="#F0845C"/><rect x="40" y="56" width="20" height="20" rx="2.500" fill="#7FC8B5"/><rect x="62" y="56" width="20" height="20" rx="2.500" fill="#F2C14E"/><rect x="29" y="35" width="20" height="20" rx="2.500" fill="#9D8FE0"/><rect x="51" y="35" width="20" height="20" rx="2.500" fill="#E86A8E"/><rect x="40" y="14" width="20" height="20" rx="2.500" fill="#6FB5E8"/><circle cx="28" cy="66" r="4" fill="#fff" opacity=".5"/><path d="M46 70l4-8 4 8z" fill="#fff" opacity=".5"/><rect x="68" y="62" width="8" height="8" fill="#fff" opacity=".5"/><circle cx="50" cy="24" r="4" fill="#fff" opacity=".5"/>'},
+ duck:function(){return bg('#DFF4F6','#A9DDE6')+'<path d="M0 58q12-4 25 0t25 0 25 0 25 0v42H0z" fill="#7CCBDA"/><circle cx="18" cy="52" r="7" fill="#fff" opacity=".85"/><circle cx="28" cy="57" r="5" fill="#fff" opacity=".8"/><circle cx="84" cy="54" r="8" fill="#fff" opacity=".85"/><circle cx="73" cy="59" r="4.500" fill="#fff" opacity=".8"/><circle cx="12" cy="24" r="4" fill="#fff" opacity=".5"/><circle cx="80" cy="18" r="6" fill="#fff" opacity=".4"/><circle cx="62" cy="30" r="3" fill="#fff" opacity=".5"/><ellipse cx="50" cy="58" rx="17" ry="11" fill="#F7CE46"/><circle cx="60" cy="42" r="9" fill="#F7CE46"/><path d="M68 41l8 2-8 3z" fill="#F0845C"/><circle cx="62" cy="40" r="1.200" fill="#3A2A22"/><path d="M38 56q6 6 14 2" stroke="#E0B030" stroke-width="1.500" fill="none"/>'},
+ snow:function(){return bg('#BFD8EE','#F3F7FB')+'<path d="M12 60l8-22 8 22zM24 62l7-18 7 18zM78 58l8-24 8 24z" fill="#4F8A6D"/><path d="M0 62q25-10 50-4t50-6v48H0z" fill="#fff"/><path d="M0 78q30-8 60-2t40-4v28H0z" fill="#EAF1F8"/>'+kid(46,68,.85,'#E5484D','#E5484D')+'<circle cx="70" cy="76" r="8" fill="#fff" stroke="#DCE6F0"/><circle cx="70" cy="64" r="5.500" fill="#fff" stroke="#DCE6F0"/><g fill="#fff"><circle cx="14" cy="14" r="1.200"/><circle cx="34" cy="26" r="1"/><circle cx="58" cy="10" r="1.300"/><circle cx="82" cy="22" r="1"/><circle cx="92" cy="40" r="1.200"/><circle cx="46" cy="38" r="1"/><circle cx="8" cy="42" r="1"/></g>'},
+ book:function(){return bg('#1E2550','#3A2F5E')+'<circle cx="78" cy="20" r="9" fill="#FFF1C2"/><circle cx="74" cy="18" r="8" fill="#1E2550" opacity=".55"/><g fill="#FFF1C2"><circle cx="16" cy="14" r="1"/><circle cx="34" cy="24" r=".8"/><circle cx="52" cy="10" r="1"/><circle cx="24" cy="38" r=".8"/><circle cx="90" cy="44" r=".9"/></g><ellipse cx="50" cy="74" rx="46" ry="26" fill="#FFB36B" opacity=".2"/><path d="M0 70q50-10 100 0v30H0z" fill="#6C5BA7"/><path d="M50 62q-12-7-26-4v22q14-3 26 4z" fill="#FFF6E4"/><path d="M50 62q12-7 26-4v22q-14-3-26 4z" fill="#FBEBD0"/><path d="M29 64q9-2 17 2M29 69q9-2 17 2M54 66q9-4 18-2M54 71q9-4 18-2" stroke="#CBB89A" stroke-width=".8" fill="none"/>'},
+ bike:function(){return bg('#FBD9A5','#F6B98A','#F9C99A')+sun(82,26,6,'#FFF1C2')+'<path d="M0 54q30-10 60-4t40-6v20H0z" fill="#E9A66B" opacity=".6"/><rect y="64" width="100" height="36" fill="#B9A08A"/><path d="M0 72h100" stroke="#fff" stroke-width=".8" stroke-dasharray="6 5" opacity=".6"/><circle cx="36" cy="80" r="9" fill="none" stroke="#2F3350" stroke-width="2.200"/><circle cx="64" cy="80" r="9" fill="none" stroke="#2F3350" stroke-width="2.200"/><path d="M36 80l10-14h14l4 14M46 66l6 14M58 62h6" stroke="#E5484D" stroke-width="2.200" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'+kid(50,48,.78,'#4F8FD0','#3A2A22')},
+ garden:function(){return bg('#CFEBD2','#8FCB8E')+'<path d="M0 60q25-8 50-2t50-6v48H0z" fill="#6FB36E"/><g stroke="#3F8A4A" stroke-width="1.400"><path d="M18 90V62M38 94V54M60 92V60M80 94V52"/></g><g><circle cx="18" cy="58" r="7" fill="#F29BB5"/><circle cx="18" cy="58" r="2.500" fill="#F7CE46"/><circle cx="38" cy="50" r="8" fill="#F0845C"/><circle cx="38" cy="50" r="3" fill="#FBE4B0"/><circle cx="60" cy="56" r="7" fill="#F7CE46"/><circle cx="60" cy="56" r="2.500" fill="#E9A23B"/><circle cx="80" cy="48" r="8" fill="#B79BE8"/><circle cx="80" cy="48" r="3" fill="#F7CE46"/></g><circle cx="82" cy="14" r="8" fill="#fff" opacity=".5"/><circle cx="70" cy="16" r="6" fill="#fff" opacity=".5"/>'},
+ lake:function(){return bg('#F7C59F','#FBE3C4','#F9D3B0')+sun(62,34,6,'#FFF3C4')+'<path d="M0 50l18-20 14 12 16-18 20 22 14-10 18 14v10H0z" fill="#8B7FB8" opacity=".75"/><path d="M0 54l22-14 18 10 20-12 40 16v6H0z" fill="#5E6FA3"/><rect y="56" width="100" height="44" fill="#6FA9C9"/><path d="M58 60h8M54 66h16M50 73h24" stroke="#FFF3C4" stroke-width="1.200" opacity=".7" stroke-linecap="round"/><path d="M0 82l34-6v6l-34 8z" fill="#8A6244"/><rect x="26" y="74" width="2" height="12" fill="#6E4C34"/><path d="M84 60l6-18 6 18z" fill="#2F5D4E"/><path d="M92 62l5-14 5 14z" fill="#3B6F5C"/>'},
+ pumpkin:function(){return bg('#F6C27A','#E99A4C')+'<path d="M0 60q25-10 50-4t50-6v50H0z" fill="#B9793A"/><path d="M0 74q30-8 60-2t40-4v32H0z" fill="#9C6430"/><ellipse cx="30" cy="72" rx="15" ry="12" fill="#EE7B30"/><ellipse cx="30" cy="72" rx="7" ry="12" fill="#F59646" opacity=".7"/><rect x="28.500" y="56" width="3" height="6" rx="1" fill="#5E7A3A"/><ellipse cx="66" cy="78" rx="19" ry="15" fill="#F08A3A"/><ellipse cx="66" cy="78" rx="9" ry="15" fill="#F7A655" opacity=".7"/><rect x="64.500" y="59" width="3.500" height="7" rx="1" fill="#5E7A3A"/><ellipse cx="88" cy="68" rx="9" ry="7" fill="#E46F2A"/>'+sun(16,18,5,'#FFF1C2')},
+ school:function(){return bg('#F3D9B6','#E8C39A')+'<rect x="0" y="0" width="100" height="72" fill="#C96F52"/><g stroke="#B55F45" stroke-width=".6" opacity=".7"><path d="M0 12h100M0 24h100M0 36h100M0 48h100M0 60h100"/></g><rect x="56" y="18" width="30" height="54" rx="2" fill="#2F6B6F"/><rect x="60" y="22" width="22" height="18" rx="1.500" fill="#BFE3E0" opacity=".8"/><circle cx="60" cy="50" r="1.500" fill="#F2C14E"/><rect y="72" width="100" height="28" fill="#D8C3A6"/>'+kid(32,62,1,'#4F8FD0','#3A2A22')+'<rect x="26" y="63" width="12" height="13" rx="3.500" fill="#F2C14E"/><rect x="29" y="68" width="6" height="4" rx="1" fill="#E3A82E"/>'},
+ ball:function(){return bg('#A9DCF2','#DDF0D2')+'<path d="M0 54q50-10 100 0v46H0z" fill="#6DB868"/><path d="M0 70q50-8 100 0" stroke="#fff" stroke-width=".8" fill="none" opacity=".6"/><path d="M62 30h30v28M62 30v28" stroke="#fff" stroke-width="1.600" fill="none"/><path d="M66 30v28M72 30v28M78 30v28M84 30v28M62 38h30M62 46h30" stroke="#fff" stroke-width=".4" opacity=".7"/>'+kid(30,60,.9,'#E5484D','#5A3B2A')+'<circle cx="50" cy="82" r="6" fill="#fff"/><path d="M50 78l3 2-1 4h-4l-1-4z" fill="#2F3350"/>'},
+ table:function(){return bg('#FBEBD3','#F3D3AC')+'<rect x="8" y="8" width="34" height="30" rx="2" fill="#DFF1F4"/><path d="M25 8v30M8 23h34" stroke="#F3D3AC" stroke-width="1.500"/><rect y="62" width="100" height="38" fill="#E7B98A"/><ellipse cx="50" cy="62" rx="60" ry="5" fill="#F0C79C"/><ellipse cx="38" cy="74" rx="16" ry="5" fill="#fff"/><path d="M24 70q14 14 28 0z" fill="#7FC8B5"/><rect x="60" y="58" width="13" height="16" rx="3" fill="#F0845C"/><path d="M73 62q6 0 6 5t-6 4" stroke="#F0845C" stroke-width="2" fill="none"/><rect x="50" y="52" width="2" height="18" rx="1" fill="#C9CCD8" transform="rotate(24 51 61)"/>'+kid(78,36,.9,'#F29BB5','#6B4A36')},
+ tent:function(){return bg('#232A5C','#F0A070','#6A5A9A')+'<g fill="#FFF1C2"><circle cx="14" cy="12" r="1"/><circle cx="40" cy="8" r=".8"/><circle cx="66" cy="16" r="1"/><circle cx="88" cy="8" r=".8"/><circle cx="26" cy="26" r=".7"/></g><path d="M0 62l20-18 12 8 14-14 18 16 14-8 22 16v38H0z" fill="#2E3A5C"/><path d="M0 76q50-8 100 0v24H0z" fill="#24304A"/><path d="M30 82l20-30 20 30z" fill="#F0845C"/><path d="M50 52l-6 30h12z" fill="#FFD9A0"/><circle cx="82" cy="80" r="8" fill="#FFB36B" opacity=".3"/><path d="M82 74q4 5 0 9-4-4 0-9z" fill="#FFD27A"/>'},
+ feet:function(){return bg('#F7EDE2','#EAD8C6')+'<path d="M0 30q30 14 55 4t45 10v56H0z" fill="#FBF4EC"/><path d="M0 52q30 12 60 2t40 8" stroke="#E6D3C0" stroke-width="1.200" fill="none"/><path d="M0 72q34 10 62 0t38 6" stroke="#E6D3C0" stroke-width="1.200" fill="none"/><g fill="#E9B79A"><ellipse cx="40" cy="58" rx="8" ry="12" transform="rotate(-10 40 58)"/><ellipse cx="60" cy="58" rx="8" ry="12" transform="rotate(10 60 58)"/><circle cx="32" cy="44" r="2.200"/><circle cx="36.500" cy="42" r="2"/><circle cx="41" cy="42" r="1.900"/><circle cx="45" cy="43.500" r="1.700"/><circle cx="68" cy="44" r="2.200"/><circle cx="63.500" cy="42" r="2"/><circle cx="59" cy="42" r="1.900"/><circle cx="55" cy="43.500" r="1.700"/></g><path d="M0 80q50-12 100 2v18H0z" fill="#CFE3DC"/>'}
+};
+function photo(name,h){return '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"'+(h?' style="filter:hue-rotate('+h+'deg)"':'')+'>'+(SC[name]||SC.park)()+'</svg>'}
+function ph(name,h,cls){return '<span class="ph'+(cls?' '+cls:'')+'">'+photo(name,h)+'</span>'}
+function hydrate(root){
+  $$('[data-ph]',root).forEach(function(e){if(!e.firstChild||e.firstChild.nodeName!=='svg')e.innerHTML=photo(e.dataset.ph,e.dataset.h)});
+  $$('[data-ic]',root).forEach(function(e){if(!e.firstChild)e.innerHTML=ic(e.dataset.ic)});
+  $$('[data-chip]',root).forEach(function(e){if(!e.firstChild)e.innerHTML=chip(e.dataset.chip,e.hasAttribute('data-glass'))});
+}
+
+/* ---------- state ---------- */
+var S={ms:false,ev:'lake',back:'y2024',arch:'event',view:'y2026',roomDone:false};
+var EV={
+ lake:{t:'Lake weekend',d:'Aug 14 to 16, 2026 · Pine Lake · Abby and Noah',n:54,gb:'1.9 GB',c:{p:38,b:12,s:4},yr:'2026',folder:['TidyAway/Family/2026/Lake weekend/'],more:'Abby and Noah are both in these, so they are saved once, in Family.',
+   sc:['lake','tent','beach','park','duck','ball','lake','garden','tent','beach','park','lake','ball','tent','garden'],st:'pbppspbppppbpsp',sh:[0,4]},
+ bday:{t:"Abby's 2nd birthday",d:'Aug 28, 2026 · At home · Abby and Noah',n:96,gb:'2.3 GB',c:{p:0,b:96,s:0},yr:'2026',folder:["TidyAway/Abby/2026/Abby's 2nd birthday/"],more:'One folder, named the way you named the event.',
+   sc:['cake','balloons','blocks','table','cake','garden','balloons','steps','cake','blocks','balloons','table'],st:'bbbbbbbbbbbb',sh:[0,1,4]},
+ y2026:{t:'2026',d:'2,140 photos · 118 videos · 38.2 GB',n:2140,gb:'38.2 GB',c:{p:1702,b:408,s:30},yr:'2026',year:true,folder:['TidyAway/Abby/2026/','TidyAway/Noah/2026/','TidyAway/Family/2026/Lake weekend/'],
+   sc:['beach','snow','cake','lake','garden','school','blocks','tent','balloons','book','park','duck','pumpkin','bike','ball'],st:'ppbppbpspbpppbp',sh:[2,5]},
+ y2025:{t:'2025',d:'2,655 photos · 140 videos · 44.0 GB',n:2655,gb:'44.0 GB',c:{p:0,b:2655,s:0},yr:'2025',year:true,folder:['TidyAway/Abby/2025/','TidyAway/Noah/2025/','TidyAway/Family/2025/Pumpkin patch/'],
+   sc:['pumpkin','steps','cake','park','duck','table','garden','snow','bike','blocks','beach','book'],st:'bbbbbbbbbbbb',sh:[1,2,5]}
+};
+var BK={
+ y2024:{t:'2024',d:'1,902 photos · 96 videos',n:1902,gb:'6.1 GB',chipId:'h-2024',sc:['feet','book','duck','park','feet','snow','bike','garden','table','feet','blocks','ball','book','park','duck'],back:false},
+ pumpkin:{t:'Pumpkin patch',d:'Oct 11, 2025 · 41 items',n:41,gb:'0.5 GB',chipId:'h-pumpkin',sc:['pumpkin','park','pumpkin','garden','pumpkin','park','ball','pumpkin','garden','park','pumpkin','pumpkin'],back:false}
+};
+var VW={
+ y2026:{who:"Abby's 2026",intro:['Abby · age 1 to 2',"Abby's 2026"],sl:[['snow','Snow day','Jan 18, 2026','1 yr 4 mos','both'],['blocks','Rainy afternoon','Mar 2, 2026','1 yr 6 mos','phone'],['garden','In the garden','May 9, 2026','1 yr 8 mos','phone'],['beach','First time at the sea','Jul 3, 2026','1 yr 10 mos','both'],['lake','Lake weekend','Aug 15, 2026','1 yr 11 mos','phone'],['cake','Second birthday','Aug 28, 2026','2 years old','both'],['pumpkin','Pumpkin patch','Oct 10, 2026','2 yrs 1 mo','phone'],['book','Bedtime stories','Nov 20, 2026','2 yrs 2 mos','phone']]},
+ ms:{who:"Abby's milestones",intro:['Protected best',"Abby's milestones"],sl:[['steps','First steps','Jun 12, 2025','9 months','both'],['cake','First birthday','Aug 28, 2025','1 year old','both'],['table','First word: "ball"','Oct 19, 2025','13 months','both'],['balloons','Second birthday','Aug 28, 2026','2 years old','both']]},
+ lake:{who:'Lake weekend',intro:['Aug 14 to 16, 2026','Lake weekend'],sl:[['lake','Morning on the dock','Aug 15, 2026','Abby 1 yr 11 mos · Noah 5','phone'],['tent','First night in the tent','Aug 14, 2026','Abby 1 yr 11 mos · Noah 5','both'],['beach','Toes in the water','Aug 15, 2026','Abby 1 yr 11 mos','phone'],['ball','Noah scores','Aug 16, 2026','Noah, 5 yrs 5 mos','phone']]}
+};
+
+/* ---------- navigation ---------- */
+var disp=$('#display'),scr={},stack=['home'],cleanups=[];
+$$('.screen').forEach(function(e){scr[e.id.slice(2)]=e});
+function kind(id){var c=scr[id].classList;return c.contains('k-modal')?'modal':c.contains('k-fade')?'fade':'push'}
+function paint(){
+  Object.keys(scr).forEach(function(id){scr[id].classList.remove('active','left','under','stay')});
+  stack.forEach(function(id,i){
+    var el=scr[id];el.style.zIndex=i+1;
+    if(i===stack.length-1){el.classList.add('active');return}
+    var later=stack.slice(i+1),laterPush=later.some(function(x){return kind(x)==='push'});
+    el.classList.add(laterPush?'left':kind(stack[i+1])==='modal'?'under':'stay');
+  });
+  var top=stack[stack.length-1],k=kind(top),light=k!=='push';
+  if(k==='push'){var nv=$('.nav.onphoto',scr[top]);light=!!nv&&!nv.classList.contains('solid')}
+  $('#status').classList.toggle('light',light);$('#homebar').classList.toggle('light',k==='fade');
+  $$('#index button').forEach(function(b){b.setAttribute('aria-current',b.dataset.jump===top?'true':'false')});
+  note(top);
+}
+function stop(){cleanups.forEach(function(f){f()});cleanups=[]}
+var enter={};
+function go(id,opt){
+  opt=opt||{};stop();
+  if(opt.replace)stack.pop();
+  var at=stack.indexOf(id);if(at>-1)stack=stack.slice(0,at);
+  stack.push(id);
+  var sc=$('.scroll',scr[id]);if(sc&&!opt.keep)sc.scrollTop=0;
+  scr[id].style.zIndex=stack.length;
+  if(enter[id])enter[id]();
+  void scr[id].offsetWidth;paint();
+}
+function pop(){if(stack.length<2)return;stop();var gone=stack.pop();scr[gone].style.zIndex=60;var top=stack[stack.length-1];if(top==='event')renderEvent();if(top==='child')renderChild();if(top==='home')renderHome();paint()}
+var parents={home:[],setup:['home'],child:['home'],review:['home','child'],viewer:['home','child'],event:['home'],archive:['home','event'],bringback:['home'],makeroom:['home'],prep:['home']};
+function jump(id){
+  stop();disp.classList.add('notrans');
+  $$('.overlay').forEach(function(o){o.classList.remove('on')});
+  if(id==='event'||id==='archive'){S.ev='lake';S.arch=EV.lake.c.p?'event':'child'}
+  if(id==='viewer'){S.view='y2026';S.play=false}
+  if(id==='bringback')S.back='y2024';
+  stack=parents[id].concat([id]);
+  stack.forEach(function(x){if(enter[x])enter[x]();var sc=$('.scroll',scr[x]);if(sc)sc.scrollTop=0});
+  paint();void disp.offsetWidth;
+  setTimeout(function(){disp.classList.remove('notrans')},40);
+}
+function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('on')},2600)}
+function run(total,ms,tick){ // simple progress; resolves true when done, false if left
+  return new Promise(function(res){var t0=Date.now(),done=false;if(reduce)ms=Math.min(ms,900);
+    var iv=setInterval(function(){var p=Math.min(1,(Date.now()-t0)/ms),e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;tick(Math.round(e*total),e);if(p>=1){clearInterval(iv);done=true;res(true)}},40);
+    cleanups.push(function(){if(!done){clearInterval(iv);res(false)}});});
+}
+function ring(id){return '<div class="ring" id="'+id+'"><svg viewBox="0 0 150 150"><circle class="tr" cx="75" cy="75" r="60"/><circle class="fg" cx="75" cy="75" r="60"/></svg><div class="num"><span></span><small></small></div></div>'}
+function setRing(id,frac,num,sub){var r=$('#'+id);if(!r)return;$('.fg',r).style.strokeDashoffset=377*(1-frac);$('.num span',r).textContent=num;$('.num small',r).textContent=sub||''}
+function fmt(n){return n.toLocaleString('en-US')}
+function tile(scene,h,inner,cls,attrs){return '<button class="tile '+(cls||'')+'" '+(attrs||'')+'>'+ph(scene,h)+(inner||'')+'</button>'}
+// Per item (spec 4.5): on phone = no mark (the calm default); on phone + saved = green check; saved only = faded with a drive mark
+var STLBL={p:'Photo, only on your phone',b:'Photo, on your phone and saved',s:'Photo, saved to your drive only'};
+function bdg(s){return s==='p'?'':s==='s'?'<span class="bdg">'+ic('cloud')+'</span>':'<span class="bdg ok">'+ic('check')+'</span>'}
+function stAttr(s,extra){return 'aria-label="'+STLBL[s]+(extra||'')+'" '}
+
+/* ---------- 1 home ---------- */
+function renderHome(){
+  $('#h-sugg').hidden=S.ms||S.no;$('#h-ms').textContent=S.ms?'4 milestones':'3 milestones';
+  $('#h-lake').innerHTML=chip(EV.lake.c.p?'phone':'both');
+  Object.keys(BK).forEach(function(k){$('#'+BK[k].chipId).innerHTML=chip(BK[k].back?'both':'saved',k==='y2024')});
+  if(S.roomDone){$('#h-room').textContent='All tidy';$('#h-roomtx').textContent='Nothing else is waiting to leave this iPhone right now.'}
+}
+enter.home=renderHome;
+
+/* ---------- 3 child ---------- */
+function renderChild(){
+  var ms=[['steps',S.ms?"Abby's first steps":'First steps?','Jun 12, 2025 · 9 months',!S.ms],['cake','First birthday','Aug 28, 2025 · 1 year old'],['table','First word','Oct 19, 2025 · 13 months · "ball"'],['balloons','Second birthday','Aug 28, 2026 · 2 years old']];if(S.no&&!S.ms)ms.shift();
+  $('#c-ms').innerHTML=ms.map(function(m,i){
+    return m[3]?'<button class="ms suggested press" data-go="review">'+ph(m[0])+'<span class="tag chip note">'+ic('spark')+'Suggested</span><span class="t" style="display:block"><b>'+m[1]+'</b><small>'+m[2]+'</small><small style="color:var(--primary);font-weight:650">Tap to decide</small></span></button>'
+      :'<button class="ms press" data-view="ms" data-at="'+i+'">'+ph(m[0])+'<span class="tag chip glass">'+ic('shield')+'Protected</span><span class="t" style="display:block"><b>'+m[1]+'</b><small>'+m[2]+'</small></span></button>'}).join('');
+  $('#c-mscount').textContent=S.ms?'4 kept':S.no?'3 kept':'3 kept · 1 to look at';
+  var yrs=[['2026','Age 1 to 2','412 photos · 24 protected best',S.abbySaved?'both':'phone',['cake','beach','snow','garden','lake','book'],S.abbySaved?'room':'save'],
+           ['2025','Age 4 months to 1','655 photos · 38 protected best','both',['steps','table','pumpkin','duck','park','blocks'],'room'],
+           ['2024','Newborn','217 photos · 24 protected best',BK.y2024.back?'both':'saved',['feet','book','feet','duck','table','feet'],'back']];
+  $('#c-years').innerHTML=yrs.map(function(y){
+    var act=y[5]==='save'?'<button class="pill" data-arch="child">'+ic('up')+'Save to my drive</button>':y[5]==='room'?'<button class="pill" data-go="makeroom">'+ic('room')+'Make room</button>':(BK.y2024.back?'':'<button class="pill" data-back="y2024">'+ic('down')+'Bring back</button>');
+    return '<div class="yearhd"><div><b>'+y[0]+'</b><span>'+y[1]+' · '+y[2]+'</span></div>'+chip(y[3])+'</div><div class="grid">'+
+      y[4].map(function(s,i){var st={phone:'p',both:'b',saved:'s'}[y[3]];return tile(s,i*7-10,'<span class="shield">'+ic('shield')+'</span>'+bdg(st),st==='s'?'away':'',stAttr(st,', protected best')+'data-view="'+(y[0]==='2026'?'y2026':'ms')+'"')}).join('')+
+      '</div><div class="yearft">'+act+'<button class="pill" data-toast="Opens every photo of Abby from '+y[0]+', laid out like an event page.">See all</button></div>'}).join('');
+}
+enter.child=renderChild;
+
+/* ---------- 6 event ---------- */
+function renderEvent(){
+  var e=EV[S.ev];
+  $('#e-nav').textContent=e.t;$('#e-title').textContent=e.t;$('#e-sub').textContent=e.d;
+  $('#e-mosaic').innerHTML=ph(e.sc[0])+ph(e.sc[1],6)+ph(e.sc[2],-6)+'<span class="shade"></span>';
+  var c=e.c,tot=c.p+c.b+c.s;
+  $('#e-counts').innerHTML='<div><b>'+fmt(c.p)+'</b><small>'+chip('phone')+'</small></div><div><b>'+fmt(c.b)+'</b><small>'+chip('both')+'</small></div><div><b>'+fmt(c.s)+'</b><small>'+chip('saved')+'</small></div>';
+  $('#e-bar').innerHTML='<i style="width:'+(c.p/tot*100)+'%;background:var(--primary)"></i><i style="width:'+(c.b/tot*100)+'%;background:var(--safe)"></i><i style="width:'+(c.s/tot*100)+'%;background:color-mix(in srgb,var(--safe) 45%,var(--track))"></i>';
+  $('#e-line').textContent=c.p?fmt(c.p)+' '+(c.p===1?'item is':'items are')+' only on this iPhone. Save them and they are safe on your own drive.':'Everything here has a checked copy on your drive.';
+  $('#e-grid').innerHTML=e.sc.map(function(s,i){var st=e.st[i];return tile(s,(i%5)*6-12,(e.sh.indexOf(i)>-1?'<span class="shield">'+ic('shield')+'</span>':'')+(i%6===3?'<span class="vid">0:'+(12+i)+'</span>':'')+bdg(st),st==='s'?'away':'',stAttr(st)+'data-st="'+st+'" data-view="'+(S.ev==='lake'?'lake':'y2026')+'"')}).join('');
+  $$('#e-seg button').forEach(function(b,i){b.classList.toggle('on',i===0)});
+  $('#e-sticky').innerHTML=c.p?'<button class="cta" data-arch="'+(e.year?'year':'event')+'">'+ic('up')+' <span>Save to my drive<small>'+fmt(c.p)+' not saved yet</small></span></button>'
+    :'<div class="btnrow"><button class="cta safe" data-toast="Every copy was checked against the photo on your phone.">'+ic('saved')+' All saved</button><button class="cta soft" data-go="makeroom">'+ic('room')+' Make room</button></div>';
+  $('.nav',scr.event).classList.toggle('solid',$('.scroll',scr.event).scrollTop>210);
+}
+enter.event=renderEvent;
+$('#e-seg').addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;$$('#e-seg button').forEach(function(x){x.classList.toggle('on',x===b)});var f=b.dataset.f;
+  $$('#e-grid .tile').forEach(function(t){var st=t.dataset.st;t.classList.toggle('hide',!(f==='all'||(f==='p'&&st!=='s')||(f==='s'&&st!=='p')))})});
+$('#e-play').addEventListener('click',function(){S.view=S.ev==='lake'?'lake':'y2026';S.at=0;S.play=true;go('viewer')});
+
+/* ---------- 7 archive sheet ---------- */
+var DEST=[['cloud','Google Drive','Connected · 84 GB of room'],['cloud','OneDrive','Not set up yet'],['cloud','Dropbox','Not set up yet'],['server','Home server','Not set up yet']];
+function archOpts(){var e=EV[S.ev];return {
+  event:{l:'This event',s:e.t+' · '+fmt(e.c.p)+' not saved yet',n:e.c.p,gb:e.gb,path:e.folder,more:e.more||'One folder, named the way you named the event.',ico:'photos'},
+  year:{l:'This year',s:'All of '+e.yr+' · '+fmt(EV['y'+e.yr].c.p)+' not saved yet · '+EV['y'+e.yr].gb,n:EV['y'+e.yr].c.p,gb:EV['y'+e.yr].gb,path:EV['y'+e.yr].folder,more:'Each child gets a folder, and each event a folder inside its year. Photos with both children are saved once, in Family.',ico:'cal',big:true},
+  child:{l:'Abby, every year',s:'412 not saved yet · 7.1 GB · the rest are already saved',n:412,gb:'7.1 GB',path:['TidyAway/Abby/2024/','TidyAway/Abby/2025/First word/','TidyAway/Abby/2026/Second birthday/'],more:'A folder for each year, and one for each milestone inside its year. Photos already saved are skipped.',ico:'person',big:true}}}
+function renderArch(){
+  var e=EV[S.ev],o=archOpts(),keys=e.year?['year','child']:['event','year','child'];if(keys.indexOf(S.arch)<0)S.arch=keys[0];
+  S.dest=S.dest||0;var cur=o[S.arch];
+  $('#a-body').innerHTML='<div class="lbl" style="margin-top:4px">What to save</div><div class="opts">'+keys.map(function(k){return '<button class="opt'+(k===S.arch?' on':'')+'" data-what="'+k+'"><span class="ico">'+ic(o[k].ico)+'</span><span><b>'+o[k].l+'</b><small>'+o[k].s+'</small></span><span class="radio">'+ic('check')+'</span></button>'}).join('')+'</div>'+
+   '<div class="lbl">Where</div><div class="opts">'+DEST.map(function(d,i){return '<button class="opt'+(i===S.dest?' on':'')+'" data-dest="'+i+'"><span class="ico">'+ic(d[0])+'</span><span><b>'+d[1]+'</b><small>'+d[2]+'</small></span><span class="radio">'+ic('check')+'</span></button>'}).join('')+'</div>'+
+   '<div class="folder"><div class="cap">'+ic('folder')+' You will find them here in '+DEST[S.dest][1]+'</div><code>'+cur.path.map(esc).join('<br>')+'</code><small>'+cur.more+' Plain folders you can open without TidyAway.</small></div>'+
+   (cur.big?'<p class="foot" style="margin:12px 4px 0">The first 5 GB are free. Saving more than that is part of <span class="pro">PRO</span>.</p>':'<p class="foot" style="margin:12px 4px 0">On the free plan, this uses '+cur.gb+' of your first 5 GB.</p>');
+  $('#a-foot').innerHTML='<button class="cta" id="a-go">'+ic('up')+' Save '+fmt(cur.n)+' items</button><p class="foot" style="text-align:center;margin:6px 0 0">This makes a copy. Everything stays on your phone too.</p>';
+}
+enter.archive=function(){renderArch()};
+scr.archive.addEventListener('click',function(ev){
+  var w=ev.target.closest('[data-what]'),d=ev.target.closest('[data-dest]');
+  if(w){S.arch=w.dataset.what;renderArch()} else if(d){S.dest=+d.dataset.dest;if(S.dest)toast('In the app, this is where you would sign in to '+DEST[S.dest][1]+'.');renderArch()}
+  else if(ev.target.closest('#a-go'))archRun();
+});
+function archRun(){
+  var cur=archOpts()[S.arch],dest=DEST[S.dest][1],what=S.arch,evk=S.ev;
+  $('#a-body').innerHTML='<div class="center" style="min-height:520px">'+ring('a-ring')+'<h3 id="a-h">Saving to '+dest+'</h3><p id="a-p">Full quality, exactly as you took them.</p>'+
+    '<div class="steps card" style="margin-top:18px"><div class="stepl now" id="a-s1"><span class="d">'+ic('check')+'</span>Copy to '+dest+'</div><div class="stepl" id="a-s2"><span class="d">'+ic('check')+'</span>Check every copy against the original</div></div></div>';
+  $('#a-foot').innerHTML='<p class="foot" style="text-align:center;margin:0 0 14px">Keep TidyAway open. Your photos stay on your phone.</p>';
+  run(cur.n,3400,function(v,p){setRing('a-ring',p,fmt(v),'of '+fmt(cur.n)+' copied')}).then(function(ok){if(!ok)return;
+    $('#a-s1').className='stepl done';$('#a-s2').className='stepl now';$('#a-h').textContent='Checking every copy';$('#a-p').textContent='Each copy is compared with the photo on your phone.';
+    return run(cur.n,2400,function(v,p){setRing('a-ring',p,fmt(v),'of '+fmt(cur.n)+' checked')})}).then(function(ok){if(!ok)return;
+    if(what==='child')S.abbySaved=true;
+    if(what!=='child'){var k=what==='year'?'y'+EV[evk].yr:evk,e=EV[k];e.c.b+=e.c.p;e.c.p=0;e.st=e.st.replace(/p/g,'b');if(what==='year'){var l=EV.lake;l.c.b+=l.c.p;l.c.p=0;l.st=l.st.replace(/p/g,'b')}}
+    $('#a-body').innerHTML='<div class="center" style="min-height:520px"><div class="donemark">'+ic('check')+'</div><h3>Saved, and every copy checked</h3><p>'+fmt(cur.n)+' items are now in '+dest+' and still on your phone.</p><div class="folder fadein" style="width:100%;text-align:left;margin-top:16px"><div class="cap">'+ic('folder')+' '+dest+'</div><code>'+cur.path.map(esc).join('<br>')+'</code></div><div style="margin-top:14px">'+chip('both')+'</div></div>';
+    $('#a-foot').innerHTML='<button class="cta" data-pop>Done</button><button class="cta ghost" data-go="makeroom" data-replace>Make room now</button>';
+  });
+}
+
+/* ---------- 8 bring back ---------- */
+function renderBack(){
+  var b=BK[S.back];
+  $('#b-nav').textContent=b.t;$('#b-title').textContent=b.t;$('#b-sub').textContent=b.d;
+  $('#b-card').innerHTML=b.back?'<span class="ico g">'+ic('saved')+'</span><span><b>On your phone and saved '+chip('both')+'</b><p>Full quality is back on this iPhone. The copies stay in Google Drive.</p></span>'
+    :'<span class="ico g">'+ic('saved')+'</span><span><b>Saved in Google Drive '+chip('saved')+'</b><p>Small previews stay here so you can still look through them. The full-quality photos are safe on your drive.</p></span>';
+  $('#b-grid').innerHTML=b.sc.map(function(s,i){return tile(s,(i%4)*8-12,bdg(b.back?'b':'s'),b.back?'':'away',stAttr(b.back?'b':'s'))}).join('');
+  $('#b-sticky').innerHTML=b.back?'<button class="cta safe" data-pop>'+ic('check')+' They\'re back</button>'
+    :'<button class="cta" id="b-go">'+ic('down')+' <span>Bring back<small>Full quality · needs '+b.gb+' · you have 9.4 GB free</small></span></button>';
+}
+enter.bringback=renderBack;
+scr.bringback.addEventListener('click',function(ev){
+  if(!ev.target.closest('#b-go'))return;var b=BK[S.back],tiles=$$('#b-grid .tile');
+  $('#b-sticky').innerHTML='<div class="card" style="padding:14px 16px"><div style="display:flex;justify-content:space-between;font-weight:650"><span>Bringing back</span><span id="b-num" style="font-family:var(--round)"></span></div><div class="bar3" style="margin-top:10px"><i id="b-bar" style="width:0;background:var(--primary)"></i></div><p class="foot" style="margin:8px 0 0">Full quality, from Google Drive. Keep TidyAway open.</p></div>';
+  run(b.n,4200,function(v,p){$('#b-num').textContent=fmt(v)+' of '+fmt(b.n);$('#b-bar').style.width=(p*100)+'%';
+    tiles.forEach(function(t,i){if(i<Math.floor(p*tiles.length+.001)&&t.classList.contains('away')){t.classList.remove('away');$('.bdg',t).outerHTML=bdg('b');t.setAttribute('aria-label',STLBL.b)}})})
+  .then(function(ok){if(!ok)return;b.back=true;
+    $('#b-card').innerHTML='<span class="ico g">'+ic('check')+'</span><span><b>They\'re back '+chip('both')+'</b><p>'+fmt(b.n)+' items are on your phone again in full quality. The copies stay in Google Drive.</p></span>';
+    $('#b-card').classList.add('fadein');
+    $('#b-sticky').innerHTML='<button class="cta safe fadein" data-pop>'+ic('check')+' Done</button>';});
+});
+
+/* ---------- 9 make room ---------- */
+var MR=[{t:'2025',s:'saved Nov 12',n:842,gb:3.9,sc:'pumpkin',on:true},{t:"Abby's 2nd birthday",s:'24 protected best stay',n:72,gb:.9,sc:'cake',on:true},{t:'Long videos',s:'over 1 minute each',n:14,gb:1.4,sc:'lake',on:true}];
+function mrTot(){var n=0,g=0;MR.forEach(function(r){if(r.on){n+=r.n;g+=r.gb}});return {n:n,gb:g.toFixed(1)+' GB'}}
+function renderRoom(){
+  $('#m-rows').innerHTML=MR.map(function(r,i){return '<button class="row'+(r.on?' on':'')+'" data-mr="'+i+'" role="switch" aria-checked="'+r.on+'">'+ph(r.sc,0,'thumb')+'<span><b>'+r.t+'</b><small>'+fmt(r.n)+' items · '+r.gb.toFixed(1)+' GB · '+r.s+'</small></span><span class="switch"></span></button>'}).join('');
+  var t=mrTot();$('#m-gb').textContent=t.gb;$('#m-n').textContent=fmt(t.n)+' photos and videos, each with a checked copy in Google Drive.';
+  var b=$('#m-cta');b.disabled=!t.n;b.innerHTML=t.n?'Make room <small>'+t.gb+' · '+fmt(t.n)+' items · you confirm twice</small>':'Pick something above';
+  b.innerHTML='<span>'+b.innerHTML+'</span>';
+}
+enter.makeroom=function(){$$('.overlay',scr.makeroom).forEach(function(o){o.classList.remove('on')});$('#m-main').scrollTop=0;renderRoom()};
+scr.makeroom.addEventListener('click',function(ev){
+  var r=ev.target.closest('[data-mr]'),t=mrTot(),c=ev.target.closest('[data-close]');
+  if(r){MR[+r.dataset.mr].on=!MR[+r.dataset.mr].on;renderRoom();return}
+  if(c){$('#'+c.dataset.close).classList.remove('on');return}
+  if(ev.target.closest('#m-cta')&&t.n){
+    $('#m-checks').innerHTML=[['Copied and checked',fmt(t.n)+' of '+fmt(t.n)+' copies match their originals'],['Where they are','Google Drive › TidyAway'],['One brought back to test','A copy was brought back from Google Drive and matched its original']].map(function(x){return '<div class="ck"><span class="d">'+ic('check')+'</span><span><b>'+x[0]+'</b><small>'+x[1]+'</small></span></div>'}).join('')+'<div class="ck todo" id="m-ck4"><span class="d">'+ic('check')+'</span><span><b>Your OK</b><small>You confirm below, then Apple asks too</small></span></div>';
+    $('#m-oktx').textContent='I opened Google Drive and I can see these copies. Delete '+fmt(t.n)+' items from this iPhone.';
+    $('#m-ok').classList.remove('on');$('#m-go').disabled=true;$('#m-sign').classList.add('on');return}
+  if(ev.target.closest('#m-ok')){var on=$('#m-ok').classList.toggle('on');$('#m-go').disabled=!on;$('#m-ck4').classList.toggle('todo',!on);return}
+  if(ev.target.closest('#m-go')&&!$('#m-go').disabled){$('#m-alerttx').textContent='Allow "TidyAway" to delete '+fmt(t.n)+' items?';$('#m-alert').classList.add('on');return}
+  if(ev.target.closest('#m-no')){$('#m-alert').classList.remove('on');$('#m-sign').classList.remove('on');toast('Cancelled. Nothing was removed.');return}
+  if(ev.target.closest('#m-yes')){
+    $('#m-alert').classList.remove('on');$('#m-sign').classList.remove('on');
+    $('#m-donebody').innerHTML=ring('m-ring')+'<h3>Checking each copy once more</h3><p>Then removing them from Photos. Keep TidyAway open.</p>';$('#m-done').classList.add('on');
+    run(t.n,3000,function(v,p){setRing('m-ring',p,fmt(v),'of '+fmt(t.n))}).then(function(ok){if(!ok)return;S.roomDone=true;
+      $('#m-donebody').innerHTML='<div class="donemark">'+ic('check')+'</div><h3>'+fmt(t.n)+' items have left your photos</h3><p>Their checked copies are safe in Google Drive, and you can bring them back any time.</p>'+
+        '<div class="card infocard fadein" style="text-align:left;margin-top:18px"><span class="ico">'+ic('info')+'</span><span><b>One more step for the space</b><p>Apple keeps them in Recently Deleted for 30 days. The '+t.gb+' comes free when that is emptied: Apple does it for you after 30 days, or you can do it now in Photos.</p></span></div>'+
+        '<div style="width:100%;display:grid;gap:4px;margin-top:20px"><button class="cta" data-toast="Opens a short guide: Photos, Albums, Recently Deleted, Delete All.">Show me how</button><button class="cta ghost" data-go="home">Done</button></div>';});
+  }
+});
+
+/* ---------- 2 set up a child ---------- */
+var SU={step:0,name:'Abby',date:'2024-08-28',way:'album',album:0,pick:{}};
+var TODAY=new Date(2026,11,1);
+var ALBUMS=[['Abby',1284,'steps'],['Noah',3410,'bike'],['Favorites',642,'beach'],['Family holidays',2015,'snow']];
+function age(d,at,long){at=at||TODAY;var m=(at.getFullYear()-d.getFullYear())*12+at.getMonth()-d.getMonth()-(at.getDate()<d.getDate()?1:0);if(m<0)return '';var y=Math.floor(m/12),r=m%12;
+  if(long)return (y?y+(y===1?' year':' years'):'')+(y&&r?', ':'')+(r||!y?r+(r===1?' month':' months'):'');
+  return (y?y+(y===1?' yr':' yrs'):'')+(y&&r?' ':'')+(r||!y?r+(r===1?' mo':' mos'):'')}
+function suFound(){return SU.way==='album'?ALBUMS[SU.album][1]:Object.keys(SU.pick).length}
+function renderSetup(){
+  var b=$('#su-body'),f=$('#su-foot'),n=esc(SU.name.trim()||'your child'),dot=SU.step===0?0:SU.step<3?1:2;
+  $$('#su-dots i').forEach(function(d,i){d.classList.toggle('on',i===dot)});
+  if(SU.step===0){
+    b.innerHTML='<h2 class="h2">Who is this page for?</h2><p class="lead">Add a child once and TidyAway gathers their photos into one page, with their age on every moment.</p>'+
+      '<div class="field"><label>Name<input id="su-name" value="'+esc(SU.name)+'" placeholder="First name" autocomplete="off" maxlength="20"></label><label>Birth date<input id="su-date" type="date" value="'+SU.date+'" max="2026-12-01"></label></div>'+
+      '<p class="foot" style="margin:10px 4px 0" id="su-age"></p>'+
+      '<div class="card infocard" style="margin-top:18px"><span class="ico g">'+ic('lock')+'</span><span><b>Stays on this iPhone</b><p>The name and birth date are kept on your phone only. They are never sent anywhere.</p></span></div>';
+    f.innerHTML='<button class="cta" id="su-next">Continue</button>';
+    var upd=function(){SU.name=$('#su-name').value;SU.date=$('#su-date').value;var d=SU.date?new Date(SU.date+'T12:00:00'):null,a=d?age(d,TODAY,true):'';$('#su-age').textContent=a?(SU.name.trim()||'Your child')+' is '+a+' old today.':'';$('#su-next').disabled=!SU.name.trim()||!SU.date};
+    $('#su-name').addEventListener('input',upd);$('#su-date').addEventListener('input',upd);upd();
+  } else if(SU.step===1){
+    var W=[['album','photos','Use an album','Pick an album you already keep for '+n+' in Photos.','<span class="tagr">Recommended</span>'],
+           ['hand','pencil','I\'ll pick them','Choose photos yourself. You can add more any time.','']];
+    b.innerHTML='<h2 class="h2">How should TidyAway find '+n+'\'s photos?</h2><p class="lead">You can change this later.</p>'+
+      '<div class="opts">'+W.map(function(w){return '<button class="opt'+(SU.way===w[0]?' on':'')+'" data-way="'+w[0]+'" role="radio" aria-checked="'+(SU.way===w[0])+'"><span class="ico">'+ic(w[1])+'</span><span><b>'+w[2]+w[4]+'</b><small>'+w[3]+'</small></span><span class="radio">'+ic('check')+'</span></button>'}).join('')+
+      '<button class="opt dim" id="su-later" aria-disabled="true"><span class="ico">'+ic('spark')+'</span><span><b>Find them for me<span class="tagl">Coming later</span></b><small>Would match faces on this iPhone only. It needs a legal review first, so it is not in this version.</small></span></button></div>';
+    f.innerHTML='<button class="cta" id="su-next">Continue</button><button class="cta ghost" id="su-prev">Back</button>';
+  } else if(SU.step===2&&SU.way==='album'){
+    b.innerHTML='<h2 class="h2">Choose '+n+'\'s album</h2><p class="lead">Photos you add to this album later join '+n+'\'s page too.</p>'+
+      '<div class="opts">'+ALBUMS.map(function(al,i){return '<button class="opt'+(SU.album===i?' on':'')+'" data-album="'+i+'" role="radio" aria-checked="'+(SU.album===i)+'">'+ph(al[2],0,'athumb')+'<span><b>'+al[0]+'</b><small>'+fmt(al[1])+' photos</small></span><span class="radio">'+ic('check')+'</span></button>'}).join('')+'</div>'+
+      '<p class="foot" style="margin:12px 4px 0">Showing your albums in Photos. TidyAway only reads them; nothing in Photos changes.</p>';
+    var al=ALBUMS[SU.album];
+    f.innerHTML='<button class="cta" id="su-next">Use “'+esc(al[0])+'” · '+fmt(al[1])+' photos</button><button class="cta ghost" id="su-prev">Back</button>';
+  } else if(SU.step===2){
+    var sc=['steps','table','park','steps','duck','beach','blocks','steps','garden','snow','table','cake','ball','book','feet'];
+    b.innerHTML='<h2 class="h2">Pick '+n+'\'s photos</h2><p class="lead">Tap every photo you want on '+n+'\'s page.</p>'+
+      '<div class="grid gridround" id="su-grid">'+sc.map(function(s,i){return tile(s,i*9-20,'<span class="sel">'+ic('check')+'</span>',SU.pick[i]?'on':'','data-pick="'+i+'" aria-pressed="'+!!SU.pick[i]+'" aria-label="Photo '+(i+1)+'"')}).join('')+'</div>'+
+      '<p class="foot" style="margin:12px 4px 0">A real iPhone shows all your photos here, newest first.</p>';
+    var k=Object.keys(SU.pick).length;
+    f.innerHTML='<button class="cta" id="su-next"'+(k?'':' disabled')+'>'+(k?'Add '+k+' photo'+(k===1?'':'s'):'Tap photos to add them')+'</button><button class="cta ghost" id="su-prev">Back</button>';
+  } else {
+    var total=suFound();
+    b.innerHTML='<div class="center" style="min-height:560px">'+ring('su-ring')+'<h3 id="su-h">Making '+n+'\'s page</h3><p id="su-p">On this iPhone only. This takes a moment.</p></div>';f.innerHTML='';
+    run(total,SU.way==='album'?3000:1200,function(v,p){setRing('su-ring',p,fmt(v),'photos added')}).then(function(ok){if(!ok)return;
+      b.innerHTML='<div class="center" style="min-height:560px"><div class="donemark">'+ic('check')+'</div><h3>'+fmt(total)+' photo'+(total===1?'':'s')+' of '+n+'</h3><p>'+(SU.way==='album'?'From the “'+esc(ALBUMS[SU.album][0])+'” album. ':'')+'TidyAway also noticed 3 moments that could be milestones. You decide which ones are right.</p><p class="foot" style="margin-top:14px">You can add or remove photos any time from '+n+'\'s page.</p></div>';
+      f.innerHTML='<button class="cta" data-go="child" data-replace>Open '+n+'\'s page</button>';});
+  }
+}
+enter.setup=function(){SU.step=0;renderSetup()};
+scr.setup.addEventListener('click',function(ev){
+  var p=ev.target.closest('[data-pick]'),w=ev.target.closest('[data-way]'),al=ev.target.closest('[data-album]'),sb=$('#su-body'),st=sb.scrollTop;
+  if(p){var i=p.dataset.pick;if(SU.pick[i])delete SU.pick[i];else SU.pick[i]=1;renderSetup();sb.scrollTop=st;return}
+  if(w){SU.way=w.dataset.way;renderSetup();sb.scrollTop=st;return}
+  if(al){SU.album=+al.dataset.album;renderSetup();sb.scrollTop=st;return}
+  if(ev.target.closest('#su-later')){toast('Coming in a later version, after a legal review.');return}
+  if(ev.target.closest('#su-next')&&!$('#su-next').disabled){SU.step++;renderSetup();sb.scrollTop=0;return}
+  if(ev.target.closest('#su-prev')){SU.step--;renderSetup();sb.scrollTop=0}
+});
+
+/* ---------- 4 milestone review ---------- */
+var RV={name:"Abby's first steps"};
+function renderReview(mode){
+  var b=$('#rv-body'),f=$('#rv-foot');
+  var photoBlock='<div class="rv-photo">'+ph('steps')+'<span class="pl">'+ic('play')+'</span><span class="dur chip glass">Video · 0:14</span></div>';
+  if(mode==='rename'){
+    b.innerHTML=photoBlock+'<h2 class="h2" style="margin-top:18px">What would you call it?</h2><input class="textin" id="rv-in" value="'+RV.name.replace(/"/g,'&quot;')+'" maxlength="40" aria-label="Milestone name"><div class="names">'+["Abby's first steps",'Standing on her own','Walking to Daddy','First wobbly steps'].map(function(n){return '<button data-name="'+n.replace(/"/g,'&quot;')+'">'+n+'</button>'}).join('')+'</div>';
+    f.innerHTML='<button class="cta" id="rv-save">Keep with this name</button><button class="cta ghost" id="rv-cancel">Back</button>';
+  } else if(mode==='done'){
+    S.ms=true;
+    b.innerHTML='<div class="center" style="min-height:540px"><div class="donemark">'+ic('check')+'</div><h3>Kept as a milestone</h3><p><b style="color:var(--ink)">'+esc(RV.name)+'</b><br>Jun 12, 2025 · 9 months old</p><div class="card infocard fadein" style="text-align:left;margin-top:18px"><span class="ico">'+ic('shield')+'</span><span><b>Now protected</b><p>It stays on your phone in full quality and is never suggested for deleting.</p></span></div></div>';
+    f.innerHTML='<button class="cta" data-go="child" data-replace>See Abby\'s page</button><button class="cta ghost" data-toast="Next up: First day at the pool? Aug 2, 2025.">2 more suggestions</button>';
+  } else if(mode==='no'){
+    b.innerHTML='<div class="center" style="min-height:540px"><div class="donemark" style="background:var(--surface);color:var(--primary)">'+ic('check')+'</div><h3>Okay, not this one</h3><p>TidyAway won\'t suggest it again. The video stays right where it is.</p></div>';
+    S.no=true;f.innerHTML='<button class="cta" data-pop>Done</button>';
+  } else {
+    b.innerHTML=photoBlock+'<h2 class="h2" style="margin-top:18px">Looks like Abby\'s first steps</h2><p class="lead" style="margin-bottom:4px">Jun 12, 2025 · Abby was 9 months old</p><p style="font-weight:650;font-size:17px;margin:8px 0 0">Keep as a milestone?</p>'+
+      '<div class="why">'+ic('info')+'<span>Why this one: a short video of Abby standing and stepping, at an age when many children start to walk. Only you know for sure.</span></div>';
+    f.innerHTML='<button class="cta" id="rv-yes">'+ic('check')+' Confirm</button><div class="btnrow" style="margin-top:6px"><button class="cta soft" id="rv-ren">'+ic('pencil')+' Rename</button><button class="cta soft" id="rv-no">Not this one</button></div>';
+  }
+  b.scrollTop=0;
+}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+enter.review=function(){RV.name="Abby's first steps";renderReview()};
+scr.review.addEventListener('click',function(ev){
+  var t=ev.target;
+  if(t.closest('#rv-yes'))renderReview('done');
+  else if(t.closest('#rv-ren'))renderReview('rename');
+  else if(t.closest('#rv-no'))renderReview('no');
+  else if(t.closest('#rv-cancel'))renderReview();
+  else if(t.closest('[data-name]'))$('#rv-in').value=t.closest('[data-name]').dataset.name;
+  else if(t.closest('#rv-save')){RV.name=$('#rv-in').value.trim()||"Abby's first steps";renderReview('done')}
+});
+
+/* ---------- 5 viewer ---------- */
+var V={i:0,timer:null,playing:true,flip:0,dur:5600,t0:0,left:0};
+function vShow(i,first){
+  var set=VW[S.view],n=set.sl.length;V.i=(i+n)%n;var s=set.sl[V.i];
+  var a=$('#v-a'),b=$('#v-b'),inc=V.flip?a:b,out=V.flip?b:a;V.flip=1-V.flip;
+  inc.className='vs kb'+(V.i%4);inc.innerHTML='<div class="amb">'+ph(s[0])+'</div><div class="frame">'+ph(s[0])+'</div>';void inc.offsetWidth;inc.classList.add('on');out.classList.remove('on');
+  $('#v-title').textContent=s[1];$('#v-meta').textContent=s[2]+' · '+(s[3].indexOf('Abby')>-1||s[3].indexOf('Noah')>-1?s[3]:'Abby, '+s[3]);
+  $('#v-chip').innerHTML=chip(s[4],true);
+  $('#v-pos').textContent=' · '+(V.i+1)+' of '+n;
+  $$('#v-prog i').forEach(function(p,k){p.classList.toggle('past',k<V.i);var bar=p.firstChild;bar.style.transition='none';bar.style.width=k<V.i||(!S.play&&k===V.i)?'100%':'0';
+    if(k===V.i&&S.play&&V.playing){void bar.offsetWidth;bar.style.transition='width '+V.dur+'ms linear';bar.style.width='100%'}});
+  clearTimeout(V.timer);if(S.play&&V.playing)V.timer=setTimeout(function(){vShow(V.i+1)},V.dur);
+}
+function vPlay(on){V.playing=on;$('#v-stage').classList.toggle('paused',!on);$('#v-pp').innerHTML=ic(on?'pause':'play');$('#v-pp').setAttribute('aria-label',on?'Pause':'Play');clearTimeout(V.timer);
+  var bar=$$('#v-prog i')[V.i].firstChild;if(on){bar.style.transition='none';bar.style.width='0';void bar.offsetWidth;bar.style.transition='width '+V.dur+'ms linear';bar.style.width='100%';V.timer=setTimeout(function(){vShow(V.i+1)},V.dur)}else{var w=getComputedStyle(bar).width;bar.style.transition='none';bar.style.width=w}}
+function vMode(){var st=$('#v-stage');st.classList.toggle('browse',!S.play);st.classList.toggle('playing',!!S.play);
+  $('#v-playtx').textContent='Play '+VW[S.view].who}
+enter.viewer=function(){
+  var set=VW[S.view];V.playing=true;V.flip=0;S.play=!!S.play;vMode();
+  $('#v-stage').classList.remove('paused','nochrome');$('#v-pp').innerHTML=ic('pause');$('#v-pp').setAttribute('aria-label','Pause');$('#v-music').classList.remove('on');$('#v-music').setAttribute('aria-pressed','false');
+  $('#v-who').textContent=set.who;$('#v-prog').innerHTML=set.sl.map(function(){return '<i><b></b></i>'}).join('');
+  $('#v-a').className='vs';$('#v-b').className='vs';
+  $('#v-introS').textContent=set.intro[0];$('#v-introT').textContent=set.intro[1];
+  var at=S.at||0;S.at=0;vShow(at,true);
+  var intro=$('#v-intro');if(S.play)intro.classList.add('on');var h=setTimeout(function(){intro.classList.remove('on')},reduce?900:1900);
+  cleanups.push(function(){clearTimeout(V.timer);clearTimeout(h);intro.classList.remove('on')});
+};
+$('#v-next').addEventListener('click',function(){vShow(V.i+1)});
+$('#v-prev').addEventListener('click',function(){vShow(V.i-1)});
+$('#v-mid').addEventListener('click',function(){$('#v-stage').classList.toggle('nochrome')});
+$('#v-pp').addEventListener('click',function(){vPlay(!V.playing)});
+$('#v-music').addEventListener('click',function(){var on=this.classList.toggle('on');this.setAttribute('aria-pressed',on);toast(on?'Gentle music on. (This mockup is silent.)':'Music off')});
+$('#v-playit').addEventListener('click',function(){S.play=true;V.playing=true;vMode();$('#v-pp').innerHTML=ic('pause');var intro=$('#v-intro');intro.classList.add('on');setTimeout(function(){intro.classList.remove('on')},reduce?900:1900);vShow(V.i)});
+
+/* ---------- 10 event prep ---------- */
+var PR={room:true,back:true};
+function renderPrep(mode){
+  var b=$('#p-body'),f=$('#p-foot');
+  if(mode==='run'){
+    b.innerHTML='<div class="center" style="min-height:540px">'+ring('p-ring')+'<h3>Bringing back last year\'s best</h3><p>24 favorites from Abby\'s 2nd birthday, in full quality.</p></div>';f.innerHTML='';
+    run(24,2800,function(v,p){setRing('p-ring',p,v,'of 24')}).then(function(ok){if(!ok)return;renderPrep('done')});return}
+  if(mode==='done'){
+    b.innerHTML='<div class="center" style="min-height:540px"><div class="donemark">'+ic('check')+'</div><h3>'+(PR.back?'Last year\'s best are back':'Nearly ready')+'</h3><p>'+(PR.back?'24 favorites from Abby\'s 2nd birthday are on your phone again, ready to show on Saturday.':'One thing left before Saturday.')+'</p>'+
+      (PR.room?'<div class="card infocard fadein" style="text-align:left;margin-top:18px"><span class="ico">'+ic('room')+'</span><span><b>Next: make room</b><p>6.2 GB is safely saved and could leave this iPhone. You will see the list and confirm before anything is deleted.</p></span></div>':'')+'</div>';
+    f.innerHTML=PR.room?'<button class="cta" data-go="makeroom" data-replace>See what can leave</button><button class="cta ghost" data-pop>Later</button>':'<button class="cta" data-pop>All set</button>';return}
+  b.innerHTML='<div class="prephero">'+ph('balloons')+'<div class="cal"><i>SAT</i><b>28</b></div></div>'+
+    '<h2 class="h2">Abby\'s birthday is Saturday.</h2><p class="lead">Make room and bring back last year\'s best?</p>'+
+    '<div class="opts">'+
+    '<button class="opt'+(PR.room?' on':'')+'" data-pr="room" role="switch" aria-checked="'+PR.room+'"><span class="ico">'+ic('room')+'</span><span><b>Make room for new photos</b><small>6.2 GB is safely saved and could leave this iPhone. You confirm first.</small></span><span class="switch"></span></button>'+
+    '<button class="opt'+(PR.back?' on':'')+'" data-pr="back" role="switch" aria-checked="'+PR.back+'"><span class="ico">'+ic('down')+'</span><span><b>Bring back last year\'s best</b><small>24 favorites from Abby\'s 2nd birthday, full quality · 0.4 GB</small></span><span class="switch"></span></button></div>'+
+    '<p class="foot" style="margin:12px 4px 0;display:flex;gap:6px">'+ic('cal')+'<span>From your calendar: "Abby\'s birthday party", Saturday at 2:00 PM. TidyAway only reads the date and title, on this iPhone.</span></p>';
+  f.innerHTML='<button class="cta" id="p-go"'+(PR.room||PR.back?'':' disabled')+'>Get ready for Saturday</button><button class="cta ghost" data-pop>Not now</button>';
+}
+enter.prep=function(){renderPrep()};
+scr.prep.addEventListener('click',function(ev){
+  var o=ev.target.closest('[data-pr]');if(o){PR[o.dataset.pr]=!PR[o.dataset.pr];renderPrep();return}
+  if(ev.target.closest('#p-go')&&!$('#p-go').disabled)renderPrep(PR.back?'run':'done');
+});
+
+/* ---------- global clicks ---------- */
+disp.addEventListener('click',function(ev){
+  var t=ev.target.closest('[data-go],[data-pop],[data-toast],[data-event],[data-back],[data-arch],[data-view]');if(!t)return;
+  if(t.hasAttribute('data-pop'))pop();
+  else if(t.dataset.go)go(t.dataset.go,{replace:t.hasAttribute('data-replace')});
+  else if(t.dataset.toast)toast(t.dataset.toast);
+  else if(t.dataset.event){S.ev=t.dataset.event;go('event')}
+  else if(t.dataset.back){S.back=t.dataset.back;go('bringback')}
+  else if(t.dataset.arch){S.arch=t.dataset.arch;if(t.dataset.arch==='child'&&stack[stack.length-1]==='child')S.ev='lake';go('archive')}
+  else if(t.dataset.view){S.view=t.dataset.view;S.at=+(t.dataset.at||0);S.play=t.hasAttribute('data-play');go('viewer')}
+});
+// hero nav bars turn solid on scroll
+['child','event'].forEach(function(id){var sc=$('.scroll',scr[id]),nv=$('.nav',scr[id]);sc.addEventListener('scroll',function(){var s=sc.scrollTop>(id==='child'?300:210);if(s!==nv.classList.contains('solid')){nv.classList.toggle('solid',s);if(stack[stack.length-1]===id)$('#status').classList.toggle('light',!s)}})});
+['bringback','makeroom'].forEach(function(id){var sc=$('.scroll',scr[id]),nv=$('.nav',scr[id]);sc.addEventListener('scroll',function(){nv.classList.toggle('solid',sc.scrollTop>40)})});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'||(e.key==='ArrowLeft'&&!/INPUT/.test(e.target.tagName)&&stack[stack.length-1]!=='viewer'))pop();
+  if(stack[stack.length-1]==='viewer'){if(e.key==='ArrowRight')vShow(V.i+1);if(e.key==='ArrowLeft')vShow(V.i-1);if(e.key===' '&&S.play){e.preventDefault();vPlay(!V.playing)}}});
+
+/* ---------- index + notes ---------- */
+var LIST=[['home','Memories home'],['setup','Set up a child'],['child','Child timeline (Vault)'],['review','Milestone suggestion'],['viewer','Immersive viewer'],['event','Event / trip page'],['archive','Save to my drive'],['bringback','Bring back'],['makeroom','Make room'],['prep','Event prep',1]];
+$('#index').innerHTML=LIST.map(function(l,i){return '<li><button data-jump="'+l[0]+'"><span class="n">'+(i+1)+'</span><span>'+l[1]+(l[2]?' <span class="pro">PRO</span>':'')+'</span></button></li>'}).join('');
+$('#index').addEventListener('click',function(e){var b=e.target.closest('[data-jump]');if(b)jump(b.dataset.jump)});
+var NOTES={
+ home:['One place to find anything in two taps: by child, by year, by event. Every card says where it lives.',['Adds a fourth tab, Memories, second in the bar: Free up · Memories · Archive · More. Free up stays the tab TidyAway opens on, and Free up, Archive and More stay as they are today.','Chip wording: On phone / Saved / Both. The outline also says "On phone + saved"; Both is shorter on small cards.','Free plan covers one child here, so "Add a child" carries the PRO badge.']],
+ setup:['Name and birth date, then how to find the photos: use an album (recommended), or pick them by hand. "Find them for me" shows as coming later.',['The first build has no face matching. "Find them for me" waits for the legal review on child face matching (spec 8.3).','The album flow is the working path here: choose the "Abby" album, 1,284 photos. "I\'ll pick them" works too.','Should an album the person adds to later keep feeding the child\'s page automatically? The mockup says yes.']],
+ child:['The heart of the Vault. Age-aware header, milestone cards, then each year with its protected best and one clear action.',['Looking at photos full screen is free for everyone. Only "Play Abby\'s 2026" (motion and music) carries PRO.','First steps shows as a dashed "Suggested" card until you confirm it on screen 4.','Protected best per year: who picks them, the parent only, or TidyAway suggests and the parent confirms?']],
+ review:['AI suggests, you decide. One suggestion at a time with a plain reason, and three clear answers.',['The "Why this one" line: keep it, or is it too much?','After "Not this one", TidyAway never asks about that moment again. Right call?']],
+ viewer:['Opening a photo is free: full screen, tap the sides to move, tap the middle to hide everything. "Play" (PRO) adds slow motion, moves on by itself and offers music.',['Free vs PRO: the viewer is free; only Play the year, with motion and music, is PRO (spec 7). The Play button shows the badge.','Music is silent in this mockup. Licensed tracks are still open (spec 10.2, question 11).','Captions show the age on each moment. Keep, or make it optional?']],
+ event:['An event or trip (year pages share this layout). Counts by status, a filter, and a mark on every photo.',['Saved-only photos appear softened, since only a small preview is on the phone. Clear enough?','Events with a place get a place name (Pine Lake). Events with no place get a date name until renamed.']],
+ archive:['Choose what and where, see the exact folder, then watch it copy and get checked. It never says anything left the phone.',['Folder plan (spec 4.1): TidyAway/Abby/2025/First word/ for one child; photos with both children go once to TidyAway/Family/2026/Lake weekend/.','Every folder year matches the date shown: a 2025 milestone sits under /2025/, a 2026 event under /2026/.','The 5 GB free line: is this where you want the PRO limit to show up?']],
+ bringback:['One tap from any saved group. Photos regain their color as they return, then a clear done state.',['It checks there is enough room first. If not, should it offer "bring back just the best"?']],
+ makeroom:['Only saved-and-checked items are listed. Protected best are excluded and the reason is stated. Delete is confirmed twice.',['The done state says the space comes free only after Recently Deleted is emptied, which is the honest answer. Agree with the wording?','Sign-off sentence is shorter than the one in 1.0.1. Legal may want the longer one back.','Protected best never leave unless changed on the child\'s page.']],
+ prep:['A gentle offer before a big day: bring back last year\'s best and make room. Deleting still goes through the two confirmations.',['Shown as it would look the week of Abby\'s 3rd birthday (Aug 28, 2027 is a Saturday), since today she is 2 yrs 3 mos.','Reading the calendar needs a permission prompt. Should it also work from the birth date alone, with no calendar access?']]
+};
+function note(id){var i=LIST.findIndex(function(l){return l[0]===id}),n=NOTES[id];$('#n-eye').textContent='Screen '+(i+1)+' of '+LIST.length;$('#n-title').innerHTML=LIST[i][1]+(LIST[i][2]?' <span class="pro">PRO</span>':'');$('#n-what').textContent=n[0];$('#n-ask').innerHTML=n[1].map(function(a){return '<li>'+esc(a)+'</li>'}).join('')}
+
+/* ---------- theme, scale, start ---------- */
+var mq=window.matchMedia('(prefers-color-scheme: dark)'),chosen=null;
+function theme(){var t=chosen||(mq.matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);$$('[data-theme-btn]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeBtn===t)})}
+$$('[data-theme-btn]').forEach(function(b){b.addEventListener('click',function(){chosen=b.dataset.themeBtn;theme()})});
+if(mq.addEventListener)mq.addEventListener('change',theme);theme();
+$('#reset').addEventListener('click',function(){location.reload()});
+function fit(){var narrow=window.innerWidth<=720,availH=window.innerHeight-(narrow?24:48),availW=window.innerWidth-32;var s=Math.min(1,availW/410,narrow?1:Math.max(.55,availH/864));$('#stage').style.setProperty('--s',s.toFixed(3))}
+window.addEventListener('resize',fit);fit();
+hydrate(document);
+new MutationObserver(function(){hydrate(disp)}).observe(disp,{childList:true,subtree:true});
+disp.classList.add('notrans');renderHome();paint();setTimeout(function(){disp.classList.remove('notrans')},60);
+})();
+</script>
+</body>
+</html>
