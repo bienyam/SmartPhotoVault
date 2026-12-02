@@ -7,6 +7,8 @@ a parking reminder, a garden note. No people, faces, names, phone numbers, email
 made-up town names. Size is the iPhone 17 Pro screen, 1206 x 2622, with an iOS-style status bar at 9:41.
 
     make-screens.py <out-dir> <count>      writes screen-00.png ...
+    make-screens.py --papers <out-dir> <n>  photos of receipts and printed pages on a table (paper-NN.jpg)
+    make-screens.py --slides <out-dir> <n>  photos of a chart on a monitor (slide-NN.jpg)
     make-screens.py --probe <out-dir>      writes the few files the probe workflow tests
 """
 from __future__ import annotations
@@ -270,12 +272,133 @@ def make(index: int) -> Image.Image:
     return MAKERS[index % len(MAKERS)](rng)
 
 
+# Photos of paper and screens (camera-style 3024 x 4032 JPEGs, not screenshots): receipts and printed pages on a
+# table for "Receipts & documents", and a chart on a monitor for "Photos of screens & slides". Made-up data only.
+PW, PH = 3024, 4032
+
+
+def table(rng: random.Random, tone) -> Image.Image:
+    import numpy as np
+    gen = np.random.default_rng(rng.randint(0, 9999))
+    base = np.zeros((PH // 4, PW // 4, 3), np.float32) + np.array(tone, np.float32)
+    rows = np.cumsum(gen.normal(0, 1, (PH // 4, 1)), axis=0)
+    base += (np.sin(rows / 9.0) * (rng.random() * 6 + 8))[..., None]
+    base += gen.normal(0, 4, base.shape)
+    return Image.fromarray(np.clip(base, 0, 255).astype("uint8")).resize((PW, PH), Image.BICUBIC)
+
+
+def place(bg: Image.Image, sheet: Image.Image, rng: random.Random, scale: float) -> Image.Image:
+    from PIL import ImageFilter
+    w = int(PW * scale)
+    h = int(sheet.height * w / sheet.width)
+    if h > PH * 0.9:
+        h = int(PH * 0.9)
+        w = int(sheet.width * h / sheet.height)
+    sheet = sheet.resize((w, h), Image.LANCZOS).rotate(rng.uniform(-7, 7), expand=True, resample=Image.BICUBIC,
+                                                          fillcolor=(0, 0, 0, 0))
+    shadow = Image.new("RGBA", sheet.size, (0, 0, 0, 0))
+    shadow.paste((0, 0, 0, 110), mask=sheet.split()[3])
+    shadow = shadow.filter(ImageFilter.GaussianBlur(28))
+    x = (PW - sheet.width) // 2 + rng.randint(-120, 120)
+    y = (PH - sheet.height) // 2 + rng.randint(-160, 160)
+    out = bg.convert("RGBA")
+    out.alpha_composite(shadow, (max(0, x + 30), max(0, y + 40)))
+    out.alpha_composite(sheet, (max(0, x), max(0, y)))
+    light = Image.linear_gradient("L").resize((PW, PH)).rotate(rng.choice([0, 90, 180, 270]))
+    out = Image.composite(out, Image.new("RGBA", (PW, PH), (0, 0, 0, 255)), light.point(lambda v: 200 + v // 5))
+    return out.convert("RGB")
+
+
+def receipt(rng: random.Random) -> Image.Image:
+    w, h = 900, rng.randint(1900, 2500)
+    img = Image.new("RGBA", (w, h), (250, 249, 244, 255))
+    d = ImageDraw.Draw(img)
+    shop = rng.choice(["GARDEN CENTRE", "HARDWARE STORE", "BAKERY", "PHARMACY", "GREENGROCER", "CAFE"])
+    d.text((w // 2, 110), shop, font=font(64, True), fill="#222", anchor="mm")
+    d.text((w // 2, 190), rng.choice(TOWNS), font=font(40), fill="#444", anchor="mm")
+    d.text((60, 280), f"{rng.randint(1, 28):02d}/{rng.randint(1, 12):02d}   {rng.randint(8, 18):02d}:{rng.randint(0, 59):02d}",
+           font=font(38), fill="#333")
+    items = rng.sample(["Compost 40L", "Seed tray", "Bird seed", "Gloves", "Twine", "Tulip bulbs", "Light bulb", "Screws",
+                        "Paint brush", "Loaf", "Scones x4", "Tea", "Plasters", "Tissues", "Apples", "Carrots",
+                        "Flat white", "Fruit cake"], rng.randint(5, 9))
+    y, total = 380, 0.0
+    for it in items:
+        price = rng.randint(80, 1999) / 100
+        total += price
+        d.text((60, y), it, font=font(42), fill="#222")
+        d.text((w - 60, y), f"{price:.2f}", font=font(42), fill="#222", anchor="ra")
+        y += 80
+    d.line((60, y + 10, w - 60, y + 10), fill="#555", width=3)
+    d.text((60, y + 50), "TOTAL", font=font(54, True), fill="#111")
+    d.text((w - 60, y + 50), f"{total:.2f}", font=font(54, True), fill="#111", anchor="ra")
+    d.text((60, y + 160), "CARD", font=font(40), fill="#333")
+    d.text((w - 60, y + 160), f"{total:.2f}", font=font(40), fill="#333", anchor="ra")
+    d.text((w // 2, y + 300), "THANK YOU", font=font(44, True), fill="#333", anchor="mm")
+    for i in range(40):
+        d.rectangle((120 + i * 16, y + 380, 120 + i * 16 + rng.choice([3, 6, 9]), y + 520), fill="#222")
+    return img
+
+
+def page(rng: random.Random) -> Image.Image:
+    w, h = 2100, 2970
+    img = Image.new("RGBA", (w, h), (252, 252, 250, 255))
+    d = ImageDraw.Draw(img)
+    title = rng.choice(["Garden club newsletter", "Boiler service record", "Library opening hours", "Allotment rules",
+                        "Bus pass renewal", "Recipe: Victoria sponge", "Community hall booking", "Warranty card"])
+    d.text((160, 200), title, font=font(96, True), fill="#111")
+    words = ("please keep this page for your records the next visit will be arranged by letter opening times may change "
+             "over the holidays bring this page with you when you come in thank you for your help this season").split()
+    y = 420
+    for _ in range(rng.randint(14, 22)):
+        line = " ".join(rng.choice(words) for _ in range(rng.randint(8, 12)))
+        d.text((160, y), line.capitalize(), font=font(52), fill="#333")
+        y += 92
+        if rng.random() < 0.15:
+            y += 60
+    d.rectangle((160, h - 420, w - 160, h - 300), outline="#999", width=4)
+    return img
+
+
+def slide_photo(rng: random.Random) -> Image.Image:
+    bg = table(rng, rng.choice([(70, 62, 56), (52, 56, 62), (88, 80, 70)]))
+    sw, sh = 2400, 1500
+    s = Image.new("RGBA", (sw + 120, sh + 120), (18, 18, 20, 255))
+    d = ImageDraw.Draw(s)
+    face = rng.choice(["#ffffff", "#f4f1ea", "#1d2b3a"])
+    d.rectangle((60, 60, 60 + sw, 60 + sh), fill=face)
+    ink = "#ffffff" if face == "#1d2b3a" else "#1d1d1d"
+    d.text((160, 140), rng.choice(["Quarterly plan", "Club budget", "Garden rota", "Walking group miles", "Rainfall by month"]),
+           font=font(110, True), fill=ink)
+    bars = [rng.randint(200, 900) for _ in range(rng.randint(5, 8))]
+    base = 60 + sh - 160
+    for i, b in enumerate(bars):
+        x = 260 + i * (sw - 400) // len(bars)
+        d.rectangle((x, base - b, x + 150, base), fill=rng.choice(["#c8501f", "#2f6f4f", "#2f7dd1", "#d9a441"]))
+    d.line((220, base, 60 + sw - 140, base), fill=ink, width=6)
+    s = s.rotate(rng.uniform(-4, 4), expand=True, resample=Image.BICUBIC, fillcolor=(0, 0, 0, 0))
+    return place(bg, s, rng, 0.92)
+
+
+def paper_photo(index: int) -> Image.Image:
+    rng = random.Random(7300 + index)
+    bg = table(rng, rng.choice([(150, 110, 78), (176, 140, 104), (120, 92, 70), (196, 190, 180)]))
+    return place(bg, receipt(rng) if index % 2 == 0 else page(rng), rng, 0.62 if index % 2 == 0 else 0.86)
+
+
 def main() -> None:
     if sys.argv[1] == "--probe":
         out = sys.argv[2]
         for i, name in enumerate(["ss-png-uc.png", "ss-png-uc-xmp.png", "ss-png-plain.png", "ss-png-date.png"]):
             make(i).save(os.path.join(out, name), "PNG", optimize=True)
         make(4).save(os.path.join(out, "ss-jpg-uc.jpg"), "JPEG", quality=90)
+        return
+    if sys.argv[1] in ("--papers", "--slides"):
+        out, count = sys.argv[2], int(sys.argv[3])
+        os.makedirs(out, exist_ok=True)
+        for i in range(count):
+            img = paper_photo(i) if sys.argv[1] == "--papers" else slide_photo(random.Random(9100 + i))
+            img.save(os.path.join(out, f"{sys.argv[1][2:-1]}-{i:02d}.jpg"), "JPEG", quality=90)
+        print(f"made {count} {sys.argv[1][2:]}")
         return
     out, count = sys.argv[1], int(sys.argv[2])
     os.makedirs(out, exist_ok=True)

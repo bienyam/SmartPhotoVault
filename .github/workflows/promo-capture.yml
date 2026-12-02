@@ -57,7 +57,11 @@ jobs:
           fi
 
       - name: Tools
-        run: brew install xcodegen imagemagick ffmpeg exiftool
+        run: |
+          brew install xcodegen imagemagick ffmpeg exiftool
+          # grain.py (phone-sized photos) and make-screens.py need numpy and Pillow; run 2 had no numpy.
+          python3 -m pip install --quiet numpy pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages numpy pillow
+          python3 -c "import numpy, PIL; print('numpy', numpy.__version__, 'pillow', PIL.__version__)"
 
       - name: Pick and boot a large iPhone
         run: |
@@ -100,7 +104,22 @@ jobs:
         run: |
           chmod +x Scripts/promo/*.sh Scripts/promo/*.py
           if [ "$SCENES" = "seniors" ]; then
-            Scripts/promo/seed-seniors.sh "$DEVICE_ID" build/promo-media
+            # Run 3 is GB-scale (about 4.2 GB of video, 1 GB of photos; then 1.9 + 2.1 GB of archive copies). Check
+            # the runner's free space first and shrink the videos if it is short.
+            free_gb=$(df -g "$HOME" | awk 'NR==2{print $4}')
+            SCALE=$(python3 -c "print(max(0.3, min(1.0, round(($free_gb - 18) / 16, 2))))")
+            echo "free before seed: ${free_gb} GB, video scale: $SCALE" | tee -a "$NOTES/setup.txt"
+            SCALE=$SCALE Scripts/promo/seed-seniors.sh "$DEVICE_ID" build/promo-media
+            # Contact sheets of everything seeded, for the by-eye check (no people, hands, faces, names or logos).
+            magick montage build/promo-media/lib/*.JPG -resize 200x200 -geometry +3+3 -tile 12x -label '%f' -pointsize 10 "$NOTES/seed-contact-sheet.jpg" || true
+            magick montage build/promo-media/lib/*.PNG -resize 140x300 -geometry +3+3 -tile 10x -label '%f' -pointsize 10 "$NOTES/seed-screenshots-sheet.jpg" || true
+            magick montage 'build/promo-media/lib/*.GIF[0]' -resize 200x200 -geometry +3+3 -tile 8x -label '%f' -pointsize 10 "$NOTES/seed-gifs-sheet.jpg" || true
+            for f in build/promo-media/clips/*.MOV; do ffmpeg -loglevel error -y -ss 3 -i "$f" -frames:v 1 -vf scale=270:-1 "build/promo-media/$(basename "$f" .MOV)-still.jpg"; done
+            magick montage build/promo-media/*-still.jpg -geometry +3+3 -tile 7x -label '%f' -pointsize 10 "$NOTES/seed-videos-sheet.jpg" || true
+            sleep 30
+            # Photos keeps its own copy; free the runner's disk for the archive copies.
+            rm -rf build/promo-media/clips build/promo-media/raw
+            df -h "$HOME" | tee -a "$NOTES/setup.txt"
           else
             SEED_SCENES="$SCENES" Scripts/promo/seed-library.sh "$DEVICE_ID" build/promo-media
           fi
@@ -152,11 +171,30 @@ jobs:
               sleep 1
               kill -INT "$pid" || true
               wait "$pid" || true
+              cfr "$clip"
             fi
+          }
+          # simctl's recorder stamps frames as the screen changes, and in run 2 six of seven clips had one timestamp
+          # that stepped back 5-11 s early in the scene (while the app launched). A plain convert then drops those
+          # seconds. Re-time every frame in recorded order (a frame stamped earlier than the one before follows it
+          # by 1/30 s, and everything after keeps that shift), then make it constant 30 fps. The raw clip is kept.
+          cfr() { # <clip name>
+            mkdir -p build/promo-clips/raw
+            mv "build/promo-clips/$1.mp4" "build/promo-clips/raw/$1.mp4" || return 0
+            ffmpeg -hide_banner -loglevel error -y -i "build/promo-clips/raw/$1.mp4" \
+              -vf "setpts='if(eq(N\,0)\,PTS\,if(lt(PTS\,PREV_INPTS)\,PREV_OUTPTS+(1/30)/TB\,PTS+PREV_OUTPTS-PREV_INPTS))',fps=30" \
+              -fps_mode cfr -c:v libx264 -crf 14 -preset veryfast -pix_fmt yuv420p "build/promo-clips/$1.mp4" || true
+            ffmpeg -hide_banner -i "build/promo-clips/raw/$1.mp4" -vf showinfo -f null - 2>&1 | grep -o "pts_time:[0-9.]*" \
+              | awk -F: -v c="$1" '{t=$2; if (NR>1 && t<p) printf "%s: timestamp stepped back at frame %d, %.2f s to %.2f s\n", c, NR-1, p, t; p=t}' \
+              | tee -a "$NOTES/timestamps.txt"
           }
           if [ "$SCENES" = "seniors" ]; then
             export TEST_RUNNER_SENIORS_HERO="$(cat build/promo-media/hero.txt)"
-            echo "hero: $TEST_RUNNER_SENIORS_HERO" | tee -a "$NOTES/setup.txt"
+            export TEST_RUNNER_SENIORS_GRADUATION="$(cat build/promo-media/graduation.txt)" TEST_RUNNER_SENIORS_WEDDING="$(cat build/promo-media/wedding.txt)"
+            echo "hero: $TEST_RUNNER_SENIORS_HERO, graduation: $TEST_RUNNER_SENIORS_GRADUATION, wedding: $TEST_RUNNER_SENIORS_WEDDING" | tee -a "$NOTES/setup.txt"
+            # Off camera: the runner (its own Photos access, PR #125) puts the two long videos in albums named
+            # Graduation and Wedding, so the names live where a person would keep them.
+            run_scene test00Albums -
             run_scene test00Prepare -
             # S1 is a first open: Apple's Photos prompt and the start card. Remove only S0's saved check (the
             # on-device recognition stays), and reset the app's Photos access.
@@ -206,11 +244,9 @@ jobs:
               run_scene testS5RemoveOriginals -
             fi
             run_scene testS6GetBack      s6-get-back
-            # Larger text through the simulator's own setting (the launch argument didn't apply in run 1).
-            xcrun simctl ui "$DEVICE_ID" content_size extra-extra-large && echo "content size: XXL" | tee -a "$NOTES/setup.txt"
-            run_scene testSXLargerText   sx-larger-text
-            xcrun simctl ui "$DEVICE_ID" content_size large || true
-            ls -la build/promo-clips
+            # No larger-text take in run 3: neither the launch argument (run 1) nor the simulator setting (run 2) applied.
+            ls -la build/promo-clips build/promo-clips/raw
+            df -h "$HOME" | tee -a "$NOTES/setup.txt"
             exit 0
           fi
           run_scene test00Prepare                 -
@@ -264,10 +300,7 @@ jobs:
         run: |
           cp build/promo-media/credits.csv "$NOTES/" || true
           cp build/promo-media/names.csv build/promo-media/hero.txt build/promo-media/sizes.txt "$NOTES/" 2>/dev/null || true
-          # Every seeded photo on one sheet, for the by-eye check (no people, hands, faces, names or logos).
-          if [ "$SCENES" = "seniors" ]; then
-            magick montage build/promo-media/lib/*.JPG -resize 240x240 -geometry +4+4 -tile 8x -label '%f' "$NOTES/seed-contact-sheet.jpg" || true
-          fi
+          cp build/promo-media/graduation.txt build/promo-media/wedding.txt "$NOTES/" 2>/dev/null || true
           # The seeded CC0 photos the ads may show as stills (credited in credits.csv).
           mkdir -p "$NOTES/seed-stills"
           cp build/promo-media/lib/mountain-*.jpg "$NOTES/seed-stills/" || true
@@ -276,9 +309,9 @@ jobs:
             n=$(basename "$r" .xcresult)
             xcrun xcresulttool export attachments --path "$r" --output-path "$NOTES/$n" || true
           done
-          for f in build/promo-clips/*.mp4; do
+          for f in build/promo-clips/*.mp4 build/promo-clips/raw/*.mp4; do
             [ -f "$f" ] || continue
-            echo "$(basename "$f") $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f")" >> "$NOTES/durations.txt"
+            echo "$f $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f") s, $(ffprobe -v error -select_streams v -show_entries stream=r_frame_rate,avg_frame_rate -of csv=p=0 "$f")" >> "$NOTES/durations.txt"
           done
 
       - uses: actions/upload-artifact@v4

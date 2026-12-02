@@ -26,6 +26,38 @@ final class PromoCaptureUITests: XCTestCase {
                           "Promo capture runs only from the capture workflow.")
     }
 
+    // MARK: Seniors run 3 (not filmed): the two long videos go into albums named Graduation and Wedding.
+
+    /// Off camera, before S0: the runner asks for its own Photos access (PR #125's usage string) and puts the two
+    /// long videos, found by their camera names, into albums named Graduation and Wedding.
+    func test00Albums() {
+        guard runnerPhotosAccess() else { note("albums: the runner has no Photos access"); return }
+        for (album, key) in [("Graduation", "SENIORS_GRADUATION"), ("Wedding", "SENIORS_WEDDING")] {
+            let name = env[key] ?? ""
+            guard !name.isEmpty else { note("albums: no camera name for \(album)"); continue }
+            var found: PHAsset?
+            PHAsset.fetchAssets(with: .video, options: nil).enumerateObjects { asset, _, stop in
+                if PHAssetResource.assetResources(for: asset).contains(where: { $0.originalFilename == name }) {
+                    found = asset
+                    stop.pointee = true
+                }
+            }
+            guard let asset = found else { note("albums: \(name) not found"); continue }
+            let made = PromoBox()
+            PHPhotoLibrary.shared().performChanges({
+                let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: album)
+                request.addAssets([asset] as NSArray)
+            }) { ok, error in
+                made.value = ok ? 1 : 0
+                made.done = true
+                if let error { print("NOTE album error: \(error)") }
+            }
+            let until = Date().addingTimeInterval(30)
+            while !made.done && Date() < until { pause(0.5) }
+            note("album \(album): \(name) added \(made.value == 1)")
+        }
+    }
+
     // MARK: Prepare (not filmed): first scan and on-device recognition of the seeded library.
 
     func test00Prepare() {
@@ -747,11 +779,12 @@ final class PromoCaptureUITests: XCTestCase {
         note("PLAN-A ok")
     }
 
-    /// S3, Plan B (M6 to M11): the 15 older photos to Other Files location > TidyAway Archive, held 8 s at the end.
+    /// S3, Plan B (M6 to M11): everything over 2 years old, the videos then the photos, to Other Files location >
+    /// TidyAway Archive, held 8 s at the end.
     func testS3Archive() {
         launch(pro: false)
         waitForResults()
-        guard chooseOlderPhotos("s3") else { return }
+        guard chooseOlderPhotos("s3", videosFirst: true) else { return }
         copyToFolder("s3", folder: "TidyAway Archive", hold: 8)
     }
 
@@ -859,7 +892,7 @@ final class PromoCaptureUITests: XCTestCase {
     // MARK: Seniors helpers
 
     /// Archive > Move out > Filter "Over 2 years old" > Add all > Next: the copy screen with every destination.
-    private func chooseOlderPhotos(_ scene: String) -> Bool {
+    private func chooseOlderPhotos(_ scene: String, videosFirst: Bool = false) -> Bool {
         pause(1.5)
         openTab("Archive")
         pause(2.5)
@@ -869,6 +902,24 @@ final class PromoCaptureUITests: XCTestCase {
         pause(1)
         tapIfPresent("archive-filter", scroll: true)
         pause(2)
+        if videosFirst && chooseKind("Videos", scene) {
+            let showVideos = app.buttons["Show matching videos"]
+            if showVideos.waitForExistence(timeout: 8) {
+                reveal(showVideos)
+                showVideos.tap()
+                pause(3)
+                let addVideos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Add all")).firstMatch
+                if addVideos.waitForExistence(timeout: 20) {
+                    reveal(addVideos)
+                    note("\(scene) add videos: \(addVideos.label)")
+                    mark("\(scene)-add-videos")
+                    addVideos.tap()
+                    pause(2)
+                    keep("\(scene)-videos-added")
+                } else { note("\(scene): missing Add all for videos") }
+            } else { note("\(scene): missing Show matching videos") }
+            _ = chooseKind("All photos", scene)
+        }
         let show = app.buttons["Show matching photos"]
         guard show.waitForExistence(timeout: 8) else { note("\(scene): missing Show matching photos"); return false }
         show.tap()
@@ -891,6 +942,50 @@ final class PromoCaptureUITests: XCTestCase {
         pause(5)
         keep("\(scene)-copy-to")
         return true
+    }
+
+    /// The filter's Kind picker (a menu): opens it and picks `kind`. True when the menu item was there.
+    private func chooseKind(_ kind: String, _ scene: String) -> Bool {
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kind")).firstMatch
+        guard picker.waitForExistence(timeout: 5) else { note("\(scene): no Kind picker"); return false }
+        reveal(picker)
+        mark("\(scene)-kind-\(kind)")
+        picker.tap()
+        pause(1.2)
+        let inMenu = app.collectionViews.buttons[kind]
+        let option = inMenu.waitForExistence(timeout: 3) ? inMenu : app.buttons.matching(NSPredicate(format: "label == %@", kind)).element(boundBy: 0)
+        guard option.exists else { note("\(scene): no \(kind) in the Kind menu"); keep("\(scene)-no-kind"); return false }
+        option.tap()
+        pause(1.5)
+        note("\(scene) kind: \(picker.exists ? picker.label : kind)")
+        return true
+    }
+
+    /// The runner's own full Photos access: asks once (Apple's prompt, accepted off camera) and waits for it.
+    private func runnerPhotosAccess() -> Bool {
+        var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        // With its own Photos usage string (PR #125) the runner can ask, and accept Apple's prompt off camera.
+        // A simctl grant alone left it "not determined" (seniors run 1).
+        if status == .notDetermined {
+            let asked = PromoBox()
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { result in
+                asked.value = result.rawValue
+                asked.done = true
+            }
+            let until = Date().addingTimeInterval(30)
+            while !asked.done && Date() < until {
+                tapSystemAlert(["Allow Full Access", "Allow Access to All Photos", "Allow"])
+                pause(0.5)
+            }
+            note("runner asked for Photos: \(asked.value)")
+        }
+        let wait = Date().addingTimeInterval(20)
+        while status != .authorized && Date() < wait {
+            pause(1)
+            status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        }
+        note("runner photos status: \(status.rawValue)")
+        return status == .authorized
     }
 
     /// From the copy screen: Other Files location > On My iPhone > <folder>, then consent, Copy and the completion.
@@ -1105,29 +1200,7 @@ final class PromoCaptureUITests: XCTestCase {
     /// Get back a true state: the photo has left Photos, and Put back brings it back from its copy.
     private func removeOriginalsOffCamera() {
         mark("p2-remove-start")
-        var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        // With its own Photos usage string (PR #125) the runner can ask, and accept Apple's prompt off camera.
-        // A simctl grant alone left it "not determined" (seniors run 1).
-        if status == .notDetermined {
-            let asked = PromoBox()
-            PHPhotoLibrary.requestAuthorization(for: .readWrite) { result in
-                asked.value = result.rawValue
-                asked.done = true
-            }
-            let until = Date().addingTimeInterval(30)
-            while !asked.done && Date() < until {
-                tapSystemAlert(["Allow Full Access", "Allow Access to All Photos", "Allow"])
-                pause(0.5)
-            }
-            note("runner asked for Photos: \(asked.value)")
-        }
-        let wait = Date().addingTimeInterval(20)
-        while status != .authorized && Date() < wait {
-            pause(1)
-            status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        }
-        note("runner photos status: \(status.rawValue)")
-        guard status == .authorized else { note("runner has no Photos access; originals not removed"); return }
+        guard runnerPhotosAccess() else { note("runner has no Photos access; originals not removed"); return }
         var deadline = Date()
         let cutoff = Calendar.current.date(byAdding: .day, value: -730, to: Date())!
         let options = PHFetchOptions()
