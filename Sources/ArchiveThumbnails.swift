@@ -163,3 +163,8 @@ struct ArchivedThumb: View {
         }
     }
 }
+
+extension ArchiveThumbnails {
+    /// The small picture kept for an item when it was archived, if there is one.
+    static func keptPicture(_ photoID: String) -> UIImage? { cached(photoID) }
+}

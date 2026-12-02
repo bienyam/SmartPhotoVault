@@ -32,6 +32,8 @@ final class MemoriesModel: ObservableObject {
     @Published private(set) var protectedPhotos: Set<String> = []
     /// Items only on the person's drive, for the year grids.
     @Published private(set) var away: [MemoryItem] = []
+    /// For items only on the drive: the Photos ID they had when saved, which names their kept small preview.
+    @Published private(set) var previewOf: [String: String] = [:]
     @Published private(set) var children: [MemoryChildSummary] = []
     @Published private(set) var events: [MemoryEventSummary] = []
     @Published private(set) var suggestions: [MemoryEventSuggestion] = []
@@ -52,6 +54,7 @@ final class MemoriesModel: ObservableObject {
         let result = await Task.detached(priority: .userInitiated) { Self.read(assets: assets, demo: demo, insights: insights) }.value
         statusByPhoto = result.statuses
         away = result.away
+        previewOf = result.previewOf
         protectedPhotos = result.protected
         if !demo { Protection.replace(with: result.protected) }
         years = MemoryYears.make(assets: assets, statusByPhoto: result.statuses, away: result.away)
@@ -69,6 +72,7 @@ final class MemoriesModel: ObservableObject {
     private struct Reading: Sendable {
         var statuses: [String: MemoryStatus] = [:]
         var away: [MemoryItem] = []
+        var previewOf: [String: String] = [:]
         var protected: Set<String> = []
         var children: [MemoryChildSummary] = []
         var events: [MemoryEventSummary] = []
@@ -105,11 +109,15 @@ final class MemoriesModel: ObservableObject {
         let photos = assets.filter { $0.issue == nil }.map { (photoID: $0.id, taken: $0.createdAt, media: $0.mediaType) }
         _ = try? store.items(forPhotos: photos)
         try? store.reconcile(presentPhotoIDs: Set(photos.map(\.photoID)))
-        if let records = try? InventoryStore.openDefault().archived() { try? store.syncSaved(from: records) }
+        let records = (try? InventoryStore.openDefault().archived()) ?? []
+        try? store.syncSaved(from: records)
         try? store.pruneGone()
         let items = (try? store.allItems()) ?? []
         for item in items { if let photo = item.photoID { reading.statuses[photo] = item.status } }
         reading.away = items.filter { $0.status == .saved }
+        var savedFrom: [String: String] = [:]
+        for record in records { if let photo = record.photoID { savedFrom[record.digest.lowercased()] = photo } }
+        for item in reading.away { if let digest = item.digest, let photo = savedFrom[digest.lowercased()] { reading.previewOf[item.id] = photo } }
         reading.protected = (try? store.protectedPhotoIDs()) ?? []
 
         let children = (try? store.children()) ?? []
@@ -564,12 +572,14 @@ struct MemoryGroupPage: View {
         let photoID: String?
         let status: MemoryStatus
         let isVideo: Bool
+        var preview: String? = nil
     }
 
     private var tiles: [Tile] {
         let video = Set((snapshot?.assets ?? []).filter { $0.mediaType == PHAssetMediaType.video.rawValue }.map(\.id))
         let here = photoIDs.map { Tile(id: $0, photoID: $0, status: memories.statusByPhoto[$0] ?? .onPhone, isVideo: video.contains($0)) }
-        let gone = awayItems.map { Tile(id: $0.id, photoID: nil, status: .saved, isVideo: $0.media == PHAssetMediaType.video.rawValue) }
+        let gone = awayItems.map { Tile(id: $0.id, photoID: nil, status: .saved, isVideo: $0.media == PHAssetMediaType.video.rawValue,
+                                        preview: memories.previewOf[$0.id]) }
         let all = here + gone
         switch filter {
         case .all: return all
@@ -602,7 +612,7 @@ struct MemoryGroupPage: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
                     ForEach(Array(tiles.enumerated()), id: \.element.id) { position, tile in
                         Button { viewing = position } label: {
-                            MemoryPhoto(photoID: tile.photoID)
+                            MemoryPhoto(photoID: tile.photoID, preview: tile.preview)
                                 .aspectRatio(1, contentMode: .fill)
                                 .clipped()
                                 .memoryMarks(tile.status, protected: tile.photoID.map(memories.protectedPhotos.contains) ?? false,
@@ -635,7 +645,7 @@ struct MemoryGroupPage: View {
         let taken = Dictionary(uniqueKeysWithValues: (snapshot?.assets ?? []).map { ($0.id, $0.createdAt) })
         return tiles.map { tile in
             let date = tile.photoID.flatMap { taken[$0] ?? nil }
-            return MemorySlide(id: tile.id, photoID: tile.photoID,
+            return MemorySlide(id: tile.id, photoID: tile.photoID, preview: tile.preview,
                                title: date?.formatted(.dateTime.month(.wide).day()) ?? title,
                                meta: date?.formatted(.dateTime.month(.abbreviated).day().year()) ?? "", status: tile.status)
         }
@@ -673,6 +683,8 @@ struct MemoryGroupPage: View {
 /// quiet placeholder until its kept preview is wired in.
 struct MemoryPhoto: View {
     let photoID: String?
+    /// Only on the drive: the small preview kept when it was saved, by the Photos ID it had then.
+    var preview: String? = nil
     @State private var image: UIImage?
     @Environment(\.displayScale) private var scale
 
@@ -688,13 +700,17 @@ struct MemoryPhoto: View {
                     Image(systemName: "photo").foregroundStyle(Brand.muted)
                 }
             }
-            .task(id: photoID) { await load(size: geometry.size) }
+            .task(id: photoID ?? preview) { await load(size: geometry.size) }
         }
         .accessibilityHidden(true)
     }
 
     private func load(size: CGSize) async {
-        guard let photoID, !photoID.hasPrefix("sample-") else { return }
+        guard let photoID else {
+            if let preview { image = await Task.detached(priority: .utility) { ArchiveThumbnails.keptPicture(preview) }.value }
+            return
+        }
+        guard !photoID.hasPrefix("sample-") else { return }
         let access = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard access == .authorized || access == .limited,
               let asset = PHAsset.fetchAssets(withLocalIdentifiers: [photoID], options: nil).firstObject else { return }
