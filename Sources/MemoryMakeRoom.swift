@@ -66,6 +66,8 @@ struct MemoryMakeRoomPage: View {
     @ObservedObject var model: DashboardModel
     @ObservedObject var memories: MemoriesModel
     let snapshot: ScanSnapshot?
+    /// From a year or an event page: only these photos.
+    var only: Set<String>? = nil
     @State private var rows: [MemoryRoomRow] = []
     @State private var chosen: Set<String> = []
     @State private var loading = true
@@ -153,7 +155,7 @@ struct MemoryMakeRoomPage: View {
             if loading {
                 ProgressView().padding(.vertical, 8)
             } else {
-                Text(allBytes.fileSize).font(.system(size: 52, weight: .bold, design: .rounded)).foregroundStyle(Brand.ink)
+                Text(allBytes.fileSize).font(.memory(52, .bold, design: .rounded)).foregroundStyle(Brand.ink)
                 Text(allCount == 0 ? "Nothing yet. Save something to your drive first, then it can leave this \(Device.name)."
                                    : "\(allCount.formatted()) photos and videos, each with a checked copy\(placeLine).")
                     .font(.footnote).foregroundStyle(Brand.muted)
@@ -203,7 +205,8 @@ struct MemoryMakeRoomPage: View {
 
     private func load() async {
         loading = true
-        let assets = snapshot?.assets ?? []
+        let only = self.only
+        let assets = (snapshot?.assets ?? []).filter { only?.contains($0.id) ?? true }
         let protected = memories.protectedPhotos
         let events = memories.events
         let demo = memories.demo

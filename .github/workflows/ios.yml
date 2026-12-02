@@ -160,7 +160,8 @@ jobs:
       - name: Wait for the simulator
         run: xcrun simctl bootstatus "$DEVICE_ID" -b
       - name: Crawl every screen and button
-        timeout-minutes: 45
+        # 2.0 adds the Memories tab (about eight more screens), so the crawl takes longer.
+        timeout-minutes: 52
         # bash turns on pipefail; without it the pipe into tee hid a failed crawl behind a green check.
         shell: bash
         run: >-

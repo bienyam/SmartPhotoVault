@@ -73,7 +73,7 @@ struct MilestoneReview: View {
     }
 
     @ViewBuilder private func asking(_ milestone: MemoryMilestone) -> some View {
-        Text(MilestoneReview.heading(milestone)).font(.system(size: 28, weight: .bold)).foregroundStyle(Brand.ink)
+        Text(MilestoneReview.heading(milestone)).font(.memory(28, .bold)).foregroundStyle(Brand.ink)
         if let line = dateLine(milestone, old: false) { Text(line).font(.callout).foregroundStyle(Brand.muted) }
         Text("Keep as a milestone?").font(.headline).foregroundStyle(Brand.ink)
         if let reason = milestone.reason {
@@ -86,7 +86,7 @@ struct MilestoneReview: View {
     }
 
     @ViewBuilder private func renaming(_ milestone: MemoryMilestone) -> some View {
-        Text("What would you call it?").font(.system(size: 28, weight: .bold)).foregroundStyle(Brand.ink)
+        Text("What would you call it?").font(.memory(28, .bold)).foregroundStyle(Brand.ink)
         TextField(milestone.title, text: $name)
             .font(.title3.weight(.semibold))
             .padding(14)

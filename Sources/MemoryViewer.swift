@@ -1,6 +1,8 @@
 import SwiftUI
 import Photos
 
+extension MemoryItem: Identifiable {}
+
 /// One picture in the viewer, with its caption.
 struct MemorySlide: Identifiable, Equatable {
     let id: String
@@ -10,6 +12,8 @@ struct MemorySlide: Identifiable, Equatable {
     /// "Jan 18, 2026 · Abby, 1 yr 4 mos"
     let meta: String
     let status: MemoryStatus
+    /// Only on the drive: the memory item, so the viewer can offer Bring back (spec M11).
+    var awayItem: MemoryItem? = nil
 }
 
 /// Full-screen viewer (mockup screen 5). Browsing is free: tap the sides to move, the middle to hide
@@ -20,6 +24,9 @@ struct MemoryViewer: View {
     let slides: [MemorySlide]
     /// Small line and big title shown before Play starts ("Abby · age 1 to 2" / "Abby's 2026").
     var intro: (small: String, big: String)? = nil
+    /// Needed to bring a Saved-only picture back from here.
+    var memories: MemoriesModel? = nil
+    @State private var bringingBack: MemoryItem?
     @State var index: Int
     @State var playing: Bool
     @EnvironmentObject private var pro: ProStore
@@ -32,10 +39,12 @@ struct MemoryViewer: View {
     @State private var zoomed = false
     @State private var offer: ProOffer?
 
-    init(who: String, slides: [MemorySlide], intro: (small: String, big: String)? = nil, start: Int = 0, play: Bool = false) {
+    init(who: String, slides: [MemorySlide], intro: (small: String, big: String)? = nil, start: Int = 0, play: Bool = false,
+         memories: MemoriesModel? = nil) {
         self.who = who
         self.slides = slides
         self.intro = intro
+        self.memories = memories
         _index = State(initialValue: min(max(start, 0), max(slides.count - 1, 0)))
         _playing = State(initialValue: play)
     }
@@ -82,6 +91,11 @@ struct MemoryViewer: View {
         .animation(.easeInOut(duration: 0.45), value: chromeHidden)
         .task(id: "\(playing)-\(index)-\(paused)") { await run() }
         .proSheet($offer, pro: pro)
+        .sheet(item: $bringingBack) { item in
+            if let memories {
+                NavigationStack { MemoryBringBackPage(title: slide?.title ?? "Bring back", items: [item], memories: memories) }
+            }
+        }
         .accessibilityIdentifier("memory-player")
     }
 
@@ -125,7 +139,7 @@ struct MemoryViewer: View {
             Spacer()
             if let slide {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(slide.title).font(.system(size: 30, weight: .bold))
+                    Text(slide.title).font(.memory(30, .bold))
                     Text(slide.meta).font(.subheadline).opacity(0.9)
                 }
                 .padding(.horizontal, 22)
@@ -153,6 +167,15 @@ struct MemoryViewer: View {
                     .accessibilityIdentifier("viewer-play")
                 }
                 Spacer()
+                if let item = slide?.awayItem, memories != nil, !playing {
+                    Button { bringingBack = item } label: {
+                        Label("Bring back", systemImage: "arrow.down")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.navy)
+                            .padding(.horizontal, 14).frame(height: 44)
+                            .background(Brand.onViewer.opacity(0.94), in: Capsule())
+                    }
+                    .accessibilityIdentifier("viewer-bring-back")
+                }
                 if let slide { MemoryStatusChip(status: slide.status, onPhoto: true) }
             }
             .padding(.horizontal, 22)
@@ -183,7 +206,7 @@ struct MemoryViewer: View {
     private func introOverlay(_ intro: (small: String, big: String)) -> some View {
         VStack(spacing: 8) {
             Text(intro.small.uppercased()).font(.footnote.weight(.semibold)).tracking(2.6)
-            Text(intro.big).font(.system(size: 44, weight: .bold)).multilineTextAlignment(.center)
+            Text(intro.big).font(.memory(44, .bold)).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Brand.viewer.opacity(0.35))

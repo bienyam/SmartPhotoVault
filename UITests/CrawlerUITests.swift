@@ -26,11 +26,15 @@ final class CrawlerUITests: XCTestCase {
         "Choose an iCloud Drive file", "Choose a different drive or folder", "Choose a folder", "delete-selected", "free-up-space", "check-again",
         "Check my photos instead", "Stop", "Allow Access to Photos", "See TidyAway Pro", "Switch to lifetime",
         // Check-ins: switching these on asks for notification and calendar access, a system prompt that covers the app.
-        "checkins-daily", "checkins-weekly", "checkins-monthly", "checkins-low", "checkins-junk", "checkins-photos", "checkins-calendar"
+        "checkins-daily", "checkins-weekly", "checkins-monthly", "checkins-low", "checkins-junk", "checkins-photos", "checkins-calendar",
+        // Memories: these copy, bring back, delete or erase for real, open Apple's file window, or sign in.
+        "save-go", "bring-back-go", "make-room-go", "memory-erase-confirm", "Remove page",
+        "save-where-drive", "save-where-iCloud", "save-where-other", "save-where-home", "save-where-shared",
+        "Connect Google Drive", "Connect OneDrive", "Connect Dropbox"
     ]
 
     /// Finishing takes a fraction of this; running out means coverage is incomplete.
-    private let budget: TimeInterval = 2_000
+    private let budget: TimeInterval = 2_500
     private var app = XCUIApplication()
     private var rootSignatures: [String: String] = [:]
     private var shapes: Set<String> = []
@@ -41,7 +45,7 @@ final class CrawlerUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        executionTimeAllowance = 2_600
+        executionTimeAllowance = 3_000
     }
 
     func testCrawlEveryScreen() {
@@ -209,7 +213,7 @@ final class CrawlerUITests: XCTestCase {
         relaunches += 1
         app.terminate()
         app = XCUIApplication()
-        app.launchArguments = ["--skip-welcome", "--demo", "--demo-archive", "--pro", "--ui-fast"]
+        app.launchArguments = ["--skip-welcome", "--demo", "--demo-archive", "--demo-memories", "--pro", "--ui-fast"]
         app.launch()
         guard app.tabBars.firstMatch.waitForExistence(timeout: 20) else {
             XCTFail("The app did not start.")

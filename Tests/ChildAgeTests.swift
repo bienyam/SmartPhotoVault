@@ -59,4 +59,20 @@ final class ChildAgeTests: XCTestCase {
         XCTAssertFalse(MemoryChildren.canAdd(existing: 1, pro: false))
         XCTAssertTrue(MemoryChildren.canAdd(existing: 1, pro: true))
     }
+
+    /// An album child keeps a photo after it leaves the phone (and the album), so it can be brought back;
+    /// a photo the parent took out is never put back.
+    func testAlbumPhotosStayWithTheChildAfterLeavingThePhone() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ChildAgeTests-\(UUID().uuidString).sqlite")
+        defer { try? MemoryStore.erase(at: url) }
+        let store = try MemoryStore(url: url)
+        let found = try store.items(forPhotos: [(photoID: "a", taken: date(2026, 1, 1), media: 1), (photoID: "b", taken: date(2026, 1, 2), media: 1)])
+        try store.link(itemID: try XCTUnwrap(found["b"]).id, childID: "abby", status: .rejected)
+        try store.remember(photoIDs: ["a", "b"], childID: "abby")
+        XCTAssertEqual(try store.photoIDs(childID: "abby", status: .confirmed), ["a"])
+        XCTAssertEqual(try store.photoIDs(childID: "abby", status: .rejected), ["b"], "Taken out stays out.")
+        try store.markSaved(itemID: try XCTUnwrap(found["a"]).id, digest: "d", bytes: 1, checked: date(2026, 2, 1))
+        try store.photosLeft(["a"])
+        XCTAssertEqual(try store.awayItems(childID: "abby").map(\.id), [try XCTUnwrap(found["a"]).id])
+    }
 }

@@ -163,6 +163,61 @@ final class DashboardUITests: XCTestCase {
         keepScreenshot(of: app, named: "Memories save")
     }
 
+    /// Hard rule guard for 2.0: More keeps every row it had in 1.0.1.
+    func testMoreKeepsEveryRowAfterMemories() {
+        let app = launch()
+        app.tabBars.buttons["More"].tap()
+        for id in ["more-pro", "more-checkins", "more-insights", "more-activity", "more-places", "more-tips", "more-appearance",
+                   "more-help", "more-privacy", "more-contact", "more-rate", "more-version"] {
+            let row = app.descendants(matching: .any)[id]
+            reveal(row, in: app)
+            XCTAssertTrue(row.exists, "\(id) must stay in More.")
+        }
+    }
+
+    /// On Free, a second child is part of Pro: the half sheet opens, nothing else.
+    func testSecondChildShowsProSheetOnFree() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["memory-child-sample-abby"].waitForExistence(timeout: 10))
+        app.buttons["memories-add"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pro-sheet-title"].waitForExistence(timeout: 5), "The Pro half sheet opens.")
+        XCTAssertFalse(app.staticTexts["Who is this page for?"].exists)
+    }
+
+    /// With Pro, the same button opens Set up a child.
+    func testSecondChildOpensWithPro() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--pro", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["memory-child-sample-abby"].waitForExistence(timeout: 10))
+        app.buttons["memories-add"].tap()
+        XCTAssertTrue(app.staticTexts["Who is this page for?"].waitForExistence(timeout: 5))
+    }
+
+    /// A suggestion can be confirmed, renamed or turned down, and says why it was suggested.
+    func testSuggestionCanBeKeptRenamedOrSkipped() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        let card = app.buttons["memory-suggestion"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let confirm = app.buttons["milestone-confirm"].exists ? app.buttons["milestone-confirm"] : app.buttons["suggestion-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Why this one'")).firstMatch.exists
+                      || app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Why this one'")).firstMatch.exists)
+        app.buttons["Rename"].tap()
+        XCTAssertTrue(app.staticTexts["What would you call it?"].waitForExistence(timeout: 5))
+        app.buttons["Back"].tap()
+        app.buttons["Not this one"].tap()
+        XCTAssertTrue(app.staticTexts["Okay, not this one"].waitForExistence(timeout: 5))
+    }
+
     func testMemoriesYearsOpenWithStatusMarks() {
         let app = launchWithSamples()
         app.tabBars.buttons["Memories"].tap()

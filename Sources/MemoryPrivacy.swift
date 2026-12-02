@@ -86,7 +86,7 @@ struct MemoryEraseSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Erase all Memories data?").font(.system(size: 28, weight: .bold)).foregroundStyle(Brand.ink)
+                Text("Erase all Memories data?").font(.memory(28, .bold)).foregroundStyle(Brand.ink)
                 Text("This removes your children's names and birth dates, kept events, milestones and protected best from this \(Device.name).")
                     .font(.callout).foregroundStyle(Brand.muted)
                 MemoryInfoCard(symbol: "photo.on.rectangle", title: "Your photos stay",

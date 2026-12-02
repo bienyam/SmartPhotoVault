@@ -153,7 +153,9 @@ final class Version101Tests: XCTestCase {
             "Favorites are never deleted",
             "Activity record and storage analysis",
             "Storage Score and the Storage Checkup",
-            "A monthly check-in reminder"
+            "A monthly check-in reminder",
+            // Memories (2.0): the App Store description must gain this line too.
+            "Memories: years, events, one child's page with milestones, this year's best, saving, bringing back and making room"
         ])
     }
 

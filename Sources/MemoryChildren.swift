@@ -86,6 +86,29 @@ extension MemoryStore {
 
     func child(id: String) throws -> MemoryChild? { try children().first { $0.id == id } }
 
+    /// Remembers that these photos are a child's (from their album), so they stay on the child's page after
+    /// they leave the phone and the album. Never overrides the parent's own "not this child".
+    func remember(photoIDs: Set<String>, childID: String) throws {
+        let ids = Array(photoIDs)
+        var start = 0
+        while start < ids.count {
+            let chunk = Array(ids[start..<min(start + 400, ids.count)])
+            start += chunk.count
+            let marks = Array(repeating: "?", count: chunk.count).joined(separator: ",")
+            try run("""
+                INSERT OR IGNORE INTO item_child(item_id,child_id,status) SELECT id, ?, 'confirmed' FROM item WHERE photo_id IN (\(marks))
+                """, [MemoryStore.Value.text(childID)] + chunk.map { MemoryStore.Value.text($0) })
+        }
+    }
+
+    /// A child's items that are only on the person's drive now.
+    func awayItems(childID: String) throws -> [MemoryItem] {
+        try rows("""
+            SELECT \(Self.itemColumnList) FROM item_child JOIN item ON item.id = item_child.item_id
+            WHERE item_child.child_id=? AND item_child.status='confirmed' AND item.photo_id IS NULL AND item.saved=1
+            """, [.text(childID)], Self.readItemRow)
+    }
+
     func milestoneCount(childID: String, status: MemoryDecision) throws -> Int {
         try rows("SELECT COUNT(*) FROM milestone WHERE child_id=? AND status=?", [.text(childID), .text(status.rawValue)]) {
             Int(sqlite3_column_int64($0, 0))
