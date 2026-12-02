@@ -147,9 +147,7 @@ final class DashboardUITests: XCTestCase {
         app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
         app.launch()
         app.tabBars.buttons["Memories"].tap()
-        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
-        XCTAssertTrue(year.waitForExistence(timeout: 10))
-        year.tap()
+        XCTAssertTrue(openFirstYear(in: app), "A year page opens.")
         let save = app.buttons["group-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
@@ -223,11 +221,25 @@ final class DashboardUITests: XCTestCase {
         app.tabBars.buttons["Memories"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["memories-home"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Where a memory lives, at a glance"].exists)
-        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
-        XCTAssertTrue(year.waitForExistence(timeout: 10))
-        year.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["memory-filter"].waitForExistence(timeout: 5))
+        XCTAssertTrue(openFirstYear(in: app), "A year page opens.")
         keepScreenshot(of: app, named: "Memories year")
+    }
+
+    /// Opens the first year card on Memories and waits for its page. The home may still be finishing its
+    /// first read of the sample data when the card appears, which can swallow a tap, so it waits until the
+    /// card can be tapped and taps once more if the page didn't open (seen once in CI on unchanged code).
+    @discardableResult
+    func openFirstYear(in app: XCUIApplication) -> Bool {
+        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
+        guard year.waitForExistence(timeout: 10) else { return false }
+        let page = app.descendants(matching: .any)["memory-filter"]
+        for _ in 0..<2 {
+            let hittable = NSPredicate(format: "isHittable == true")
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: hittable, object: year)], timeout: 5)
+            if year.exists && year.isHittable { year.tap() }
+            if page.waitForExistence(timeout: 10) { return true }
+        }
+        return false
     }
 
     func testSampleDuplicateReview() {

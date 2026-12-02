@@ -81,6 +81,8 @@ final class StoreScreenshotsUITests: XCTestCase {
         }
         let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
         if year.waitForExistence(timeout: 10) {
+            // Wait until the card can be tapped: the home may still be finishing its first read.
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: year)], timeout: 5)
             year.tap()
             XCTAssertTrue(app.descendants(matching: .any)["memory-filter"].waitForExistence(timeout: 10))
             sleep(1)
