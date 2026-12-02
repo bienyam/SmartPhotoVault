@@ -5,7 +5,7 @@ name: Promo capture (December 2026 ads)
 # Runs only on pushes to promo/** branches (or by hand). It never signs, uploads or touches App Store Connect.
 on:
   push:
-    branches: ['promo/**']
+    branches: ['promo/**', '!promo/probe-**']
   workflow_dispatch:
     inputs:
       scenes:

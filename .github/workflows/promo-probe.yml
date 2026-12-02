@@ -1,0 +1,74 @@
+name: Promo probe (seniors run 3 seed)
+
+# A short check before seniors capture run 3: which synthetic files Photos files as screenshots or panoramas, with
+# which dates; free disk space; numpy for grain.py; how fast a large test video encodes. No app build, no tests.
+on:
+  push:
+    branches: ['promo/probe-**']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Disk and tools
+        run: |
+          df -h "$HOME" /
+          sysctl -n hw.ncpu hw.memsize
+          brew install imagemagick ffmpeg exiftool
+          python3 --version
+          python3 -m pip install --quiet numpy pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages numpy pillow
+          python3 -c "import numpy, PIL; print('numpy', numpy.__version__, 'pillow', PIL.__version__)"
+      - name: Boot a simulator
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted(devices, reverse=True):
+              for device in devices[runtime]:
+                  if re.fullmatch(r"iPhone (16|17|18) Pro", device["name"]):
+                      print(device["udid"]); sys.exit()
+          ')"
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_ID"; xcrun simctl bootstatus "$DEVICE_ID" -b; sleep 20
+      - name: Make probe files
+        run: |
+          mkdir -p probe && cd probe
+          old="$(date -u -v-400d +"%Y:%m:%d 10:20:00")"
+          python3 ../Scripts/promo/make-screens.py --probe .
+          for f in ss-*.png ss-*.jpg; do echo "$f $(magick identify -format '%wx%h' "$f")"; done
+          exiftool -q -overwrite_original "-UserComment=Screenshot" "-AllDates=$old" ss-png-uc.png ss-jpg-uc.jpg ss-png-uc-xmp.png
+          exiftool -q -overwrite_original "-XMP-photoshop:DateCreated=$old" "-XMP-exif:DateTimeOriginal=$old" ss-png-uc-xmp.png
+          exiftool -q -overwrite_original "-AllDates=$old" ss-png-date.png
+          exiftool -a -G1 -s -UserComment -DateTimeOriginal -CreateDate -DateCreated ss-*.png ss-*.jpg
+          magick -size 8000x2000 gradient:'#8fb4d9'-'#3d5a3a' -attenuate 0.3 +noise Gaussian -quality 92 pano-uc.jpg
+          cp pano-uc.jpg pano-plain.jpg
+          exiftool -q -overwrite_original -n "-CustomRendered=6" "-AllDates=$old" pano-uc.jpg
+          exiftool -q -overwrite_original "-AllDates=$old" pano-plain.jpg
+          exiftool -s -CustomRendered pano-uc.jpg
+          magick -delay 20 -size 480x480 xc:'#ffe7d3' \( -size 480x480 xc:'#c8501f' \) \( -size 480x480 xc:'#2f6f4f' \) -loop 0 anim.gif
+          ffmpeg -loglevel error -y -f lavfi -i "color=c=0x30241c:s=1080x1920:d=1.2,noise=alls=20:allf=t" -c:v libx264 -pix_fmt yuv420p \
+            -metadata creation_time="$(date -u -v-30d +%Y-%m-%dT%H:%M:%SZ)" short.mov
+          start=$(date +%s)
+          ffmpeg -loglevel error -y -f lavfi -i "color=c=0x5a7d9a:s=1080x1920:d=20" \
+            -vf "noise=alls=14:allf=t+u,format=yuv420p" -c:v libx264 -preset ultrafast -b:v 40M -minrate 40M -maxrate 40M -bufsize 40M \
+            -metadata title="Graduation" big.mov
+          echo "20 s at 40 Mbit/s: $(stat -f %z big.mov) bytes in $(( $(date +%s) - start )) s"
+      - name: Add to Photos and read what Photos recorded
+        run: |
+          cd probe
+          xcrun simctl addmedia "$DEVICE_ID" ss-*.png ss-*.jpg pano-*.jpg anim.gif short.mov big.mov
+          sleep 25
+          DB="$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data/Media/PhotoData/Photos.sqlite"
+          sqlite3 -header -readonly "$DB" "select a.ZFILENAME, a.ZKIND, a.ZKINDSUBTYPE, a.ZPLAYBACKSTYLE, a.ZWIDTH, a.ZHEIGHT,
+            datetime(a.ZDATECREATED + 978307200, 'unixepoch') as created, x.ZORIGINALFILENAME
+            from ZASSET a left join ZADDITIONALASSETATTRIBUTES x on x.ZASSET = a.Z_PK order by a.ZFILENAME"
+          echo "--- columns of ZADDITIONALASSETATTRIBUTES with title-like names"
+          sqlite3 -readonly "$DB" "pragma table_info(ZADDITIONALASSETATTRIBUTES)" | grep -i "title\|caption\|desc" || true
+          df -h "$HOME"
