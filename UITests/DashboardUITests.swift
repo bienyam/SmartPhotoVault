@@ -141,6 +141,28 @@ final class DashboardUITests: XCTestCase {
         }
     }
 
+    /// Save to my drive offers every place the Archive tab does (hard rule: never drop a destination).
+    func testSaveToMyDriveOffersEveryDestination() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
+        XCTAssertTrue(year.waitForExistence(timeout: 10))
+        year.tap()
+        let save = app.buttons["group-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Save to my drive"].waitForExistence(timeout: 5))
+        for id in ["drive", "google", "iCloud", "other", "home", "shared"] {
+            let row = app.buttons["save-where-\(id)"]
+            reveal(row, in: app)
+            XCTAssertTrue(row.exists, "\(id) must be offered.")
+        }
+        XCTAssertFalse(app.buttons["save-go"].isEnabled, "Nothing is saved until a place is chosen and the sign-off is ticked.")
+        keepScreenshot(of: app, named: "Memories save")
+    }
+
     func testMemoriesYearsOpenWithStatusMarks() {
         let app = launchWithSamples()
         app.tabBars.buttons["Memories"].tap()

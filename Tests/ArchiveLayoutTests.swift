@@ -1,6 +1,7 @@
 import XCTest
 @testable import SmartPhotoVault
 
+@MainActor
 final class ArchiveLayoutTests: XCTestCase {
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -52,5 +53,15 @@ final class ArchiveLayoutTests: XCTestCase {
             "both": Placement(childNames: ["Abby", "Noah"], taken: date(2026, 8, 28), milestone: "Second birthday"),
         ], calendar: calendar)
         XCTAssertEqual(paths["both"], "TidyAway/Family/2026")
+    }
+
+    func testEveryPathIsSafeForTheEngine() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ArchiveLayoutTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paths = ArchiveLayout.paths(for: [
+            "x": Placement(childNames: ["..."], taken: nil, event: (".hidden", date(2026, 1, 1))),
+            "y": Placement(childNames: ["Abby"], taken: date(2026, 1, 1), milestone: "First word: ball"),
+        ], calendar: calendar)
+        for path in paths.values { XCTAssertNoThrow(try ArchiveEngine.subfolder(path, in: root), path) }
     }
 }

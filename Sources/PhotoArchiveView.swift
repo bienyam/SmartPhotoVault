@@ -88,7 +88,8 @@ struct PhotoArchiveView: View {
 
     private static let suggestionLimit = 200
 
-    private enum Destination: String, CaseIterable {
+    /// Also offered by Memories' Save to my drive, so both list exactly the same places.
+    enum Destination: String, CaseIterable {
         case drive = "Drive plugged into this iPhone"
         case iCloud = "iCloud Drive"
         case shared = "Another Apple Account"
