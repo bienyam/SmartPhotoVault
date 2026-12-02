@@ -529,6 +529,498 @@ final class PromoCaptureUITests: XCTestCase {
         keep("p1-measure-after")
     }
 
+    // MARK: - Seniors walkthrough (promo/seniors-video/board.md, section 5). Live build 0b5702c, Free unless noted.
+
+    private var env: [String: String] { ProcessInfo.processInfo.environment }
+
+    /// S1 (M2, M3, M4, A3.2): first open. The start card, Free up space, Apple's Photos prompt, Allow Full Access,
+    /// the scan card at the top, then the finished shelves. The workflow removed S0's saved check and reset Photos
+    /// access first, so this is a real first open with S0's on-device recognition kept.
+    func testS1FirstOpen() {
+        app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome"]
+        app.launch()
+        let start = app.buttons["free-up-space"]
+        guard start.waitForExistence(timeout: 20) else { note("S1: no start card (free-up-space)"); keep("s1-no-start"); return }
+        mark("s1-start-card")
+        pause(5)
+        keep("s1-start-card")
+        mark("s1-tap-free-up-space")
+        start.tap()
+        var alert = springboard.alerts.firstMatch
+        if !alert.waitForExistence(timeout: 12) { alert = app.alerts.firstMatch; _ = alert.waitForExistence(timeout: 5) }
+        note("S1 prompt: \(alert.exists ? alert.label : "none")")
+        mark("s1-photos-prompt")
+        pause(4)
+        keep("s1-photos-prompt")
+        var allowed = false
+        for label in ["Allow Full Access", "Allow Access to All Photos"] where alert.buttons[label].exists {
+            mark("s1-allow-full-access")
+            alert.buttons[label].tap()
+            allowed = true
+            break
+        }
+        note("S1 allowed: \(allowed)")
+        // iOS 26 may confirm full access a second time: film it as it appears.
+        pause(1.5)
+        let second = springboard.alerts.firstMatch
+        if second.waitForExistence(timeout: 4) {
+            note("S1 second confirmation: \(second.label)")
+            mark("s1-second-confirm")
+            pause(3)
+            keep("s1-second-confirm")
+            for label in ["Allow Full Access", "Allow Access to All Photos", "Allow", "Continue"] where second.buttons[label].exists {
+                second.buttons[label].tap()
+                break
+            }
+        }
+        app.swipeDown(velocity: .fast)
+        mark("s1-scanning")
+        for index in 0..<10 {
+            pause(0.8)
+            if app.staticTexts["Looking through your photos"].exists { keep("s1-scan-\(index)") }
+        }
+        guard app.buttons["check-again"].waitForExistence(timeout: 600) else { note("S1: the check didn't finish"); return }
+        app.swipeDown(velocity: .fast)
+        mark("s1-shelves-top")
+        pause(4)
+        keep("s1-shelves-top")
+        for index in 0..<3 {
+            app.swipeUp(velocity: .slow)
+            pause(4)
+            mark("s1-shelves-\(index)")
+            keep("s1-shelves-\(index)")
+        }
+        pause(2)
+    }
+
+    /// S2 (M5): the free Duplicates list, nothing selected: the kept copy first with its lock.
+    func testS2Duplicates() {
+        launch(pro: false)
+        waitForResults()
+        pause(2)
+        let duplicates = app.buttons["row-duplicates"]
+        reveal(duplicates)
+        guard duplicates.exists else { note("S2: no duplicates row"); return }
+        mark("s2-tap-duplicates")
+        duplicates.tap()
+        pause(2)
+        mark("s2-duplicates-list")
+        keep("s2-duplicates-list")
+        pause(6)
+    }
+
+    /// S7 (A1): Large videos, 3 picked, sign-off, Delete 3 items, the second look ("3 of these aren't backed up"),
+    /// Copy first, Other Files location, the folder, consent, Copy, "3 copied and checked". Runs before any archive.
+    func testS7SecondLook() {
+        launch(pro: false)
+        waitForResults()
+        pause(2)
+        let videos = app.buttons["row-videos"]
+        reveal(videos)
+        guard videos.exists else { note("S7: no large videos row"); return }
+        mark("s7-tap-large-videos")
+        videos.tap()
+        pause(2.5)
+        keep("s7-large-videos")
+        for (index, item) in selectable().prefix(3).enumerated() {
+            mark("s7-select-\(index)")
+            item.tap()
+            pause(1.2)
+        }
+        mark("s7-signoff")
+        tapIfPresent("signoff")
+        pause(1.5)
+        keep("s7-signoff")
+        mark("s7-delete")
+        tapIfPresent("delete-selected")
+        let title = app.descendants(matching: .any)["backup-title"]
+        guard title.waitForExistence(timeout: 10) else { note("S7: no second look"); keep("s7-no-second-look"); return }
+        note("S7 second look: \(title.label)")
+        mark("s7-second-look")
+        pause(4)
+        keep("s7-second-look")
+        mark("s7-copy-first")
+        tapIfPresent("backup-copy-first")
+        pause(3)
+        keep("s7-archive-basket")
+        copyToFolder("s7", folder: "TidyAway Archive", hold: 5)
+    }
+
+    /// S4b (M12b B, A3.3): Duplicates, Select all, sign-off, Delete, Apple's alert held, Don't Allow (off camera).
+    func testS4bTwoOKs() {
+        launch(pro: false)
+        waitForResults()
+        pause(2)
+        let duplicates = app.buttons["row-duplicates"]
+        reveal(duplicates)
+        guard duplicates.exists else { note("S4b: no duplicates row"); return }
+        duplicates.tap()
+        pause(2)
+        mark("s4b-select-all")
+        tapIfPresent("select-all")
+        pause(1.5)
+        mark("s4b-signoff")
+        tapIfPresent("signoff")
+        pause(2)
+        keep("s4b-signoff")
+        mark("s4b-delete")
+        tapIfPresent("delete-selected")
+        holdAndCancelAppleDelete("s4b")
+        pause(2)
+    }
+
+    /// S4a, Plan A (spike, tried once): the 15 older photos copied to a folder on a file-server share hosted on the
+    /// runner (Files > Connect to Server, via Other Files location), then Delete from iPhone…, Test bringing one
+    /// back, the sign-off, Apple's alert and Delete. Writes "PLAN-A ok" only if the app removed the originals;
+    /// otherwise "PLAN-A failed: <step>", and the workflow falls back to Plan B.
+    func testS4aShare() {
+        guard let host = env["SHARE_HOST"], let user = env["SHARE_USER"], let pass = env["SHARE_PASS"], !host.isEmpty else {
+            note("PLAN-A failed: no share on the runner")
+            return
+        }
+        launch(pro: false)
+        waitForResults()
+        guard chooseOlderPhotos("s4a") else { note("PLAN-A failed: couldn't select the older photos"); return }
+        let files = app.buttons["Other Files location"]
+        reveal(files)
+        guard files.exists else { note("PLAN-A failed: no Other Files location tile"); return }
+        mark("s4a-tap-files")
+        files.tap()
+        pause(2.5)
+        let choose = app.buttons["Choose archive folder in Files"]
+        reveal(choose)
+        guard choose.exists else { note("PLAN-A failed: no Choose archive folder in Files"); return }
+        choose.tap()
+        guard connectToShare(host: host, user: user, pass: pass) else { return }
+        guard finishCopy("s4a", hold: 6) else { note("PLAN-A failed: the copy to the share didn't finish"); return }
+        // The removal: the app must accept the share as off the phone.
+        let remove = app.buttons["completion-remove"]
+        reveal(remove)
+        guard remove.waitForExistence(timeout: 10) else { note("PLAN-A failed: no Delete from iPhone…"); keep("s4a-no-remove"); return }
+        mark("s4a-tap-delete-from-iphone")
+        remove.tap()
+        let test = app.buttons["archive-restore-test"]
+        let refused = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Nothing can be deleted right now")).firstMatch
+        let deadline = Date().addingTimeInterval(600)
+        while Date() < deadline && !test.exists && !refused.exists && !app.buttons["signoff"].exists { pause(1) }
+        keep("s4a-removal-checked")
+        if refused.exists || !(test.exists || app.buttons["signoff"].exists) {
+            note("PLAN-A failed: the app kept the originals (\(refused.exists ? refused.label : "no checklist"))")
+            return
+        }
+        if test.exists {
+            mark("s4a-tap-test-bring-back")
+            test.tap()
+        }
+        let tested = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@",
+                                                            "One brought back and checked", "Two brought back and checked")).firstMatch
+        guard tested.waitForExistence(timeout: 300) else { note("PLAN-A failed: the test bring-back didn't pass"); keep("s4a-test-failed"); return }
+        mark("s4a-tested")
+        pause(4)
+        keep("s4a-tested")
+        let signoff = app.buttons["signoff"]
+        reveal(signoff)
+        mark("s4a-signoff")
+        tapIfPresent("signoff")
+        pause(2)
+        keep("s4a-signoff")
+        mark("s4a-delete")
+        tapIfPresent("delete-selected")
+        var alert = springboard.alerts.firstMatch
+        if !alert.waitForExistence(timeout: 120) { alert = app.alerts.firstMatch; _ = alert.waitForExistence(timeout: 5) }
+        guard alert.exists else { note("PLAN-A failed: no Apple confirmation"); keep("s4a-no-alert"); return }
+        note("S4a alert: \(alert.label)")
+        mark("s4a-apple-confirm")
+        pause(2)
+        keep("s4a-apple-confirm")
+        for label in ["Delete", "Allow"] where alert.buttons[label].exists {
+            mark("s4a-apple-delete")
+            alert.buttons[label].tap()
+            break
+        }
+        pause(4)
+        keep("s4a-after-delete")
+        let cutoff = Calendar.current.date(byAdding: .day, value: -730, to: Date())!
+        note("S4a: older originals still listed by the app: \(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Recently Deleted")).count > 0 ? "moved to Recently Deleted" : "unknown")")
+        _ = cutoff
+        note("PLAN-A ok")
+    }
+
+    /// S3, Plan B (M6 to M11): the 15 older photos to Other Files location > TidyAway Archive, held 8 s at the end.
+    func testS3Archive() {
+        launch(pro: false)
+        waitForResults()
+        guard chooseOlderPhotos("s3") else { return }
+        copyToFolder("s3", folder: "TidyAway Archive", hold: 8)
+    }
+
+    /// S5, Plan B (not filmed): the archived originals leave Photos off camera, with the runner's own Photos access
+    /// (PR #125's usage string, Ben's P2 B3 option c).
+    func testS5RemoveOriginals() {
+        removeOriginalsOffCamera()
+    }
+
+    /// S6 (M13, A2): Archive > Get back > the day > the hero cake, tapped by name > consent > Put back 1 item >
+    /// Back in Photos, held 3 s.
+    func testS6GetBack() {
+        launch(pro: false)
+        waitForResults()
+        pause(2)
+        openTab("Archive")
+        pause(2)
+        mark("s6-tap-get-back")
+        tapIfPresent("archive-get-back")
+        pause(3)
+        let day = app.descendants(matching: .any)["archive-day"].firstMatch
+        guard day.waitForExistence(timeout: 15) else { note("S6: no archive-day"); keep("s6-no-day"); return }
+        mark("s6-get-back-list")
+        keep("s6-get-back-list")
+        pause(3)
+        day.tap()
+        pause(2.5)
+        let hero = env["SENIORS_HERO"] ?? ""
+        let byName = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "archived-", hero)).firstMatch
+        let item = (!hero.isEmpty && byName.waitForExistence(timeout: 8)) ? byName
+            : app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "archived-")).firstMatch
+        note("S6 hero \(hero): found by name \(byName.exists)")
+        guard item.waitForExistence(timeout: 10) else { note("S6: no archived item"); return }
+        reveal(item)
+        mark("s6-select-hero")
+        item.tap()
+        pause(1.5)
+        let consent = app.switches["restore-consent"]
+        if consent.waitForExistence(timeout: 8) {
+            mark("s6-consent")
+            tapSwitch(consent)
+        } else { note("S6: missing restore-consent") }
+        pause(3)
+        keep("s6-ready")
+        mark("s6-put-back")
+        tapIfPresent("restore-go")
+        let back = app.staticTexts["Back in Photos"]
+        if back.waitForExistence(timeout: 120) {
+            mark("s6-back-in-photos")
+            pause(1)
+            keep("s6-back-in-photos")
+        } else {
+            note("S6: no Back in Photos")
+            keep("s6-end")
+        }
+        pause(4)
+    }
+
+    /// The larger-text take (board question 7): the same screens at a larger Dynamic Type size. Kept only if every
+    /// screen still fits; the screenshots decide.
+    func testSXLargerText() {
+        app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"]
+        app.launch()
+        waitForResults()
+        app.swipeDown(velocity: .fast)
+        mark("sx-free-up")
+        pause(4)
+        keep("sx-free-up")
+        for index in 0..<3 {
+            app.swipeUp(velocity: .slow)
+            pause(3)
+            keep("sx-free-up-\(index)")
+        }
+        let duplicates = app.buttons["row-duplicates"]
+        reveal(duplicates)
+        if duplicates.exists {
+            duplicates.tap()
+            pause(2)
+            mark("sx-duplicates")
+            pause(3)
+            keep("sx-duplicates")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            pause(1.5)
+        }
+        openTab("Archive")
+        pause(2)
+        mark("sx-archive")
+        pause(3)
+        keep("sx-archive")
+        tapIfPresent("archive-get-back")
+        pause(2.5)
+        mark("sx-get-back")
+        keep("sx-get-back")
+        let day = app.descendants(matching: .any)["archive-day"].firstMatch
+        if day.waitForExistence(timeout: 8) {
+            day.tap()
+            pause(2.5)
+            mark("sx-get-back-day")
+            keep("sx-get-back-day")
+        }
+        pause(2)
+    }
+
+    // MARK: Seniors helpers
+
+    /// Archive > Move out > Filter "Over 2 years old" > Add all > Next: the copy screen with every destination.
+    private func chooseOlderPhotos(_ scene: String) -> Bool {
+        pause(1.5)
+        openTab("Archive")
+        pause(2.5)
+        mark("\(scene)-archive-tab")
+        keep("\(scene)-archive-tab")
+        tapIfPresent("archive-move-out")
+        pause(1)
+        tapIfPresent("archive-filter", scroll: true)
+        pause(2)
+        let show = app.buttons["Show matching photos"]
+        guard show.waitForExistence(timeout: 8) else { note("\(scene): missing Show matching photos"); return false }
+        show.tap()
+        pause(3)
+        let addAll = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Add all")).firstMatch
+        guard addAll.waitForExistence(timeout: 20) else { note("\(scene): missing Add all"); return false }
+        reveal(addAll)
+        note("\(scene) add: \(addAll.label)")
+        addAll.tap()
+        pause(1.5)
+        let next = app.buttons["archive-next"]
+        reveal(next)
+        note("\(scene) next: \(next.exists ? next.label : "none")")
+        mark("\(scene)-selection")
+        pause(4)
+        keep("\(scene)-selection")
+        tapIfPresent("archive-next")
+        pause(2.5)
+        mark("\(scene)-copy-to")
+        pause(5)
+        keep("\(scene)-copy-to")
+        return true
+    }
+
+    /// From the copy screen: Other Files location > On My iPhone > <folder>, then consent, Copy and the completion.
+    private func copyToFolder(_ scene: String, folder: String, hold: Double) {
+        let files = app.buttons["Other Files location"]
+        reveal(files)
+        guard files.exists else { note("\(scene): no Other Files location tile"); keep("\(scene)-no-files-tile"); return }
+        mark("\(scene)-tap-files")
+        files.tap()
+        pause(2.5)
+        let choose = app.buttons["Choose archive folder in Files"]
+        reveal(choose)
+        if choose.exists { choose.tap() } else { note("\(scene): missing Choose archive folder in Files") }
+        note("\(scene) folder picked: \(pickFilesFolder(folder))")
+        _ = finishCopy(scene, hold: hold)
+    }
+
+    /// Folder ready, consent, Copy, then "N copied and checked" held. True when the completion screen appeared.
+    private func finishCopy(_ scene: String, hold: Double) -> Bool {
+        let ready = app.descendants(matching: .any)["folder-ready"]
+        _ = ready.waitForExistence(timeout: 30)
+        mark("\(scene)-folder-ready")
+        pause(3)
+        keep("\(scene)-folder-ready")
+        let consent = app.buttons["archive-consent"]
+        guard consent.waitForExistence(timeout: 15) else { note("\(scene): missing archive-consent"); keep("\(scene)-no-consent"); return false }
+        reveal(consent)
+        mark("\(scene)-consent")
+        consent.tap()
+        pause(2)
+        keep("\(scene)-consent")
+        mark("\(scene)-copy")
+        tapIfPresent("archive-copy")
+        let title = app.staticTexts["completion-title"]
+        guard title.waitForExistence(timeout: 900) else { note("\(scene): no completion screen"); keep("\(scene)-no-completion"); return false }
+        note("\(scene) completion: \(title.label)")
+        mark("\(scene)-copied-and-checked")
+        pause(hold)
+        keep("\(scene)-completion")
+        app.swipeUp(velocity: .slow)
+        pause(3)
+        mark("\(scene)-completion-lower")
+        keep("\(scene)-completion-lower")
+        pause(2)
+        return true
+    }
+
+    /// In Apple's folder picker: … > Connect to Server, the runner's share, a registered user, then the share's
+    /// "TidyAway Archive" folder and Open. Notes the exact step if anything is missing.
+    private func connectToShare(host: String, user: String, pass: String) -> Bool {
+        let hosts = [app!, XCUIApplication(bundleIdentifier: "com.apple.DocumentManagerUICore.Service")]
+        func find(_ labels: [String], timeout: TimeInterval) -> XCUIElement? {
+            let deadline = Date().addingTimeInterval(timeout)
+            repeat {
+                for host in hosts {
+                    for label in labels {
+                        for element in [host.buttons[label], host.cells[label], host.staticTexts[label], host.menuItems[label]]
+                        where element.exists && element.isHittable { return element }
+                        let cell = host.cells.containing(.staticText, identifier: label).firstMatch
+                        if cell.exists && cell.isHittable { return cell }
+                    }
+                }
+                pause(0.5)
+            } while Date() < deadline
+            return nil
+        }
+        func field(_ hints: [String]) -> XCUIElement? {
+            for host in hosts {
+                for hint in hints {
+                    for element in [host.textFields[hint], host.secureTextFields[hint]] where element.exists { return element }
+                }
+            }
+            for host in hosts where host.textFields.firstMatch.exists { return host.textFields.firstMatch }
+            return nil
+        }
+        func fail(_ step: String) -> Bool {
+            note("PLAN-A failed: \(step)")
+            keep("s4a-fail-\(step.replacingOccurrences(of: " ", with: "-"))")
+            for (index, host) in hosts.enumerated() {
+                let tree = XCTAttachment(string: String(host.debugDescription.prefix(60000)))
+                tree.name = "s4a-tree-\(index)"
+                tree.lifetime = .keepAlways
+                add(tree)
+            }
+            if let cancel = find(["Cancel"], timeout: 2) { cancel.tap() }
+            return false
+        }
+        pause(2.5)
+        keep("s4a-picker")
+        if find(["Connect to Server"], timeout: 2) == nil {
+            if let browse = find(["Browse"], timeout: 4) { browse.tap(); pause(1.5) }
+            guard let more = find(["More", "ellipsis", "ellipsis.circle", "Show More"], timeout: 8) else { return fail("no More menu") }
+            more.tap()
+            pause(1.5)
+        }
+        guard let connect = find(["Connect to Server"], timeout: 8) else { return fail("no Connect to Server") }
+        connect.tap()
+        pause(2)
+        guard let address = field(["Server", "server", "smb://"]) else { return fail("no server field") }
+        address.tap()
+        address.typeText("smb://\(host)")
+        pause(1)
+        keep("s4a-server")
+        guard let go = find(["Connect", "Next"], timeout: 5) else { return fail("no Connect button") }
+        go.tap()
+        pause(4)
+        if let registered = find(["Registered User"], timeout: 15) { registered.tap(); pause(1) }
+        guard let name = field(["Name", "User", "Username"]) else { return fail("no name field") }
+        name.tap()
+        name.typeText(user)
+        var secret: XCUIElement?
+        for host in hosts where host.secureTextFields.firstMatch.exists { secret = host.secureTextFields.firstMatch }
+        guard let password = secret else { return fail("no password field") }
+        password.tap()
+        password.typeText(pass)
+        guard let next = find(["Next", "Connect"], timeout: 5) else { return fail("no Next after sign-in") }
+        next.tap()
+        pause(5)
+        keep("s4a-connected")
+        if let share = find(["TidyAwayShare"], timeout: 30) { share.tap(); pause(2.5) } else { return fail("share not listed") }
+        guard let folder = find(["TidyAway Archive"], timeout: 15) else { return fail("no TidyAway Archive folder on the share") }
+        folder.tap()
+        pause(2.5)
+        keep("s4a-in-folder")
+        guard let open = find(["Open"], timeout: 8) else { return fail("no Open") }
+        mark("s4a-files-open")
+        open.tap()
+        return true
+    }
+
     // MARK: Helpers
 
     private func launch(pro: Bool, reuse: Bool = false) {

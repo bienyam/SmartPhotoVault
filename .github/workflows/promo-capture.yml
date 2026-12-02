@@ -27,20 +27,34 @@ jobs:
       TEST_RUNNER_PROMO_CAPTURE: "1"
       NOTES: build/promo-notes
       # A promo/*-p2-* branch re-films P2 only (no long clips, no H2 disk fill).
-      SCENES: ${{ inputs.scenes || (contains(github.ref_name, '-p2-') && 'p2' || 'all') }}
+      # promo/seniors-capture films the seniors walkthrough (promo/seniors-video/board.md) on the live build 0b5702c.
+      SCENES: ${{ inputs.scenes || (contains(github.ref_name, 'seniors') && 'seniors' || (contains(github.ref_name, '-p2-') && 'p2' || 'all')) }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Gate - the app is exactly release/1.0.1
+      - name: Gate - the app is exactly the live build
         run: |
-          git fetch --no-tags --depth=200 origin release/1.0.1
-          if [ -n "$(git diff FETCH_HEAD HEAD -- Sources project.yml)" ]; then
-            echo "This branch changes Sources or project.yml; footage would not be the live app."; exit 1
-          fi
           mkdir -p "$NOTES/logs"
-          git rev-parse HEAD FETCH_HEAD > "$NOTES/commits.txt"
+          if [ "$SCENES" = "seniors" ]; then
+            # The live 1.0.1 build is 0b5702c (App Store uploads #230 and #231). The only allowed difference is the
+            # UI-test runner's Photos usage string (PR #125), approved by Ben as P2 B3 option (c).
+            git fetch --no-tags origin 0b5702cd0b6eab5d42316e56b40078bef4a8968e
+            BASE=0b5702cd0b6eab5d42316e56b40078bef4a8968e
+            if [ -n "$(git diff "$BASE" HEAD -- Sources)" ]; then echo "This branch changes Sources; footage would not be the live app."; exit 1; fi
+            changed=$(git diff "$BASE" HEAD -- project.yml | grep '^[+-] ' | grep -v '^[+-] *#' || true)
+            if [ "$changed" != "+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: \"The TidyAway UI-test runner uses throwaway test photos and videos, and removes them again, while the app is being tested.\"" ]; then
+              echo "project.yml differs by more than the runner's usage string:"; echo "$changed"; exit 1
+            fi
+            git rev-parse HEAD "$BASE" > "$NOTES/commits.txt"
+          else
+            git fetch --no-tags --depth=200 origin release/1.0.1
+            if [ -n "$(git diff FETCH_HEAD HEAD -- Sources project.yml)" ]; then
+              echo "This branch changes Sources or project.yml; footage would not be the live app."; exit 1
+            fi
+            git rev-parse HEAD FETCH_HEAD > "$NOTES/commits.txt"
+          fi
 
       - name: Tools
         run: brew install xcodegen imagemagick ffmpeg exiftool
@@ -85,7 +99,11 @@ jobs:
       - name: Seed the photo library and a Files folder
         run: |
           chmod +x Scripts/promo/*.sh Scripts/promo/*.py
-          SEED_SCENES="$SCENES" Scripts/promo/seed-library.sh "$DEVICE_ID" build/promo-media
+          if [ "$SCENES" = "seniors" ]; then
+            Scripts/promo/seed-seniors.sh "$DEVICE_ID" build/promo-media
+          else
+            SEED_SCENES="$SCENES" Scripts/promo/seed-library.sh "$DEVICE_ID" build/promo-media
+          fi
           sleep 20
           DB="$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data/Media/PhotoData/Photos.sqlite"
           sqlite3 -readonly "$DB" "select ZFILENAME from ZASSET order by ZFILENAME" > "$NOTES/library-files.txt" 2>&1 || true
@@ -136,6 +154,59 @@ jobs:
               wait "$pid" || true
             fi
           }
+          if [ "$SCENES" = "seniors" ]; then
+            export TEST_RUNNER_SENIORS_HERO="$(cat build/promo-media/hero.txt)"
+            echo "hero: $TEST_RUNNER_SENIORS_HERO" | tee -a "$NOTES/setup.txt"
+            run_scene test00Prepare -
+            # S1 is a first open: Apple's Photos prompt and the start card. Remove only S0's saved check (the
+            # on-device recognition stays), and reset the app's Photos access.
+            xcrun simctl terminate "$DEVICE_ID" com.bienyam.SmartPhotoVault || true
+            APPDATA="$(xcrun simctl get_app_container "$DEVICE_ID" com.bienyam.SmartPhotoVault data)"
+            ls -la "$APPDATA/Library/Application Support/SmartPhotoVault" | tee -a "$NOTES/setup.txt" || true
+            rm -f "$APPDATA/Library/Application Support/SmartPhotoVault/inventory.sqlite"*
+            xcrun simctl privacy "$DEVICE_ID" reset photos com.bienyam.SmartPhotoVault || true
+            run_scene testS1FirstOpen    s1-first-open
+            run_scene testS2Duplicates   s2-duplicates
+            # Before any archive, so the 3 videos really have no copy when the second look appears.
+            run_scene testS7SecondLook   s7-second-look
+            run_scene testS4bTwoOKs      s4b-two-oks
+            # Plan A, tried once: a file-server share on this runner, reached through Files > Connect to Server.
+            PLAN=B
+            SHARE_USER=promoshare; SHARE_PASS="p$(openssl rand -hex 6)"; SHARE_DIR=/Users/Shared/TidyAwayShare
+            {
+              sudo dscl . -create /Users/$SHARE_USER && sudo dscl . -create /Users/$SHARE_USER UserShell /usr/bin/false \
+                && sudo dscl . -create /Users/$SHARE_USER UniqueID 5501 && sudo dscl . -create /Users/$SHARE_USER PrimaryGroupID 20 \
+                && sudo dscl . -create /Users/$SHARE_USER NFSHomeDirectory /var/empty \
+                && sudo dscl . -passwd /Users/$SHARE_USER "$SHARE_PASS" \
+                && sudo pwpolicy -u $SHARE_USER -sethashtypes SMB-NT on \
+                && sudo dscl . -passwd /Users/$SHARE_USER "$SHARE_PASS"
+              sudo mkdir -p "$SHARE_DIR/TidyAway Archive" && sudo chmod -R 777 "$SHARE_DIR"
+              sudo launchctl enable system/com.apple.smbd
+              sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.smbd.plist 2>/dev/null || true
+              sudo sharing -a "$SHARE_DIR" -S TidyAwayShare -s 001 -g 000 || sudo sharing -l
+              sleep 3
+              smbutil view "//$SHARE_USER:$SHARE_PASS@127.0.0.1" || true
+            } > "$NOTES/plan-a-share.txt" 2>&1
+            sed -i '' "s/$SHARE_PASS/<throwaway>/g" "$NOTES/plan-a-share.txt" || true
+            export TEST_RUNNER_SHARE_HOST="$(ipconfig getifaddr en0 || echo 127.0.0.1)" TEST_RUNNER_SHARE_USER="$SHARE_USER" TEST_RUNNER_SHARE_PASS="$SHARE_PASS"
+            run_scene testS4aShare s4a-plan-a-share
+            grep -q "NOTE PLAN-A ok" "$NOTES/logs/testS4aShare.log" && PLAN=A
+            grep -h "PLAN-A" "$NOTES/logs/testS4aShare.log" | sort -u | tee -a "$NOTES/plan.txt"
+            unset TEST_RUNNER_SHARE_PASS
+            echo "plan used: $PLAN" | tee -a "$NOTES/plan.txt"
+            if [ "$PLAN" = "B" ]; then
+              run_scene testS3Archive s3-plan-b-archive-files
+              # Off camera: the runner removes the archived originals with its own Photos access (PR #125).
+              for b in com.bienyam.SmartPhotoVaultUITests.xctrunner com.bienyam.SmartPhotoVaultUITests; do
+                xcrun simctl privacy "$DEVICE_ID" grant photos "$b" && echo "photos granted: $b" | tee -a "$NOTES/setup.txt" || true
+              done
+              run_scene testS5RemoveOriginals -
+            fi
+            run_scene testS6GetBack      s6-get-back
+            run_scene testSXLargerText   sx-larger-text
+            ls -la build/promo-clips
+            exit 0
+          fi
           run_scene test00Prepare                 -
           if [ "$SCENES" = "p2" ]; then
             # Off camera, the P2 test removes the archived originals with Apple's PhotoKit delete; the runner needs Photos access.
@@ -186,6 +257,11 @@ jobs:
         if: always()
         run: |
           cp build/promo-media/credits.csv "$NOTES/" || true
+          cp build/promo-media/names.csv build/promo-media/hero.txt build/promo-media/sizes.txt "$NOTES/" 2>/dev/null || true
+          # Every seeded photo on one sheet, for the by-eye check (no people, hands, faces, names or logos).
+          if [ "$SCENES" = "seniors" ]; then
+            magick montage build/promo-media/lib/*.JPG -resize 240x240 -geometry +4+4 -tile 8x -label '%f' "$NOTES/seed-contact-sheet.jpg" || true
+          fi
           # The seeded CC0 photos the ads may show as stills (credited in credits.csv).
           mkdir -p "$NOTES/seed-stills"
           cp build/promo-media/lib/mountain-*.jpg "$NOTES/seed-stills/" || true
@@ -202,13 +278,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: promo-dec2026-clips
+          name: ${{ env.SCENES == 'seniors' && 'promo-seniors-clips' || 'promo-dec2026-clips' }}
           path: build/promo-clips
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: promo-dec2026-notes
+          name: ${{ env.SCENES == 'seniors' && 'promo-seniors-notes' || 'promo-dec2026-notes' }}
           path: build/promo-notes
           retention-days: 30
