@@ -46,6 +46,8 @@ final class MemoriesModel: ObservableObject {
     @Published private(set) var loading = false
     private(set) var demo = false
     private var lastInsights: [String: PhotoInsight] = [:]
+    /// The recognition results this model was last read with, for Best of the year.
+    var insightsForBest: [String: PhotoInsight] { lastInsights }
     private var loadedFor: Date?
     private var lastSnapshot: ScanSnapshot?
 
