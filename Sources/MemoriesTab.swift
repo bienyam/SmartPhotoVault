@@ -41,6 +41,8 @@ final class MemoriesModel: ObservableObject {
     @Published private(set) var suggestions: [MemoryEventSuggestion] = []
     /// Milestones waiting for the parent's answer, across children, oldest first.
     @Published private(set) var milestones: [MemoryMilestone] = []
+    /// What could leave the phone now: saved, on the phone, never a favorite or a protected best.
+    @Published private(set) var roomBytes: Int64 = 0
     @Published private(set) var loading = false
     private(set) var demo = false
     private var lastInsights: [String: PhotoInsight] = [:]
@@ -66,6 +68,7 @@ final class MemoriesModel: ObservableObject {
         events = result.events
         suggestions = result.suggestions
         milestones = result.milestones
+        roomBytes = result.roomBytes
         loadedFor = snapshot.date
     }
 
@@ -114,6 +117,7 @@ final class MemoriesModel: ObservableObject {
         var events: [MemoryEventSummary] = []
         var suggestions: [MemoryEventSuggestion] = []
         var milestones: [MemoryMilestone] = []
+        var roomBytes: Int64 = 0
     }
 
     /// The sample family for UI tests: Abby from the "Family" album, her suggested milestones and the events.
@@ -190,6 +194,8 @@ final class MemoriesModel: ObservableObject {
             let cover = ids.first { media[$0]?.mediaType == PHAssetMediaType.image.rawValue }
             reading.events.append(MemoryEventSummary(group: group, photoIDs: ids, awayItems: away, tally: tally, coverPhotoID: cover))
         }
+        reading.roomBytes = MemoryRoom.rows(records: records, assets: assets, protected: reading.protected, events: reading.events, facts: [:])
+            .reduce(0) { $0 + $1.bytes }
         let seen = (try? store.seenKeys()) ?? []
         reading.suggestions = MemoryEvents.suggestions(assets: assets, insights: insights, children: children, excluding: kept, skipped: seen)
         return reading
@@ -232,6 +238,7 @@ struct MemoriesTabView: View {
                         }
                         yearsSection
                         eventsSection
+                        roomSection
                     }
                     MemoryStatusLegend()
                         .padding(.horizontal, 20)
@@ -460,6 +467,73 @@ struct MemoriesTabView: View {
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Brand.cardEdge))
             .padding(.horizontal, 20)
         }
+    }
+
+    /// "Room on your iPhone" (mockup home): what could leave, the storage bar, and Make room.
+    private var roomSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            section("Room on your \(Device.name)")
+            VStack(alignment: .leading, spacing: 10) {
+                if memories.roomBytes > 0 {
+                    Text(memories.roomBytes.fileSize).font(.system(size: 30, weight: .bold, design: .rounded)).foregroundStyle(Brand.ink)
+                    Text("is safely saved to your drive and could leave this \(Device.name). Your protected best always stay.")
+                        .font(.footnote).foregroundStyle(Brand.muted)
+                } else {
+                    Text("All tidy").font(.title3.weight(.bold)).foregroundStyle(Brand.ink)
+                    Text("Nothing else is waiting to leave this \(Device.name) right now. Save something to your drive first, then it can make room.")
+                        .font(.footnote).foregroundStyle(Brand.muted)
+                }
+                if let storage = Storage.read() {
+                    GeometryReader { bar in
+                        HStack(spacing: 0) {
+                            Brand.primary.frame(width: bar.size.width * storage.photosFraction(photosBytes))
+                            Brand.muted.opacity(0.45).frame(width: bar.size.width * storage.restFraction(photosBytes))
+                            Spacer(minLength: 0)
+                        }
+                        .background(Brand.track)
+                        .clipShape(Capsule())
+                    }
+                    .frame(height: 10)
+                    .accessibilityHidden(true)
+                    HStack {
+                        Text("Photos and videos \(photosBytes.fileSize)")
+                        Spacer()
+                        Text("\(storage.free.fileSize) free of \(storage.total.fileSize)")
+                    }
+                    .font(.caption).foregroundStyle(Brand.muted)
+                }
+                NavigationLink { MemoryMakeRoomPage(model: model, memories: memories, snapshot: snapshot) } label: {
+                    Label("Make room", systemImage: "sparkles")
+                        .font(.headline).foregroundStyle(Brand.ink)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(Brand.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
+                .accessibilityIdentifier("memories-make-room")
+            }
+            .padding(16)
+            .background(Brand.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Brand.cardEdge))
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private var photosBytes: Int64 { (snapshot?.assets ?? []).reduce(0) { $0 + $1.localBytes } }
+
+    /// This iPhone's space, for the bar.
+    private struct Storage {
+        let total: Int64
+        let free: Int64
+
+        static func read() -> Storage? {
+            let home = URL(fileURLWithPath: NSHomeDirectory())
+            guard let values = try? home.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]),
+                  let total = values.volumeTotalCapacity, total > 0,
+                  let free = values.volumeAvailableCapacityForImportantUsage else { return nil }
+            return Storage(total: Int64(total), free: free)
+        }
+
+        func photosFraction(_ photos: Int64) -> Double { min(1, Double(photos) / Double(total)) }
+        func restFraction(_ photos: Int64) -> Double { max(0, min(1, Double(total - free - photos) / Double(total))) }
     }
 
     private func section(_ title: String) -> some View {
