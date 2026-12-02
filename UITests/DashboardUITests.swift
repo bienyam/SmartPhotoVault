@@ -87,7 +87,28 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Storage full? Get your camera back."].exists || app.staticTexts["hero-bytes"].exists)
         XCTAssertTrue(app.buttons["free-up-space"].exists || app.buttons["check-again"].exists,
                       "One action leads: start a check, or check again after a saved one.")
-        XCTAssertEqual(app.tabBars.buttons.count, 3)
+        XCTAssertEqual(app.tabBars.buttons.count, 4)
+    }
+
+    /// Memories 1.1: Memories is second in the bar, Free up is still the tab the app opens on, and the
+    /// other tabs keep their places.
+    func testFreeUpIsStillTheLaunchTabAndMemoriesIsSecond() {
+        let app = launch()
+        let tabs = app.tabBars.buttons
+        XCTAssertEqual((0..<tabs.count).map { tabs.element(boundBy: $0).label }, ["Free up", "Memories", "Archive", "More"])
+        XCTAssertTrue(tabs["Free up"].isSelected)
+    }
+
+    func testMemoriesYearsOpenWithStatusMarks() {
+        let app = launchWithSamples()
+        app.tabBars.buttons["Memories"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["memories-home"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Where a memory lives, at a glance"].exists)
+        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
+        XCTAssertTrue(year.waitForExistence(timeout: 10))
+        year.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["memory-filter"].waitForExistence(timeout: 5))
+        keepScreenshot(of: app, named: "Memories year")
     }
 
     func testSampleDuplicateReview() {
