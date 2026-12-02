@@ -11,6 +11,8 @@ struct MemoryMilestone: Identifiable, Equatable, Sendable {
     let status: MemoryDecision
     let coverPhotoID: String?
     let reason: String?
+    /// The rule that suggested it; nil when the parent made it by hand.
+    var ruleID: String? = nil
 }
 
 extension MemoryStore {
@@ -20,12 +22,13 @@ extension MemoryStore {
             SELECT m.id, m.child_id, m.title, m.date, m.status, m.reason,
               (SELECT item.photo_id FROM item WHERE item.id = m.cover_item),
               (SELECT item.photo_id FROM milestone_item mi JOIN item ON item.id = mi.item_id
-                 WHERE mi.milestone_id = m.id AND item.photo_id IS NOT NULL LIMIT 1)
+                 WHERE mi.milestone_id = m.id AND item.photo_id IS NOT NULL LIMIT 1),
+              m.rule
             FROM milestone m WHERE m.child_id=? AND m.status != 'rejected' ORDER BY COALESCE(m.date, m.created)
             """, [.text(childID)]) { s in
             MemoryMilestone(id: Self.text(s, 0) ?? "", childID: Self.text(s, 1) ?? "", title: Self.text(s, 2) ?? "",
                             date: Self.date(s, 3), status: MemoryDecision(rawValue: Self.text(s, 4) ?? "") ?? .suggested,
-                            coverPhotoID: Self.text(s, 6) ?? Self.text(s, 7), reason: Self.text(s, 5))
+                            coverPhotoID: Self.text(s, 6) ?? Self.text(s, 7), reason: Self.text(s, 5), ruleID: Self.text(s, 8))
         }
     }
 
@@ -45,6 +48,7 @@ struct MemoryChildPage: View {
     @State private var viewing: ViewerRequest?
     @State private var editing = false
     @State private var offer: ProOffer?
+    @State private var reviewing: [MemoryMilestone]?
 
     struct ViewerRequest: Identifiable {
         let id = UUID()
@@ -104,6 +108,10 @@ struct MemoryChildPage: View {
                 .environmentObject(pro)
         }
         .sheet(isPresented: $editing) { MemoryChildEdit(child: child) }
+        .sheet(item: Binding(get: { reviewing.map { ReviewList(items: $0) } }, set: { reviewing = $0?.items }),
+               onDismiss: { Task { await loadMilestones() } }) { list in
+            MilestoneReview(milestones: list.items, children: [child], demo: memories.demo).environmentObject(pro)
+        }
         .proSheet($offer, pro: pro)
         .accessibilityIdentifier("vault")
     }
@@ -172,7 +180,18 @@ struct MemoryChildPage: View {
         }
     }
 
+    private struct ReviewList: Identifiable {
+        let items: [MemoryMilestone]
+        var id: String { items.map(\.id).joined() }
+    }
+
     private func open(_ milestone: MemoryMilestone) {
+        if milestone.status == .suggested {
+            let waiting = milestones.filter { $0.status == .suggested }
+            let start = waiting.firstIndex { $0.id == milestone.id } ?? 0
+            reviewing = Array(waiting[start...] + waiting[..<start])
+            return
+        }
         let kept = milestones.filter { $0.status == .confirmed }
         let slides = kept.map { item in
             MemorySlide(id: item.id, photoID: item.coverPhotoID, title: item.title, meta: meta(item.date), status: status(item.coverPhotoID))
@@ -316,7 +335,8 @@ struct MemoryMilestoneCard: View {
                     .padding(8)
                 }
             VStack(alignment: .leading, spacing: 2) {
-                Text(milestone.title).font(.callout.weight(.bold)).foregroundStyle(Brand.ink).lineLimit(2)
+                Text(suggested && MilestoneRules.isGuess(milestone.ruleID) ? "\(milestone.title)?" : milestone.title)
+                    .font(.callout.weight(.bold)).foregroundStyle(Brand.ink).lineLimit(2)
                 if let line = dateLine { Text(line).font(.caption).foregroundStyle(Brand.muted) }
                 if suggested { Text("Tap to decide").font(.caption.weight(.semibold)).foregroundStyle(Brand.primary) }
             }

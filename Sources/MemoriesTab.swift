@@ -35,6 +35,8 @@ final class MemoriesModel: ObservableObject {
     @Published private(set) var children: [MemoryChildSummary] = []
     @Published private(set) var events: [MemoryEventSummary] = []
     @Published private(set) var suggestions: [MemoryEventSuggestion] = []
+    /// Milestones waiting for the parent's answer, across children, oldest first.
+    @Published private(set) var milestones: [MemoryMilestone] = []
     @Published private(set) var loading = false
     private(set) var demo = false
     private var loadedFor: Date?
@@ -56,6 +58,7 @@ final class MemoriesModel: ObservableObject {
         children = result.children
         events = result.events
         suggestions = result.suggestions
+        milestones = result.milestones
         loadedFor = snapshot.date
     }
 
@@ -70,6 +73,7 @@ final class MemoriesModel: ObservableObject {
         var children: [MemoryChildSummary] = []
         var events: [MemoryEventSummary] = []
         var suggestions: [MemoryEventSuggestion] = []
+        var milestones: [MemoryMilestone] = []
     }
 
     nonisolated private static func read(assets: [AssetRecord], demo: Bool, insights: [String: PhotoInsight]) -> Reading {
@@ -91,6 +95,8 @@ final class MemoriesModel: ObservableObject {
         reading.protected = (try? store.protectedPhotoIDs()) ?? []
 
         let children = (try? store.children()) ?? []
+        let trips = children.isEmpty ? [] : SmartGrouper.trips(from: SmartGrouper.segments(in: assets), calendar: .current,
+                                                               minimum: MemoryEvents.minimum).map { $0.items.map(\.id) }
         for child in children {
             let picked = (try? store.photoIDs(childID: child.id, status: .confirmed)) ?? []
             let removed = (try? store.photoIDs(childID: child.id, status: .rejected)) ?? []
@@ -99,6 +105,13 @@ final class MemoriesModel: ObservableObject {
             let videos = records.filter { $0.mediaType == PHAssetMediaType.video.rawValue }.count
             let cover = records.filter { $0.mediaType == PHAssetMediaType.image.rawValue }
                 .max { ($0.createdAt ?? .distantPast) < ($1.createdAt ?? .distantPast) }?.id
+            // New milestone suggestions: each rule once per child, never one already kept or turned down.
+            let videoRecords = records.filter { $0.mediaType == PHAssetMediaType.video.rawValue }
+            let input = MilestoneRules.Input(child: child, records: records, insights: insights, facts: AssetFacts.all(for: videoRecords),
+                                             trips: trips)
+            let decided = (try? store.decidedRules(childID: child.id)) ?? []
+            try? store.addSuggestions(MilestoneRules.suggestions(input, decided: decided), childID: child.id)
+            reading.milestones += ((try? store.milestones(childID: child.id)) ?? []).filter { $0.status == .suggested }
             reading.children.append(MemoryChildSummary(child: child, photoIDs: ids, photos: records.count - videos, videos: videos,
                                                        milestones: (try? store.milestoneCount(childID: child.id, status: .confirmed)) ?? 0,
                                                        coverPhotoID: child.coverItem ?? cover))
@@ -127,6 +140,7 @@ struct MemoriesTabView: View {
     @EnvironmentObject private var pro: ProStore
     @State private var addingChild = false
     @State private var reviewing = false
+    @State private var reviewingMilestones = false
     @State private var offer: ProOffer?
     @State private var path = NavigationPath()
 
@@ -141,7 +155,11 @@ struct MemoriesTabView: View {
                             .padding(.top, 20)
                     } else {
                         childrenSection
-                        if let first = memories.suggestions.first { suggestionCard(first) }
+                        if let first = memories.milestones.first {
+                            milestoneCard(first)
+                        } else if let first = memories.suggestions.first {
+                            suggestionCard(first)
+                        }
                         yearsSection
                         eventsSection
                     }
@@ -179,10 +197,45 @@ struct MemoriesTabView: View {
         .sheet(isPresented: $reviewing, onDismiss: { Task { await memories.reload(insights: insights.insights) } }) {
             MemorySuggestionReview(suggestions: memories.suggestions, demo: model.isDemo)
         }
+        .sheet(isPresented: $reviewingMilestones, onDismiss: { Task { await memories.reload(insights: insights.insights) } }) {
+            MilestoneReview(milestones: memories.milestones, children: memories.children.map(\.child), demo: model.isDemo,
+                            openChild: { id in
+                                if let summary = memories.children.first(where: { $0.child.id == id }) { path.append(summary) }
+                            })
+                .environmentObject(pro)
+        }
         .proSheet($offer, pro: pro)
     }
 
     // MARK: Sections
+
+    /// The mockup's suggestion card: "Looks like Abby's first steps · Keep it as a milestone? You decide."
+    private func milestoneCard(_ first: MemoryMilestone) -> some View {
+        let count = memories.milestones.count + memories.suggestions.count
+        return Button { reviewingMilestones = true } label: {
+            HStack(spacing: 14) {
+                MemoryPhoto(photoID: first.coverPhotoID)
+                    .frame(width: 58, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Label(count == 1 ? "1 new suggestion" : "\(count) new suggestions", systemImage: "sparkle")
+                        .font(.caption.weight(.bold)).foregroundStyle(Brand.primary)
+                    Text(MilestoneReview.heading(first)).font(.callout.weight(.semibold)).foregroundStyle(Brand.ink)
+                    Text("Keep it as a milestone? You decide.").font(.footnote).foregroundStyle(Brand.muted)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(Brand.muted.opacity(0.6))
+            }
+            .padding(14)
+            .background(Brand.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Brand.cardEdge))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .accessibilityIdentifier("memory-suggestion")
+    }
 
     private var header: some View {
         HStack(alignment: .top) {
