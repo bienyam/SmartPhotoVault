@@ -120,6 +120,27 @@ final class DashboardUITests: XCTestCase {
         app.buttons["child-setup-close"].tap()
     }
 
+    /// The sample family: Abby's card opens her page, and a suggested milestone opens the review.
+    func testChildPageAndMilestoneReview() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        let abby = app.descendants(matching: .any)["memory-child-sample-abby"]
+        XCTAssertTrue(abby.waitForExistence(timeout: 10))
+        abby.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["vault"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Milestones"].exists)
+        keepScreenshot(of: app, named: "Memories child page")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let suggestion = app.buttons["memory-suggestion"]
+        if suggestion.waitForExistence(timeout: 5) {
+            suggestion.tap()
+            XCTAssertTrue(app.buttons["milestone-confirm"].waitForExistence(timeout: 5) || app.buttons["suggestion-confirm"].exists)
+            keepScreenshot(of: app, named: "Memories suggestion")
+        }
+    }
+
     func testMemoriesYearsOpenWithStatusMarks() {
         let app = launchWithSamples()
         app.tabBars.buttons["Memories"].tap()

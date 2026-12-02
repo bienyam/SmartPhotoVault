@@ -76,14 +76,32 @@ final class MemoriesModel: ObservableObject {
         var milestones: [MemoryMilestone] = []
     }
 
+    /// The sample family for UI tests: Abby from the "Family" album, her suggested milestones and the events.
+    nonisolated private static func sample(assets: [AssetRecord], insights: [String: PhotoInsight]) -> Reading {
+        var reading = Reading()
+        reading.suggestions = MemoryEvents.suggestions(assets: assets, insights: insights)
+        guard assets.contains(where: { $0.albumIDs?.contains("album") == true }),
+              let first = assets.compactMap(\.createdAt).min(),
+              let born = Calendar.current.date(byAdding: .month, value: -14, to: first) else { return reading }
+        let abby = MemoryChild(id: "sample-abby", name: "Abby", birthDate: born, source: .album, albumID: "album")
+        let ids = MemoryChildren.photoIDs(of: abby, assets: assets, picked: [], removed: [])
+        let records = assets.filter { ids.contains($0.id) }
+        let found = MilestoneRules.suggestions(MilestoneRules.Input(child: abby, records: records, insights: insights, facts: [:]))
+        reading.milestones = found.map { suggestion in
+            MemoryMilestone(id: "sample-\(suggestion.rule)", childID: abby.id, title: suggestion.title, date: suggestion.date,
+                            status: .suggested, coverPhotoID: suggestion.coverPhotoID, reason: suggestion.reason, ruleID: suggestion.rule)
+        }
+        let videos = records.filter { $0.mediaType == PHAssetMediaType.video.rawValue }.count
+        reading.children = [MemoryChildSummary(child: abby, photoIDs: ids, photos: records.count - videos, videos: videos,
+                                               milestones: 0, coverPhotoID: records.first?.id)]
+        return reading
+    }
+
     nonisolated private static func read(assets: [AssetRecord], demo: Bool, insights: [String: PhotoInsight]) -> Reading {
         var reading = Reading()
         let media = Dictionary(uniqueKeysWithValues: assets.map { ($0.id, $0) })
-        // Sample data never touches the Memories database: it shows suggestions only.
-        guard !demo, let store = try? MemoryStore.openDefault() else {
-            reading.suggestions = MemoryEvents.suggestions(assets: assets, insights: insights)
-            return reading
-        }
+        // Sample data never touches the Memories database.
+        guard !demo, let store = try? MemoryStore.openDefault() else { return sample(assets: assets, insights: insights) }
         let photos = assets.filter { $0.issue == nil }.map { (photoID: $0.id, taken: $0.createdAt, media: $0.mediaType) }
         _ = try? store.items(forPhotos: photos)
         try? store.reconcile(presentPhotoIDs: Set(photos.map(\.photoID)))
@@ -144,12 +162,18 @@ struct MemoriesTabView: View {
     @State private var offer: ProOffer?
     @State private var path = NavigationPath()
 
+    /// UI tests and store pictures: a sample family with dates, an album and a child (--demo-memories).
+    private var sampleFamily: Bool { LaunchFlags.has("--demo-memories") }
+    private var snapshot: ScanSnapshot? { sampleFamily ? DemoLibrary.archiveSnapshot : model.snapshot }
+    private var demo: Bool { sampleFamily || model.isDemo }
+    private var shownInsights: [String: PhotoInsight] { sampleFamily ? DemoLibrary.archiveInsights : insights.insights }
+
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    if model.snapshot == nil {
+                    if snapshot == nil {
                         ArchiveScanCard(model: model)
                             .padding(.horizontal, 20)
                             .padding(.top, 20)
@@ -174,31 +198,39 @@ struct MemoriesTabView: View {
             .navigationDestination(for: MemoryYear.self) { year in
                 MemoryGroupPage(title: year.title, subtitle: "\(year.photos.formatted()) photos · \(year.videos.formatted()) videos",
                                 tally: year.tally, photoIDs: photoIDs(inYear: year.year),
-                                awayItems: memories.away.filter { $0.year == year.year }, memories: memories, snapshot: model.snapshot)
+                                awayItems: memories.away.filter { $0.year == year.year }, memories: memories, snapshot: snapshot)
             }
             .navigationDestination(for: MemoryChildSummary.self) { summary in
-                MemoryChildPage(summary: summary, snapshot: model.snapshot, memories: memories)
+                MemoryChildPage(summary: summary, snapshot: snapshot, memories: memories)
             }
             .navigationDestination(for: MemoryChildYear.self) { entry in
                 MemoryGroupPage(title: "\(entry.name)'s \(String(entry.year))", subtitle: "\(entry.photoIDs.count.formatted()) photos",
-                                tally: entry.tally, photoIDs: entry.photoIDs, awayItems: [], memories: memories, snapshot: model.snapshot)
+                                tally: entry.tally, photoIDs: entry.photoIDs, awayItems: [], memories: memories, snapshot: snapshot)
             }
             .navigationDestination(for: MemoryEventSummary.self) { event in
                 MemoryGroupPage(title: event.group.title,
                                 subtitle: "\(MemoryEvents.dates(event.group.starts, event.group.ends, calendar: .current)) · \(event.photoIDs.count.formatted()) items",
-                                tally: event.tally, photoIDs: event.photoIDs, awayItems: [], memories: memories, snapshot: model.snapshot)
+                                tally: event.tally, photoIDs: event.photoIDs, awayItems: [], memories: memories, snapshot: snapshot)
             }
             .accessibilityIdentifier("memories-home")
         }
-        .task(id: model.snapshot?.date) { await memories.load(model.snapshot, demo: model.isDemo, insights: insights.insights) }
-        .sheet(isPresented: $addingChild, onDismiss: { Task { await memories.reload(insights: insights.insights) } }) {
-            MemoryChildSetup(snapshot: model.snapshot, demo: model.isDemo)
+        .task(id: snapshot?.date) {
+            // Free up runs this pass after each check; starting it here is cheap when it has already run.
+            if let snapshot, !demo { insights.start(snapshot.assets) }
+            await memories.load(snapshot, demo: demo, insights: shownInsights)
         }
-        .sheet(isPresented: $reviewing, onDismiss: { Task { await memories.reload(insights: insights.insights) } }) {
-            MemorySuggestionReview(suggestions: memories.suggestions, demo: model.isDemo)
+        .onChange(of: insights.running) { _, running in
+            // New results name events and find milestones: read again once the pass finishes or rests.
+            if !running { Task { await memories.reload(insights: shownInsights) } }
         }
-        .sheet(isPresented: $reviewingMilestones, onDismiss: { Task { await memories.reload(insights: insights.insights) } }) {
-            MilestoneReview(milestones: memories.milestones, children: memories.children.map(\.child), demo: model.isDemo,
+        .sheet(isPresented: $addingChild, onDismiss: { Task { await memories.reload(insights: shownInsights) } }) {
+            MemoryChildSetup(snapshot: snapshot, demo: demo)
+        }
+        .sheet(isPresented: $reviewing, onDismiss: { Task { await memories.reload(insights: shownInsights) } }) {
+            MemorySuggestionReview(suggestions: memories.suggestions, demo: demo)
+        }
+        .sheet(isPresented: $reviewingMilestones, onDismiss: { Task { await memories.reload(insights: shownInsights) } }) {
+            MilestoneReview(milestones: memories.milestones, children: memories.children.map(\.child), demo: demo,
                             openChild: { id in
                                 if let summary = memories.children.first(where: { $0.child.id == id }) { path.append(summary) }
                             })
@@ -246,9 +278,15 @@ struct MemoriesTabView: View {
                     .accessibilityAddTraits(.isHeader)
                 Text("Your family's photos, in their place.")
                     .font(.subheadline).foregroundStyle(Brand.muted)
+                if insights.running && insights.total > 0 && !demo {
+                    Text(insights.resting ? "Getting to know your photos · resting while the \(Device.name) is warm or saving power"
+                                          : "Getting to know your photos · \(insights.done.formatted()) of \(insights.total.formatted())")
+                        .font(.caption).foregroundStyle(Brand.muted)
+                        .accessibilityIdentifier("memories-progress")
+                }
             }
             Spacer()
-            if model.snapshot != nil {
+            if snapshot != nil {
                 Button(action: addChild) {
                     Image(systemName: "plus")
                         .font(.title3.weight(.semibold))
@@ -386,7 +424,7 @@ struct MemoriesTabView: View {
 
     private func photoIDs(inYear year: Int?) -> [String] {
         let calendar = Calendar.current
-        return (model.snapshot?.assets ?? [])
+        return (snapshot?.assets ?? [])
             .filter { $0.issue == nil && $0.createdAt.map { calendar.component(.year, from: $0) } == year }
             .sorted { ($0.createdAt ?? .distantPast, $0.id) > ($1.createdAt ?? .distantPast, $1.id) }
             .map(\.id)
