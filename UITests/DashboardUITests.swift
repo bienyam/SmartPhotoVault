@@ -99,6 +99,27 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(tabs["Free up"].isSelected)
     }
 
+    /// Set up a child: Continue waits for a name, "Find them for me" is only a "Coming later" note.
+    func testAddChildAsksNameThenHowToFindPhotos() {
+        let app = launchWithSamples()
+        app.tabBars.buttons["Memories"].tap()
+        let add = app.buttons["memory-add-child"]
+        reveal(add, in: app)
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Who is this page for?"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["child-continue"].isEnabled, "Continue waits for a name.")
+        let name = app.textFields["child-name"]
+        name.tap()
+        name.typeText("Abby")
+        app.buttons["child-continue"].tap()
+        XCTAssertTrue(app.staticTexts["How should TidyAway find Abby's photos?"].waitForExistence(timeout: 5))
+        app.buttons["child-find-later"].tap()
+        XCTAssertTrue(app.staticTexts["Coming in a later version, after a legal review."].waitForExistence(timeout: 3))
+        keepScreenshot(of: app, named: "Memories set up a child")
+        app.buttons["child-setup-close"].tap()
+    }
+
     func testMemoriesYearsOpenWithStatusMarks() {
         let app = launchWithSamples()
         app.tabBars.buttons["Memories"].tap()

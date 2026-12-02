@@ -86,6 +86,8 @@ enum Brand {
     static let onPhotoGlass = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
     /// The Both badge on a thumbnail: a solid green with a white check.
     static let savedBadge = Color(light: 0x1E7A4F, dark: 0x1E7A4F)
+    /// Text on a tangerine button: white in light mode, deep navy on the brighter dark-mode tangerine.
+    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x14161F)
     /// The protected shield on a thumbnail, on a white disc.
     static let shield = Color(light: 0xC8501F, dark: 0xC8501F)
 }
