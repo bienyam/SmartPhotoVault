@@ -27,20 +27,35 @@ jobs:
       TEST_RUNNER_PROMO_CAPTURE: "1"
       NOTES: build/promo-notes
       # A promo/*-p2-* branch re-films P2 only (no long clips, no H2 disk fill).
-      SCENES: ${{ inputs.scenes || (contains(github.ref_name, '-p2-') && 'p2' || 'all') }}
+      # promo/p2-b3-capture re-films P2 (archive, originals removed off camera, Get back) on the live build 0b5702c.
+      SCENES: ${{ inputs.scenes || ((contains(github.ref_name, '-p2-') || contains(github.ref_name, 'p2-b3')) && 'p2' || 'all') }}
+      LIVE_BUILD: ${{ contains(github.ref_name, 'p2-b3') && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Gate - the app is exactly release/1.0.1
+      - name: Gate - the app is exactly the live build
         run: |
-          git fetch --no-tags --depth=200 origin release/1.0.1
-          if [ -n "$(git diff FETCH_HEAD HEAD -- Sources project.yml)" ]; then
-            echo "This branch changes Sources or project.yml; footage would not be the live app."; exit 1
-          fi
           mkdir -p "$NOTES/logs"
-          git rev-parse HEAD FETCH_HEAD > "$NOTES/commits.txt"
+          if [ "$LIVE_BUILD" = "1" ]; then
+            # The live 1.0.1 build is 0b5702c (App Store uploads #230 and #231). The only allowed difference is the
+            # UI-test runner's Photos usage string (PR #125), approved by Ben as P2 B3 option (c).
+            BASE=0b5702cd0b6eab5d42316e56b40078bef4a8968e
+            git fetch --no-tags origin "$BASE"
+            if [ -n "$(git diff "$BASE" HEAD -- Sources)" ]; then echo "This branch changes Sources; footage would not be the live app."; exit 1; fi
+            changed=$(git diff "$BASE" HEAD -- project.yml | grep '^[+-] ' | grep -v '^[+-] *#' || true)
+            if [ "$changed" != "+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: \"The TidyAway UI-test runner uses throwaway test photos and videos, and removes them again, while the app is being tested.\"" ]; then
+              echo "project.yml differs by more than the runner's usage string:"; echo "$changed"; exit 1
+            fi
+            git rev-parse HEAD "$BASE" > "$NOTES/commits.txt"
+          else
+            git fetch --no-tags --depth=200 origin release/1.0.1
+            if [ -n "$(git diff FETCH_HEAD HEAD -- Sources project.yml)" ]; then
+              echo "This branch changes Sources or project.yml; footage would not be the live app."; exit 1
+            fi
+            git rev-parse HEAD FETCH_HEAD > "$NOTES/commits.txt"
+          fi
 
       - name: Tools
         run: brew install xcodegen imagemagick ffmpeg exiftool
@@ -202,13 +217,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: promo-dec2026-clips
+          name: ${{ env.LIVE_BUILD == '1' && 'promo-p2-b3-clips' || 'promo-dec2026-clips' }}
           path: build/promo-clips
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: promo-dec2026-notes
+          name: ${{ env.LIVE_BUILD == '1' && 'promo-p2-b3-notes' || 'promo-dec2026-notes' }}
           path: build/promo-notes
           retention-days: 30

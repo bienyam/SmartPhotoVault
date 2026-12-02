@@ -614,6 +614,21 @@ final class PromoCaptureUITests: XCTestCase {
     private func removeOriginalsOffCamera() {
         mark("p2-remove-start")
         var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        // With its own Photos usage string (PR #125, Ben's P2 B3 option c) the runner can ask, and accept
+        // Apple's prompt off camera. A simctl grant alone left it "not determined" (runs 7 to 9).
+        if status == .notDetermined {
+            let asked = PromoBox()
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { result in
+                asked.value = result.rawValue
+                asked.done = true
+            }
+            let until = Date().addingTimeInterval(30)
+            while !asked.done && Date() < until {
+                tapSystemAlert(["Allow Full Access", "Allow Access to All Photos", "Allow"])
+                pause(0.5)
+            }
+            note("runner asked for Photos: \(asked.value)")
+        }
         let wait = Date().addingTimeInterval(20)
         while status != .authorized && Date() < wait {
             pause(1)
