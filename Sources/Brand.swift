@@ -78,6 +78,18 @@ enum Brand {
     static let storageFree = Color(light: 0xE5E5EA, dark: 0x3A3A3C)
     /// The thin ring around the Free dot in the legend, so the empty track can be seen on a card.
     static let storageFreeEdge = Color(light: 0xAEAEB2, dark: 0x7C7C80)
+
+    // MARK: Memories: marks drawn over photos, the same in light and dark
+
+    /// Frosted chips and the Saved-only badge on a photo (used at 42% to 50%).
+    static let photoGlass = Color(light: 0x14100E, dark: 0x14100E)
+    static let onPhotoGlass = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+    /// The Both badge on a thumbnail: a solid green with a white check.
+    static let savedBadge = Color(light: 0x1E7A4F, dark: 0x1E7A4F)
+    /// Text on a tangerine button: white in light mode, deep navy on the brighter dark-mode tangerine.
+    static let onPrimary = Color(light: 0xFFFFFF, dark: 0x14161F)
+    /// The protected shield on a thumbnail, on a white disc.
+    static let shield = Color(light: 0xC8501F, dark: 0xC8501F)
 }
 
 extension Color {

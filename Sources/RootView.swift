@@ -2,7 +2,7 @@ import SwiftUI
 
 /// App shell: a first-launch welcome, then the tab bar.
 struct RootView: View {
-    enum Tab: Hashable { case freeUp, archive, more }
+    enum Tab: Hashable { case freeUp, memories, archive, more }
 
     @StateObject private var model = DashboardModel()
     @ObservedObject private var basket = ArchiveBasket.shared
@@ -40,6 +40,10 @@ struct RootView: View {
             FreeUpView(model: model, openMore: { tab = .more })
                 .tabItem { Label("Free up", systemImage: "sparkles") }
                 .tag(Tab.freeUp)
+            // Second in the bar (Memories 1.1, approved mockup). Free up stays the tab the app opens on.
+            MemoriesTabView(model: model)
+                .tabItem { Label("Memories", systemImage: "photo.on.rectangle.angled") }
+                .tag(Tab.memories)
             ArchiveTabView(model: model)
                 .tabItem { Label("Archive", systemImage: "archivebox") }
                 .tag(Tab.archive)
