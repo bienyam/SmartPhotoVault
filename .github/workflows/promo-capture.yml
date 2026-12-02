@@ -170,8 +170,10 @@ jobs:
             # Before any archive, so the 3 videos really have no copy when the second look appears.
             run_scene testS7SecondLook   s7-second-look
             run_scene testS4bTwoOKs      s4b-two-oks
-            # Plan A, tried once: a file-server share on this runner, reached through Files > Connect to Server.
+            # Plan A was tried once, in run 46822245075: the runner's share worked, but the simulator's Files picker
+            # has no Connect to Server, so the app never saw the share. The board allows one try: Plan B from here on.
             PLAN=B
+            if [ "${SENIORS_TRY_PLAN_A:-0}" = "1" ]; then
             SHARE_USER=promoshare; SHARE_PASS="p$(openssl rand -hex 6)"; SHARE_DIR=/Users/Shared/TidyAwayShare
             {
               sudo dscl . -create /Users/$SHARE_USER && sudo dscl . -create /Users/$SHARE_USER UserShell /usr/bin/false \
@@ -193,6 +195,7 @@ jobs:
             grep -q "NOTE PLAN-A ok" "$NOTES/logs/testS4aShare.log" && PLAN=A
             grep -h "PLAN-A" "$NOTES/logs/testS4aShare.log" | sort -u | tee -a "$NOTES/plan.txt"
             unset TEST_RUNNER_SHARE_PASS
+            fi
             echo "plan used: $PLAN" | tee -a "$NOTES/plan.txt"
             if [ "$PLAN" = "B" ]; then
               run_scene testS3Archive s3-plan-b-archive-files
@@ -203,7 +206,10 @@ jobs:
               run_scene testS5RemoveOriginals -
             fi
             run_scene testS6GetBack      s6-get-back
+            # Larger text through the simulator's own setting (the launch argument didn't apply in run 1).
+            xcrun simctl ui "$DEVICE_ID" content_size extra-extra-large && echo "content size: XXL" | tee -a "$NOTES/setup.txt"
             run_scene testSXLargerText   sx-larger-text
+            xcrun simctl ui "$DEVICE_ID" content_size large || true
             ls -la build/promo-clips
             exit 0
           fi

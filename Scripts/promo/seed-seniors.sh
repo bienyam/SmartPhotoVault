@@ -126,7 +126,7 @@ echo "camera_name,seed_name" > "$OUT/names.csv"
     mv "$f" "$new"
     echo "IMG_$num.$ext,$(basename "$f")" >> "$OUT/names.csv"
     case "$f" in */hero-*) echo "IMG_$num.$ext" > "$OUT/hero.txt" ;; esac
-    num=$(( num + 1 + RANDOM % 3 ))
+    num=$(( num + 2 ))
   done
 }
 echo "hero: $(cat "$OUT/hero.txt" 2>/dev/null)"
