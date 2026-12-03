@@ -11,6 +11,8 @@ struct RootView: View {
     @State private var tab = Tab.freeUp
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @State private var forceWelcome = LaunchFlags.has("--reset-welcome")
+    /// The one-second splash after the launch screen. UI tests that skip animations skip it too.
+    @State private var splashDone = LaunchFlags.has("--ui-fast")
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
@@ -27,9 +29,16 @@ struct RootView: View {
     var body: some View {
         Group {
             if showWelcome {
-                WelcomeStoryView(start: { finishWelcome() })
+                WelcomeStoryView(model: model, start: { finishWelcome() })
             } else {
                 tabs
+            }
+        }
+        // Over the app, which is already drawn underneath, then it fades away.
+        .overlay {
+            if !splashDone {
+                LaunchSplash { withAnimation(.easeOut(duration: 0.35)) { splashDone = true } }
+                    .transition(.opacity)
             }
         }
         .tint(colorScheme == .dark ? Brand.primary : accent)

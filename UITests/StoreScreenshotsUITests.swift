@@ -8,12 +8,11 @@ final class StoreScreenshotsUITests: XCTestCase {
     }
 
     func testStoreScreenshots() {
-        // 1. The welcome story.
+        // 1. The welcome: slide 1, before Apple's Photos dialog.
         var app = XCUIApplication()
         app.launchArguments += ["--reset-welcome", "--ui-fast"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Everyone's ready.\nYour phone isn't."].waitForExistence(timeout: 15)
-                      || app.buttons.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["welcome-allow"].waitForExistence(timeout: 15))
         sleep(2)
         keep(app, "store-01-welcome")
         app.terminate()

@@ -96,6 +96,26 @@ enum Brand {
     /// The "7 DAYS FREE" tag: green, because the trial costs nothing. White on deep green, navy on mint.
     static let trialTag = Color(light: 0x1E7A4F, dark: 0x3DDC97)
     static let onTrialTag = Color(light: 0xFFFFFF, dark: 0x0E2A1E)
+
+    // MARK: The mark, the launch screen and the welcome slides
+
+    /// The logo is not chosen yet (dev round item 11), so the current Sweep mark stands in.
+    /// Change it here; the launch screen's `LaunchMark` picture (120 pt, rounded) is exported from the same art.
+    static let markImage = "BrandMark"
+    static let launchMarkImage = "LaunchMark"
+    /// The size of `LaunchMark` on the launch screen, so the in-app splash starts from the same picture.
+    static let launchMarkSize: CGFloat = 120
+    /// Drawn sample photos on the welcome slides (never real ones): soft gradients, the same in both modes.
+    static let samplePhotos: [(Color, Color)] = [
+        (Color(light: 0xF3C3A0, dark: 0xF3C3A0), Color(light: 0xC9774F, dark: 0xC9774F)),
+        (Color(light: 0xB7CFE0, dark: 0xB7CFE0), Color(light: 0x5F86A5, dark: 0x5F86A5)),
+        (Color(light: 0xD5DFAE, dark: 0xD5DFAE), Color(light: 0x7F9A4C, dark: 0x7F9A4C)),
+        (Color(light: 0xE5C6E0, dark: 0xE5C6E0), Color(light: 0x9C6C97, dark: 0x9C6C97)),
+        (Color(light: 0xF6E0A6, dark: 0xF6E0A6), Color(light: 0xD0A24A, dark: 0xD0A24A))
+    ]
+    /// The soft hill drawn on a sample photo, and the dim ring of an unticked circle on one.
+    static let samplePhotoShine = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+    static let samplePhotoShade = Color(light: 0x000000, dark: 0x000000)
 }
 
 extension Color {
@@ -120,7 +140,7 @@ struct BrandMark: View {
     var size: CGFloat = 112
 
     var body: some View {
-        Image("BrandMark")
+        Image(Brand.markImage)
             .resizable()
             .scaledToFit()
             .frame(width: size, height: size)
