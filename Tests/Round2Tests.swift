@@ -140,6 +140,38 @@ final class BackupCheckTests: XCTestCase {
                     issue: nil, isScreenshot: false, albumIDs: [])
     }
 
+    private func screenshot(_ id: String) -> AssetRecord {
+        AssetRecord(id: id, filename: "\(id).png", mediaType: PHAssetMediaType.image.rawValue, favorite: false,
+                    createdAt: now,
+                    resources: [ResourceFingerprint(type: PHAssetResourceType.photo.rawValue, digest: id, bytes: 7)],
+                    issue: nil, isScreenshot: true, subtypes: PHAssetMediaSubtype.photoScreenshot.rawValue, albumIDs: [])
+    }
+
+    private func screenRecording(_ id: String) -> AssetRecord {
+        AssetRecord(id: id, filename: "\(id).mp4", mediaType: PHAssetMediaType.video.rawValue, favorite: false,
+                    createdAt: now,
+                    resources: [ResourceFingerprint(type: PHAssetResourceType.video.rawValue, digest: id, bytes: 9)],
+                    issue: nil, isScreenshot: false, subtypes: PHAssetMediaSubtype.videoScreenRecording.rawValue, albumIDs: [])
+    }
+
+    func testOnlyScreenshotsAndScreenRecordingsAreNeverAskedAbout() {
+        for selected in [[screenshot("s")], [screenRecording("r")], [screenshot("s"), screenshot("t"), screenRecording("r")]] {
+            XCTAssertNil(BackupCheck.alert(for: .list, selected: selected, archived: []))
+        }
+        XCTAssertEqual(PHAssetMediaSubtype.videoScreenRecording.rawValue, 524_288, "The mark the Screen recordings group reads.")
+    }
+
+    func testAMixedSelectionAsksAboutTheOtherItemsOnly() {
+        let check = BackupCheck.alert(for: .list, selected: [screenshot("s"), video("a", bytes: 100), screenRecording("r")], archived: [])
+        XCTAssertEqual(check?.notBackedUp.map(\.id), ["a"], "Copy first sends only these.")
+        XCTAssertEqual(check?.notBackedUpBytes, 100)
+        XCTAssertEqual(check?.total, 3)
+        XCTAssertEqual(check?.title, "1 of these isn't backed up")
+        XCTAssertEqual(check?.notBackedUpLine, "1 not backed up")
+        XCTAssertNil(BackupCheck.alert(for: .list, selected: [screenshot("s"), video("a")], archived: ["a"]),
+                     "Every other item has a copy, so there is nothing to ask.")
+    }
+
     private func record(_ id: String, photo: String?, parts: [Int] = [], date: Date? = nil) -> ArchivedRecord {
         let others = parts.map { ArchivedPart(type: $0, name: "\(id)-\($0)", bytes: 10, digest: "p\($0)") }
         return ArchivedRecord(id: id, name: "\(id).mov", folderName: "Drive", bytes: 100, digest: "d-\(id)", date: date ?? now,

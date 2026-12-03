@@ -291,11 +291,9 @@ final class DashboardUITests: XCTestCase {
         app.buttons["signoff"].tap()
         XCTAssertTrue(delete.isEnabled)
         delete.tap()
-        // The screenshot has no archive copy, so TidyAway asks once more before Apple does.
-        let anyway = app.buttons["backup-delete-anyway"]
-        XCTAssertTrue(anyway.waitForExistence(timeout: 5))
-        anyway.tap()
+        // Only a screenshot is picked, so the "not backed up" check doesn't ask, though it has no copy.
         XCTAssertTrue(app.staticTexts["Sample data. Nothing was removed."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["backup-title"].exists, "Screenshots skip the backup check.")
     }
 
     // MARK: - 1.0.1 round 2: the "not backed up" check
