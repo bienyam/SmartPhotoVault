@@ -30,7 +30,9 @@ final class CrawlerUITests: XCTestCase {
         // Memories: these copy, bring back, delete or erase for real, open Apple's file window, or sign in.
         "save-go", "bring-back-go", "make-room-go", "memory-erase-confirm", "Remove page",
         "save-where-drive", "save-where-iCloud", "save-where-other", "save-where-home", "save-where-shared",
-        "Connect Google Drive", "Connect OneDrive", "Connect Dropbox"
+        "Connect Google Drive", "Connect OneDrive", "Connect Dropbox",
+        // Make smaller: copies and makes smaller for real, or opens Apple's file window.
+        "shrink-go", "shrink-where-drive", "shrink-where-iCloud", "shrink-where-other", "shrink-where-home", "shrink-where-shared"
     ]
 
     /// Finishing takes a fraction of this; running out means coverage is incomplete.

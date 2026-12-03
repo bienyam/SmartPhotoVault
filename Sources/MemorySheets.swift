@@ -90,6 +90,9 @@ struct MemoryInfoCard: View {
 /// A short message near the bottom (mockup toast), gone after 2.6 s.
 struct MemoryToast: ViewModifier {
     @Binding var text: String?
+    /// With sample data (UI tests) it stays longer: a slow simulator can take over 2 s just to settle
+    /// after the tap, and the toast was gone before the test looked (testAddChildAsksNameThenHowToFindPhotos).
+    static var seconds: Double { LaunchFlags.has("--demo") ? 8 : 2.6 }
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottom) {
@@ -103,7 +106,7 @@ struct MemoryToast: ViewModifier {
                     .padding(.bottom, 104)
                     .transition(.opacity)
                     .task {
-                        try? await Task.sleep(for: .seconds(2.6))
+                        try? await Task.sleep(for: .seconds(MemoryToast.seconds))
                         withAnimation { self.text = nil }
                     }
                     .accessibilityAddTraits(.isStaticText)
