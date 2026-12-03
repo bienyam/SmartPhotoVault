@@ -105,35 +105,60 @@ extension SmartGrouper {
 
     // MARK: - Same shot
 
-    /// Pictures taken moments apart that look alike, in order. Each chain is one series.
+    /// Look-alike sets, each in the order taken. Photos are linked by `sameAs` to an earlier photo in
+    /// the same set (not necessarily the one just before), so every linked group is one series.
     static func series(in assets: [AssetRecord], insights: [String: PhotoInsight]) -> [[AssetRecord]] {
         let photos = assets
             .filter { $0.mediaType == PHAssetMediaType.image.rawValue && $0.createdAt != nil && $0.isScreenshot != true }
             .sorted { $0.createdAt! == $1.createdAt! ? $0.id < $1.id : $0.createdAt! < $1.createdAt! }
-        var result: [[AssetRecord]] = []
-        var current: [AssetRecord] = []
-        for photo in photos {
-            if let last = current.last, insights[photo.id]?.sameAs == last.id {
-                current.append(photo)
-            } else {
-                if current.count > 1 { result.append(current) }
-                current = [photo]
+        let present = Set(photos.map(\.id))
+        var roots: [String: String] = [:]
+        func root(_ id: String) -> String {
+            if let known = roots[id] { return known }
+            var path = [id]
+            var seen: Set<String> = [id]
+            var current = id
+            while let next = insights[current]?.sameAs, present.contains(next), seen.insert(next).inserted {
+                if let known = roots[next] {
+                    current = known
+                    break
+                }
+                path.append(next)
+                current = next
             }
+            for step in path { roots[step] = current }
+            return current
         }
-        if current.count > 1 { result.append(current) }
-        return result
+        var sets: [String: [AssetRecord]] = [:]
+        var order: [String] = []
+        for photo in photos {
+            let key = root(photo.id)
+            if sets[key] == nil { order.append(key) }
+            sets[key, default: []].append(photo)
+        }
+        return order.compactMap { sets[$0] }.filter { $0.count > 1 }
     }
 
-    /// The one that stays on the iPhone: a favorite, then one the person edited, then the sharpest.
+    /// What the best-shot pick knows about one photo.
+    static func shot(_ record: AssetRecord, insights: [String: PhotoInsight], facts: [String: AssetFacts]) -> LookAlikeBest.Shot {
+        let insight = insights[record.id]
+        return LookAlikeBest.Shot(id: record.id, favorite: record.favorite, keptForGood: record.keptForGood,
+                                  edited: facts[record.id]?.edited ?? false, sharpness: insight?.sharpness ?? 0,
+                                  faces: insight?.faces, eyesOpen: insight?.eyesOpen,
+                                  faceQuality: insight?.faceQuality, aesthetics: insight?.aesthetics)
+    }
+
+    /// The one that stays on the iPhone, with why: a favorite, then one kept for good, then one the
+    /// person edited, then the best shot (eyes open, clear faces, sharp, best looking).
+    static func bestWithReason(of series: [AssetRecord], insights: [String: PhotoInsight],
+                               facts: [String: AssetFacts]) -> (record: AssetRecord, reason: String)? {
+        guard let pick = LookAlikeBest.pick(series.map { shot($0, insights: insights, facts: facts) }),
+              let record = series.first(where: { $0.id == pick.id }) else { return nil }
+        return (record, pick.reason)
+    }
+
     static func best(of series: [AssetRecord], insights: [String: PhotoInsight], facts: [String: AssetFacts]) -> AssetRecord? {
-        series.max { a, b in
-            if a.favorite != b.favorite { return b.favorite }
-            if a.keptForGood != b.keptForGood { return b.keptForGood }
-            let editedA = facts[a.id]?.edited ?? false, editedB = facts[b.id]?.edited ?? false
-            if editedA != editedB { return editedB }
-            let sharpA = insights[a.id]?.sharpness ?? 0, sharpB = insights[b.id]?.sharpness ?? 0
-            return sharpA == sharpB ? a.id > b.id : sharpA < sharpB
-        }
+        bestWithReason(of: series, insights: insights, facts: facts)?.record
     }
 
     static func extras(in assets: [AssetRecord], insights: [String: PhotoInsight], facts: [String: AssetFacts]) -> [AssetRecord] {
@@ -151,10 +176,10 @@ extension SmartGrouper {
         let readyIDs = Set(ready.map(\.id))
         let sets = CleanupGrouper.keepSets(in: assets, insights: insights, facts: facts).compactMap { set -> KeepSet? in
             let moving = set.extras.filter { readyIDs.contains($0.id) }
-            return moving.isEmpty ? nil : KeepSet(keep: set.keep, extras: moving, because: set.because)
+            return moving.isEmpty ? nil : KeepSet(keep: set.keep, extras: moving, because: set.because, protectedKeep: set.protectedKeep)
         }
         return SmartGroup(id: "same-shots", kind: .sameShots, title: "Lots of the same shot",
-                          reason: "Taken seconds apart and look alike. The sharpest one stays on your \(Device.name)",
+                          reason: "Taken moments apart and look alike. The best shot stays on your \(Device.name)",
                           records: ready, notYet: all.count - ready.count, when: "Best one stays", sets: sets)
     }
 

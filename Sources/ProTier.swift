@@ -62,7 +62,7 @@ enum ProGate {
     }
 
     private static let smartPickTexts: [String: String] = [
-        "look-alike": "groups photos taken seconds apart that look nearly the same and keeps the sharpest, so you only decide what goes.",
+        "look-alike": "groups photos taken moments apart that look nearly the same and keeps the best shot, so you only decide what goes.",
         "blurry": "gathers the photos that are out of focus or shaken, measured on this \(Device.name), so you can review them in one list.",
         "accidental": "gathers pocket, floor and ceiling shots and videos under 2 seconds, so you can clear them in one pass.",
         "dark": "gathers photos so dark that almost nothing shows, so you can review them in one list.",

@@ -5,8 +5,10 @@ import Photos
 struct KeepSet: Identifiable {
     let keep: AssetRecord
     let extras: [AssetRecord]
-    /// Why this one stays, in a few words: "the sharpest".
+    /// Why this one stays, in a few words: "eyes open, the sharpest".
     let because: String
+    /// True when the kept photo is a favorite, kept for good or edited: it stays whatever anyone picks.
+    var protectedKeep = false
     var id: String { keep.id }
 }
 
@@ -17,7 +19,7 @@ struct CleanupGroup: Identifiable {
     let id: String
     let tier: Tier
     let title: String
-    /// A few words on the card, such as "Keeps the sharpest".
+    /// A few words on the card, such as "Keeps the best shot".
     let why: String
     /// The info button: what is selected, what is kept, how TidyAway decides.
     let info: String
@@ -81,8 +83,8 @@ enum CleanupGrouper {
         let lookAlikes = sets.flatMap(\.extras)
         if lookAlikes.count >= minimum {
             result.append(CleanupGroup(
-                id: "look-alike", tier: .safe, title: "Look-alike shots", why: "Keeps the sharpest",
-                info: "Photos taken seconds apart that look nearly the same. In each set TidyAway keeps one, marked \"Keeping\" with a lock: a favorite or an edited photo if there is one, otherwise the sharpest. The kept photo is never selected and can't be. Only the others are offered, and nothing is selected until you choose.",
+                id: "look-alike", tier: .safe, title: "Look-alike shots", why: "Keeps the best shot",
+                info: "Photos taken moments apart that look nearly the same. In each set TidyAway keeps one, marked \"Keeping\" with a lock: a favorite or an edited photo if there is one, otherwise the best shot, with eyes open, clear faces and sharp detail first. The kept photo is never selected and can't be. Only the others are offered, and nothing is selected until you choose.",
                 items: lookAlikes, sets: sets, symbol: "square.on.square"))
             taken.formUnion(lookAlikes.map(\.id))
         }
@@ -171,15 +173,18 @@ enum CleanupGrouper {
         return result
     }
 
-    /// Look-alike sets with the photo that stays: a favorite, then an edited one, then the sharpest.
+    /// Look-alike sets with the photo that stays: a favorite, then an edited one, then the best shot.
+    /// Favorites and edited photos are never offered.
     static func keepSets(in assets: [AssetRecord], insights: [String: PhotoInsight], facts: [String: AssetFacts]) -> [KeepSet] {
         SmartGrouper.series(in: assets, insights: insights).compactMap { series in
-            guard let keep = SmartGrouper.best(of: series, insights: insights, facts: facts) else { return nil }
+            guard let best = SmartGrouper.bestWithReason(of: series, insights: insights, facts: facts) else { return nil }
+            let keep = best.record
+            let edited = facts[keep.id]?.edited ?? false
             let extras = series.filter { $0.id != keep.id && !$0.keptForGood && !(facts[$0.id]?.edited ?? false) }
             guard !extras.isEmpty else { return nil }
             let because = keep.favorite ? "your favorite" : keep.keptForGood ? Protection.reason
-                : (facts[keep.id]?.edited ?? false) ? "the one you edited" : "the sharpest"
-            return KeepSet(keep: keep, extras: extras, because: because)
+                : edited ? "the one you edited" : best.reason
+            return KeepSet(keep: keep, extras: extras, because: because, protectedKeep: keep.favorite || keep.keptForGood || edited)
         }
     }
 

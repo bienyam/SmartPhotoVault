@@ -16,12 +16,20 @@ struct PhotoInsight: Codable, Equatable, Sendable {
     var sharpness: Double = 0
     /// True when a face fills a good part of the picture.
     var closeFace = false
-    /// The photo just before this one, when they look nearly the same.
+    /// An earlier photo in the same look-alike set. Photos linked this way form one set.
     var sameAs: String?
     /// Average light, 0 (black) to 255. Nil for results read before it was measured.
     var brightness: Double?
     /// True when a face of any size was found. Nil for results read before this was checked.
     var anyFace: Bool?
+    /// Best-shot check, read only for photos in a look-alike set. Nil until read.
+    var faces: Int?
+    /// Faces with both eyes open.
+    var eyesOpen: Int?
+    /// Apple's face capture quality, 0 to 1, averaged over faces.
+    var faceQuality: Double?
+    /// Apple's aesthetics score, about -1 to 1. Nil before iOS 18.
+    var aesthetics: Double?
 
     /// Whether there is a face in the photo. A close face always counts; otherwise nil until checked.
     var hasFace: Bool? { closeFace ? true : anyFace }
@@ -103,7 +111,8 @@ actor InsightStore {
     }
 }
 
-/// Reads small pictures already on the iPhone, in the order they were taken. Never downloads anything.
+/// Reads small pictures already on the iPhone, a few at a time. Never downloads anything.
+/// Look-alike sets are made afterwards from the saved feature prints (`LookAlikeGrouper`).
 actor InsightReader {
     struct Item: Sendable {
         let id: String
@@ -111,49 +120,49 @@ actor InsightReader {
         let image: Bool
     }
 
-    /// Photos this far apart or more are never called the same shot.
-    static let seriesGap: TimeInterval = 20
-    /// How alike two pictures must be, on Apple's own scale (0 is identical). Cautious until tried on real libraries.
-    static let sameShot: Float = 0.30
-
-    private var previous: (item: Item, print: VNFeaturePrintObservation)?
-
-    func read(_ items: [Item]) -> [PhotoInsight] {
-        items.map { item in autoreleasepool { read(item) } }
+    struct Result: Sendable {
+        let id: String
+        /// Nil when only the feature print was read.
+        var insight: PhotoInsight?
+        var print: [Float]?
     }
 
-    private func read(_ item: Item) -> PhotoInsight {
-        var insight = PhotoInsight(id: item.id)
+    /// Reads every item; for the ids in `printOnly` (read before), only the feature print.
+    func read(_ items: [Item], printOnly: Set<String> = []) async -> [Result] {
+        await LookAlikes.concurrently(items) { item in Self.read(item, printOnly: printOnly.contains(item.id)) }
+    }
+
+    private static func read(_ item: Item, printOnly: Bool) -> Result {
+        var result = Result(id: item.id)
         guard let picture = Self.picture(item.id) else {
-            previous = nil
-            return insight
+            if !printOnly { result.insight = PhotoInsight(id: item.id) }
+            return result
         }
+        let print = VNGenerateImageFeaturePrintRequest()
+        print.revision = LookAlikes.printRevision
+        if printOnly {
+            guard item.image, (try? VNImageRequestHandler(cgImage: picture).perform([print])) != nil else { return result }
+            result.print = print.results?.first.flatMap(LookAlikes.vector(of:))
+            return result
+        }
+        var insight = PhotoInsight(id: item.id)
         let classify = VNClassifyImageRequest()
         let faces = VNDetectFaceRectanglesRequest()
-        let print = VNGenerateImageFeaturePrintRequest()
         let requests: [VNRequest] = item.image ? [classify, faces, print] : [classify]
         try? VNImageRequestHandler(cgImage: picture).perform(requests)
         insight.labels = (classify.results ?? [])
             .filter { Recognition.known.contains($0.identifier) && $0.hasMinimumRecall(0.01, forPrecision: 0.9) }
             .map(\.identifier)
             .sorted()
-        guard item.image else { return insight }
+        result.insight = insight
+        guard item.image else { return result }
         insight.closeFace = (faces.results ?? []).contains { $0.boundingBox.width * $0.boundingBox.height > 0.08 }
         insight.anyFace = !(faces.results ?? []).isEmpty
         insight.sharpness = Self.sharpness(of: picture)
         insight.brightness = Self.brightness(of: picture)
-        guard let mark = print.results?.first else {
-            previous = nil
-            return insight
-        }
-        if let before = previous, item.date.timeIntervalSince(before.item.date) < Self.seriesGap {
-            var distance: Float = .greatestFiniteMagnitude
-            if (try? mark.computeDistance(&distance, to: before.print)) != nil, distance <= Self.sameShot {
-                insight.sameAs = before.item.id
-            }
-        }
-        previous = (item, mark)
-        return insight
+        result.insight = insight
+        result.print = print.results?.first.flatMap(LookAlikes.vector(of:))
+        return result
     }
 
     /// Face check only, on the same small picture, for photos read before faces of any size were
@@ -235,7 +244,13 @@ final class InsightModel: ObservableObject {
     private var task: Task<Void, Never>?
     private let reader = InsightReader()
     private let store = InsightStore.standard()
+    private let prints = FeaturePrintStore.standard()
     private var loaded = false
+    /// Photos whose print or best-shot check could not be read this session; tried again next launch,
+    /// not on every pass, so a pass with nothing new does no Vision work.
+    private var unreadable = Set<String>()
+    /// True once look-alike sets were made this session.
+    private var grouped = false
 
     /// For UI tests: made-up results, nothing is read.
     func show(_ sample: [String: PhotoInsight]) {
@@ -271,38 +286,59 @@ final class InsightModel: ObservableObject {
             insights = gathered
             loaded = true
             if !insights.isEmpty { revision += 1 }
+            if let prints {
+                let ids = Set(items.map(\.id))
+                await Task.detached(priority: .utility) { prints.keep(only: ids) }.value
+            }
         } else {
             gathered = insights
+        }
+        let printed: Set<String>
+        if let prints {
+            printed = await Task.detached(priority: .utility) { prints.ids(revision: LookAlikes.printRevision) }.value
+        } else {
+            printed = []
         }
         total = items.count
         var finished = items.reduce(0) { $0 + (gathered[$1.id] == nil ? 0 : 1) }
         done = finished
-        let waiting = items.filter { gathered[$0.id] == nil }
+        // Photos read before feature prints were saved only need their print.
+        let printOnly = Set(items.filter {
+            gathered[$0.id] != nil && $0.image && prints != nil && !printed.contains($0.id) && !unreadable.contains($0.id)
+        }.map(\.id))
+        let waiting = items.filter { gathered[$0.id] == nil || printOnly.contains($0.id) }
         var sinceRevision = 0
         var sinceProgress = 0
+        var sinceRegroup = 0
         // New results waiting to be shown. They are added to what is on screen, never swapped in
         // whole, so results shown meanwhile (sample data in tests) are not lost.
         var fresh: [String: PhotoInsight] = [:]
         var index = 0
         while index < waiting.count, !Task.isCancelled {
-            let state = ProcessInfo.processInfo
-            if state.isLowPowerModeEnabled || state.thermalState == .serious || state.thermalState == .critical {
-                resting = true
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                continue
-            }
-            resting = false
+            if await restIfNeeded() { continue }
             let batch = Array(waiting[index..<min(index + 24, waiting.count)])
             index += batch.count
-            let found = await reader.read(batch)
-            for insight in found {
+            let found = await reader.read(batch, printOnly: printOnly)
+            var newPrints: [String: [Float]] = [:]
+            var newInsights: [PhotoInsight] = []
+            for result in found {
+                if let print = result.print {
+                    newPrints[result.id] = print
+                } else {
+                    unreadable.insert(result.id)
+                }
+                guard let insight = result.insight else { continue }
                 gathered[insight.id] = insight
                 fresh[insight.id] = insight
+                newInsights.append(insight)
             }
-            await store?.append(found)
-            finished += found.count
+            if let prints, !newPrints.isEmpty {
+                await Task.detached(priority: .utility) { prints.save(newPrints, revision: LookAlikes.printRevision) }.value
+            }
+            await store?.append(newInsights)
+            finished += newInsights.count
             sinceRevision += found.count
-            sinceProgress += found.count
+            sinceProgress += newInsights.count
             // The count moves about every hundred photos; the results themselves every six hundred.
             if sinceProgress >= 96 {
                 sinceProgress = 0
@@ -314,14 +350,106 @@ final class InsightModel: ObservableObject {
                 fresh = [:]
                 done = finished
                 revision += 1
+                // Look-alike sets come in during a long first read, without redoing them too often.
+                sinceRegroup += 1
+                if sinceRegroup >= 5 {
+                    sinceRegroup = 0
+                    await regroup(items)
+                }
             }
         }
         done = finished
-        if sinceRevision > 0 {
+        if !fresh.isEmpty {
             insights.merge(fresh) { _, new in new }
             revision += 1
         }
+        guard !Task.isCancelled else { return }
+        // Once a session (so new thresholds apply to photos read before), then only after new reads.
+        if !grouped || !waiting.isEmpty {
+            await regroup(items)
+            grouped = true
+        }
+        await readShots()
         await checkFaces(items)
+    }
+
+    /// Rests while the iPhone is hot or saving power. True when it rested.
+    private func restIfNeeded() async -> Bool {
+        let state = ProcessInfo.processInfo
+        if state.isLowPowerModeEnabled || state.thermalState == .serious || state.thermalState == .critical {
+            resting = true
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            return true
+        }
+        resting = false
+        return false
+    }
+
+    /// Makes the look-alike sets again from the saved feature prints and links each photo to the one
+    /// before it in its set. Photos without a print yet keep the link they had.
+    private func regroup(_ items: [InsightReader.Item]) async {
+        guard let prints else { return }
+        let photos = items.filter(\.image).map { LookAlikeGrouper.Photo(id: $0.id, date: $0.date) }
+        let found = await Task.detached(priority: .utility) { prints.lookAlikeSets(photos) }.value
+        var links: [String: String] = [:]
+        for set in found.sets {
+            for (before, after) in zip(set, set.dropFirst()) { links[after] = before }
+        }
+        var changed: [PhotoInsight] = []
+        for id in found.printed {
+            guard var insight = gathered[id], insight.sameAs != links[id] else { continue }
+            insight.sameAs = links[id]
+            gathered[id] = insight
+            changed.append(insight)
+        }
+        guard !changed.isEmpty else { return }
+        // A later line for the same photo replaces the earlier one when results are loaded.
+        await store?.append(changed)
+        insights.merge(Dictionary(changed.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })) { _, new in new }
+        revision += 1
+    }
+
+    /// The best-shot check (faces, eyes, aesthetics), only for photos in a look-alike set.
+    private func readShots() async {
+        var members = Set<String>()
+        for insight in gathered.values {
+            guard let link = insight.sameAs else { continue }
+            members.insert(insight.id)
+            members.insert(link)
+        }
+        let waiting = members.filter { gathered[$0] != nil && gathered[$0]?.faces == nil && !unreadable.contains($0) }.sorted()
+        var index = 0
+        var changed: [PhotoInsight] = []
+        while index < waiting.count, !Task.isCancelled {
+            if await restIfNeeded() { continue }
+            let batch = Array(waiting[index..<min(index + 24, waiting.count)])
+            index += batch.count
+            let found = await LookAlikes.concurrently(batch) { id in ShotResult(id: id, read: ShotReader.read(id)) }
+            for result in found {
+                guard let read = result.read, var insight = gathered[result.id] else {
+                    unreadable.insert(result.id)
+                    continue
+                }
+                insight.faces = read.faces
+                insight.eyesOpen = read.eyesOpen
+                insight.faceQuality = read.faceQuality
+                insight.aesthetics = read.aesthetics
+                gathered[result.id] = insight
+                changed.append(insight)
+            }
+            if changed.count >= 240 || index >= waiting.count {
+                await publish(changed)
+                changed = []
+            }
+        }
+        await publish(changed)
+    }
+
+    private func publish(_ changed: [PhotoInsight]) async {
+        guard !changed.isEmpty else { return }
+        await store?.append(changed)
+        insights.merge(Dictionary(changed.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })) { _, new in new }
+        revision += 1
     }
 
     /// Receipts & documents leaves out any photo with a face. Results read before faces of any size
