@@ -174,6 +174,8 @@ jobs:
             exit 0
           fi
           if [ "$SCENES" = "travel" ]; then
+            # Ideas New Year post: the Free up piles on the same live build and library (sign-off, then Apple's confirm, cancelled).
+            run_scene testP1FreeUpLargeVideos     ny-freeup-piles-signoff
             run_scene testH2Prep                  -
             disk before-fill
             python3 Scripts/promo/fill-volume.py fill 6200000000 "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
