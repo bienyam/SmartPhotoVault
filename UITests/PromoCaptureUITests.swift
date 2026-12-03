@@ -1,4 +1,5 @@
 import Photos
+import Vision
 import XCTest
 
 /// A flag set from a PhotoKit callback and polled by the test.
@@ -363,7 +364,9 @@ final class PromoCaptureUITests: XCTestCase {
         } else { note("missing checkins-day") }
         pause(1)
         // Time: now + 10 minutes (the disk fill, the Calendar take and the Check-ins take run in between). The reminder 3 days before an event 3 days away is planned for today at this time.
-        let when = Date().addingTimeInterval(10 * 60)
+        // The AI spot moves it to a few minutes ahead later (testAS7SetTime), so here it is an hour off: no event
+        // note can fire on camera during the Calendar and Check-ins takes.
+        let when = Date().addingTimeInterval((env["AISPOT_EVENT"] != nil ? 60 : 10) * 60)
         setTime(to: when)
         pause(1)
         keep("h2-prep-settings")
@@ -471,7 +474,19 @@ final class PromoCaptureUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS[c] %@", env["AISPOT_BANNER_KEY"] ?? "Grandma")).firstMatch
         let deadline = Date().addingTimeInterval(11 * 60)
         while !banner.exists && Date() < deadline { pause(1) }
-        guard banner.exists else { note("no check-in banner"); keep("h2b-no-banner"); return }
+        guard banner.exists else {
+            note("no check-in banner")
+            keep("h2b-no-banner")
+            // Where it would wait if it arrived unseen: Notification Center.
+            let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.005))
+            top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7)))
+            pause(3)
+            mark("h2b-nc-fallback")
+            keep("h2b-nc-fallback")
+            note("notification center: \(banner.exists ? banner.label : "none")")
+            pause(3)
+            return
+        }
         mark("h2b-banner")
         mark("as7-banner")
         note("banner: \(banner.label)")
@@ -863,6 +878,133 @@ final class PromoCaptureUITests: XCTestCase {
     }
 
     // MARK: AI spot (promo/ai-spot/capture-spec.md, rev B): AS-1, AS-2, AS-3. AS-7 reuses the H2 tests.
+
+    /// Off camera, after seeding and before TidyAway's first look: the app's own read of every seeded receipt crop,
+    /// run in this simulator (run 1: the macOS replica passed 3 files, fewer than 3 were filed as paperwork here, so
+    /// no Receipts & documents group formed). Same 360-point PhotoKit picture, the same Vision requests and
+    /// thresholds as PhotoInsights.swift / FreeUpGroups.swift at 0b5702c. Per source photo the crop that lands with
+    /// the highest paper confidence is kept; every other crop is deleted with Apple's own delete (accepted off camera).
+    func testAS0PaperCheck() {
+        guard runnerPhotosAccess() else { note("papers: the runner has no Photos access"); return }
+        var seedName: [String: String] = [:]
+        for pair in (env["AISPOT_PAPERS"] ?? "").split(separator: ",") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if parts.count == 2 { seedName[parts[0]] = parts[1] }
+        }
+        guard !seedName.isEmpty else { note("papers: no AISPOT_PAPERS"); return }
+        var found: [(asset: PHAsset, camera: String, seed: String)] = []
+        PHAsset.fetchAssets(with: .image, options: nil).enumerateObjects { asset, _, _ in
+            for resource in PHAssetResource.assetResources(for: asset) {
+                if let seed = seedName[resource.originalFilename] {
+                    found.append((asset, resource.originalFilename, seed))
+                    break
+                }
+            }
+        }
+        note("papers found in Photos: \(found.count) of \(seedName.count)")
+        var reads: [(asset: PHAsset, camera: String, seed: String, source: String, lands: Bool, score: Float)] = []
+        for item in found.sorted(by: { $0.seed < $1.seed }) {
+            let read = autoreleasepool { paperRead(item.asset) }
+            // paper-r01a-w2.jpg -> r01
+            let source = String(item.seed.dropFirst("paper-".count).prefix(3))
+            reads.append((item.asset, item.camera, item.seed, source, read.lands, read.score))
+            note("paper \(read.lands ? "LANDS" : "misses") \(item.camera) \(item.seed) \(read.detail)")
+        }
+        var keep = Set<String>()
+        for (_, group) in Dictionary(grouping: reads, by: { $0.source }) {
+            if let best = group.filter({ $0.lands }).max(by: { $0.score < $1.score }) { keep.insert(best.camera) }
+        }
+        note("papers kept: \(keep.count) sources: \(reads.filter { keep.contains($0.camera) }.map { "\($0.camera)=\($0.seed)" }.joined(separator: " "))")
+        let drop = reads.filter { !keep.contains($0.camera) }.map(\.asset)
+        guard !drop.isEmpty else { return }
+        let gone = PromoBox()
+        PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.deleteAssets(drop as NSArray) }) { ok, error in
+            gone.value = ok ? 1 : 0
+            gone.done = true
+            if let error { print("NOTE papers delete error: \(error)") }
+        }
+        let deadline = Date().addingTimeInterval(60)
+        while !gone.done && Date() < deadline {
+            tapSystemAlert(["Delete"])
+            pause(0.5)
+        }
+        note("papers deleted off camera: \(drop.count), ok: \(gone.value == 1)")
+        pause(2)
+    }
+
+    /// PhotoInsights.swift `read` + FreeUpGroups.swift `isPaperwork`, blurry and dark rules, on the runner.
+    private func paperRead(_ asset: PHAsset) -> (lands: Bool, score: Float, detail: String) {
+        let options = PHImageRequestOptions()
+        options.isSynchronous = true
+        options.isNetworkAccessAllowed = false
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        var image: UIImage?
+        PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 360, height: 360),
+                                              contentMode: .aspectFit, options: options) { picture, _ in image = picture }
+        guard let picture = image?.cgImage else { return (false, 0, "unreadable") }
+        let classify = VNClassifyImageRequest()
+        let faces = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cgImage: picture).perform([classify, faces])
+        let paper: Set<String> = ["receipt", "document", "printed_page", "checkbook"]
+        let results = classify.results ?? []
+        let labels = results.filter { $0.hasMinimumRecall(0.01, forPrecision: 0.9) }.map(\.identifier)
+        let score = results.filter { paper.contains($0.identifier) }.map(\.confidence).max() ?? 0
+        let faceCount = faces.results?.count ?? 0
+        let sharp = paperSharpness(picture), light = paperBrightness(picture)
+        let lands = !paper.isDisjoint(with: labels) && faceCount == 0 && sharp >= 40 && light >= 14
+        let top = results.prefix(5).map { "\($0.identifier)=\(String(format: "%.2f", $0.confidence))" }.joined(separator: ",")
+        let detail = "labels=\(labels.filter { paper.contains($0) || $0 == "ticket" }.sorted().joined(separator: ",")) faces=\(faceCount) sharp=\(Int(sharp)) light=\(Int(light)) score=\(String(format: "%.2f", score)) top=\(top)"
+        return (lands, score, detail)
+    }
+
+    private func paperGrey(_ image: CGImage, _ side: Int) -> [UInt8] {
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        if let context = CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                   space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) {
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        return pixels
+    }
+
+    private func paperBrightness(_ image: CGImage) -> Double {
+        let pixels = paperGrey(image, 32)
+        return Double(pixels.reduce(0) { $0 + Int($1) }) / Double(pixels.count)
+    }
+
+    private func paperSharpness(_ image: CGImage) -> Double {
+        let side = 128
+        let pixels = paperGrey(image, side)
+        var sum = 0.0, squares = 0.0, count = 0.0
+        for y in 1..<(side - 1) {
+            for x in 1..<(side - 1) {
+                let at = y * side + x
+                let value = Double(4 * Int(pixels[at]) - Int(pixels[at - 1]) - Int(pixels[at + 1]) - Int(pixels[at - side]) - Int(pixels[at + side]))
+                sum += value
+                squares += value * value
+                count += 1
+            }
+        }
+        let mean = sum / count
+        return squares / count - mean * mean
+    }
+
+    /// Off camera, right before AS-7's banner take: the check-in time set to about 3-4 minutes from now. Run 1 set it
+    /// 10 minutes ahead in H2 prep; the banner take then launched TidyAway seconds after that minute had begun, and
+    /// the launch re-plans (EventPicker.notes keeps only notes still ahead, `when > now`), so the note was dropped.
+    func testAS7SetTime() {
+        launch(pro: true)
+        waitForResults()
+        pause(2)
+        openTab("More")
+        pause(1)
+        tapIfPresent("more-checkins", scroll: true)
+        pause(2)
+        setTime(to: Date().addingTimeInterval(4 * 60))
+        pause(1)
+        keep("as7-time-set")
+        app.terminate()
+    }
 
     /// AS-1: Free up with Pro, scrolled until "Worth a look" sits in the upper third with Accidental shots and
     /// Receipts & documents fully visible. Held 3 s.

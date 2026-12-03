@@ -110,10 +110,12 @@ jobs:
             cp build/promo-media/paper-dryrun.txt "$NOTES/" || true
             # Contact sheets for the by-eye check: everything seeded, the receipts kept, and the ones the dry run dropped.
             magick montage build/promo-media/lib/*.JPG -resize 200x200 -geometry +3+3 -tile 12x -label '%f' -pointsize 10 "$NOTES/seed-contact-sheet.jpg" || true
-            mkdir -p build/promo-media/papers-kept
-            for n in $(grep -o 'IMG_[0-9]*.JPG,paper-[^,]*' build/promo-media/names.csv | cut -d, -f1); do cp "build/promo-media/lib/$n" build/promo-media/papers-kept/; done
-            magick montage build/promo-media/papers-kept/*.JPG -resize 300x300 -geometry +3+3 -tile 5x -label '%f' -pointsize 11 "$NOTES/seed-receipts-kept.jpg" || true
-            magick montage build/promo-media/paper-dropped/*.jpg -resize 300x300 -geometry +3+3 -tile 5x -label '%f' -pointsize 11 "$NOTES/seed-receipts-dropped.jpg" || true
+            # Every receipt crop seeded (the in-simulator check keeps one per source; see testAS0PaperCheck).
+            mkdir -p build/promo-media/papers
+            for n in $(grep -o 'IMG_[0-9]*.JPG,paper-[^,]*' build/promo-media/names.csv | cut -d, -f1); do cp "build/promo-media/lib/$n" build/promo-media/papers/; done
+            magick montage build/promo-media/papers/*.JPG -resize 300x300 -geometry +3+3 -tile 7x -label '%f' -pointsize 11 "$NOTES/seed-receipts-all.jpg" || true
+            grep -o 'IMG_[0-9]*.JPG,paper-[^,]*' build/promo-media/names.csv | tr ',' '=' | paste -sd ',' - > build/promo-media/papers.txt
+            cp build/promo-media/papers.txt "$NOTES/" || true
             for f in build/promo-media/clips/*.MOV; do ffmpeg -loglevel error -y -ss 20 -i "$f" -frames:v 1 -vf scale=270:-1 -pix_fmt yuvj420p "build/promo-media/$(basename "$f" .MOV)-still.jpg" || true; done
             magick montage build/promo-media/*-still.jpg -geometry +3+3 -tile 7x -label '%f' -pointsize 10 "$NOTES/seed-videos-sheet.jpg" || true
             for f in build/promo-media/clips/*.MOV; do echo "$(basename "$f") $(ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height -of compact=p=0 "$f" | paste -sd ' ' -)"; done | tee "$NOTES/seed-videos.txt"
@@ -210,6 +212,15 @@ jobs:
             echo "toast: $TEST_RUNNER_AISPOT_TOAST, graduation: $TEST_RUNNER_AISPOT_GRADUATION, anniversary: $TEST_RUNNER_AISPOT_ANNIVERSARY" | tee -a "$NOTES/setup.txt"
             # The spec's afternoon time for AS-1 to AS-3 (9:41 fights the plates' light).
             xcrun simctl status_bar "$DEVICE_ID" override --time '3:42' --dataNetwork wifi --wifiMode active               --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
+            # Off camera, before TidyAway's first look: the app's own recognition, run in this simulator on every
+            # receipt crop; one landing crop per source is kept, the rest deleted (Apple's delete, accepted off camera).
+            export TEST_RUNNER_AISPOT_PAPERS="$(cat build/promo-media/papers.txt)"
+            run_scene testAS0PaperCheck -
+            kept=$(grep -o 'papers kept: .*' "$NOTES/logs/testAS0PaperCheck.log" | head -1 | grep -o 'IMG_[0-9]*\.JPG' || true)
+            echo "papers kept in the simulator: $(echo $kept)" | tee -a "$NOTES/setup.txt"
+            mkdir -p build/promo-media/papers-kept
+            for n in $kept; do cp "build/promo-media/papers/$n" build/promo-media/papers-kept/ || true; done
+            magick montage build/promo-media/papers-kept/*.JPG -resize 300x300 -geometry +3+3 -tile 5x -label '%f' -pointsize 11 "$NOTES/seed-receipts-kept.jpg" || true
             # Off camera: the first check and on-device recognition, so the smart groups exist.
             run_scene test00Prepare -
             run_scene testAS1Shelf       as1-worth-a-look
@@ -226,6 +237,8 @@ jobs:
             disk after-fill
             run_scene testH2aCalendarEvent     as7a-calendar-event
             run_scene testH2CalendarCheckIns   as7b-checkins-calendar
+            # Off camera: the check-in time moved to 3-4 minutes ahead, so the banner take launches before it.
+            run_scene testAS7SetTime -
             run_scene testH2bCheckInBanner     as7-checkin-banner
             python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
             python3 Scripts/promo/frame-sheets.py build/promo-clips "$NOTES" || true

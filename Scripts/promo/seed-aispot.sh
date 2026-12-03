@@ -8,8 +8,8 @@
 #                          a slow zoom and fine grain, CBR 18 / 14 / 10.5 Mbit/s, silent AAC. Dated in story order:
 #                          anniversary oldest, toast newest, all over 30 days old. Faces allowed here (Ben, rev B).
 #   receipts & documents   the CC0 / public-domain photos in Scripts/promo/aispot/receipts (sources in
-#                          aispot-media.tsv), 120-700 days old. A recognition dry run (paper-dryrun.swift) keeps only
-#                          the ones Vision files as paperwork with no face, as the app's group needs.
+#                          aispot-media.tsv), up to two crops per source, 120-700 days old. The deciding recognition
+#                          check runs in the simulator (testAS0PaperCheck); paper-dryrun.swift is information only.
 #   accidental shots       8 dim pocket / floor frames (as in the seniors seed)
 #   filler                 the seniors seed's pinned CC0 flowers, cakes, mountains and dogs (seniors-photos.tsv),
 #                          plus 3 small filler videos, all under 60 MB
@@ -50,13 +50,17 @@ for i in $(seq 0 7); do
   setdate "$out" "$(ago $(( 6 + i * 23 )) 17 $i)"
 done
 
-# 3. Receipts & documents: the committed CC0 / public-domain photos, dated 120-700 days back.
+# 3. Receipts & documents: the committed CC0 / public-domain photos, dated 120-700 days back. Each source photo comes
+#    in up to two crops (r01a / r01b: the same paper, framed wider or tighter); both are seeded, and the in-simulator
+#    dry run (testAS0PaperCheck) keeps the one crop per source that the app's own recognition files best, deleting
+#    the rest off camera before TidyAway's first look. A source keeps one date for both of its crops.
 i=0
 for f in "$HERE"/aispot/receipts/*.jpg; do
   base="$(basename "$f" .jpg)"
+  src="${base%%-*}"; src="${src%[ab]}"; k=$(( 10#${src#r} - 1 ))
   out="$OUT/lib/paper-$base.jpg"
   magick "$f" -auto-orient -resize '4032x4032' -quality 93 "$out"
-  setdate "$out" "$(ago $(( 120 + i * 63 )) $(( 11 + i % 7 )) $(( (i * 13) % 59 )))"
+  setdate "$out" "$(ago $(( 120 + k * 63 )) $(( 11 + k % 7 )) $(( (k * 13) % 59 )))"
   i=$((i + 1))
 done
 awk -F'\t' 'NR>1 && $1=="receipt" {printf "%s,\"%s\",\"%s\",%s,%s\n", $2, $4, $5, $6, $7}' "$HERE/aispot-media.tsv" >> "$OUT/credits.csv"
@@ -64,11 +68,10 @@ awk -F'\t' 'NR>1 && $1=="receipt" {printf "%s,\"%s\",\"%s\",%s,%s\n", $2, $4, $5
 # Phone-sized files for every camera photo (grain moves the app's sharpness and light scores by under 3 and 1.5).
 ls "$OUT"/lib/*.jpg | xargs -P 4 -n 8 python3 "$HERE/grain.py" >> "$OUT/sizes.txt" 2>&1 || true
 
-# 3b. The recognition dry run: keep only the receipts Vision files as paperwork with no face (and not blurry or dark).
+# 3b. The macOS recognition dry run, for information only: in run 1 it passed 3 files of which fewer than 3 were filed
+#     as paperwork in the simulator, so the deciding pass is now in the simulator itself (testAS0PaperCheck).
 swift "$HERE/paper-dryrun.swift" "$OUT"/lib/paper-*.jpg | tee "$OUT/paper-dryrun.txt"
-mkdir -p "$OUT/paper-dropped"
-grep '^misses' "$OUT/paper-dryrun.txt" | cut -f2 | while read -r f; do mv "$f" "$OUT/paper-dropped/"; done
-echo "receipts kept: $(ls "$OUT"/lib/paper-*.jpg 2>/dev/null | wc -l | tr -d ' ') of $i" | tee -a "$OUT/sizes.txt"
+echo "receipt crops seeded: $i (macOS dry run lands: $(grep -c '^LANDS' "$OUT/paper-dryrun.txt"))" | tee -a "$OUT/sizes.txt"
 
 # 4. Memory videos: Ben's reference encode (promo/ai-spot/v2/seed): the still looped, a slow zoom
 #    (zoompan z=1.0+0.0009*on), fine grain (noise alls=6), libx264 veryfast CBR, silent AAC, 45 s at 30 fps.
