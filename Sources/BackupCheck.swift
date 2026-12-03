@@ -19,6 +19,19 @@ enum DeleteFlow: CaseIterable {
     var checksBackup: Bool { self == .list }
 }
 
+extension AssetRecord {
+    /// The subtype bit iOS sets on a screen recording, the one the Screen recordings group reads.
+    /// The SDK CI builds with has no name for it.
+    private static let screenRecordingMark: UInt = 524_288
+
+    /// A screenshot or a screen recording, as iOS marked it. The "not backed up" check never asks
+    /// about these. An item with neither mark, or from a scan too old to hold them, is asked about.
+    var isScreenCapture: Bool {
+        let marks = PHAssetMediaSubtype(rawValue: subtypes ?? 0)
+        return isScreenshot == true || marks.contains(.photoScreenshot) || (subtypes ?? 0) & Self.screenRecordingMark != 0
+    }
+}
+
 /// What a selection looks like against the archive: how many of the items picked for deleting
 /// have a verified TidyAway archive copy, and how many don't.
 ///
@@ -26,12 +39,16 @@ enum DeleteFlow: CaseIterable {
 /// archived uses, and only while the item in Photos is still what was copied: a photo edited after
 /// it was archived is not backed up, because its copy doesn't hold the edit (`BackupLedger.covers`).
 /// iCloud Photos does not count: deleting from Photos removes the item from iCloud too.
+///
+/// Screenshots and screen recordings are left out of both lists (`AssetRecord.isScreenCapture`):
+/// a selection of only those is never asked about, and in a mixed one Copy first leaves them behind.
 struct BackupCheck: Identifiable {
     let id = UUID()
     let backedUp: [AssetRecord]
     let notBackedUp: [AssetRecord]
 
-    var total: Int { backedUp.count + notBackedUp.count }
+    /// Everything picked for deleting, screenshots and screen recordings included.
+    let total: Int
     var notBackedUpBytes: Int64 { notBackedUp.reduce(0) { $0 + $1.displayBytes } }
 
     /// The alert shows only when something could really be lost.
@@ -40,8 +57,10 @@ struct BackupCheck: Identifiable {
     /// `archived` holds the Photos identifiers whose verified archive record still matches the item
     /// as it is in Photos now (`BackupLedger.verifiedPhotoIDs`).
     init(selected: [AssetRecord], archived: Set<String>) {
-        backedUp = selected.filter { archived.contains($0.id) }
-        notBackedUp = selected.filter { !archived.contains($0.id) }
+        let checked = selected.filter { !$0.isScreenCapture }
+        total = selected.count
+        backedUp = checked.filter { archived.contains($0.id) }
+        notBackedUp = checked.filter { !archived.contains($0.id) }
     }
 
     /// Whether to stop and ask before this delete. Nil means go straight on to Apple's confirmation.
