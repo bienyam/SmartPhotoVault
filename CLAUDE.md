@@ -60,6 +60,21 @@ Spec `reports/next-version-memories-spec.md`, plan `reports/next-version-memorie
 - Events are named by moment or date, never by place (no place names in Phase 1). Make room rows start unticked.
 - Stacked PRs: retarget the next PR to the integration branch before merging and never delete a base branch (`--delete-branch` closed #105 once). Pushing many stacked branches restarts every PR's CI; one release build on the top of the stack is the compile check.
 
+## Dev round from the Cleanup comparison (approved by the owner 2026-12-02)
+Ben tested Codeway's "Cleanup: Phone Storage Cleaner" (App Store id 1510944943) and found it simpler, faster and better at finding duplicates and similar shots. Research and the full list: side-session notes `dev-round-proposal.md`, `cleanup-*.md`, `tidyaway-code-audit.md` (outside the repo). Approved, in build order, built on main (1.0.3) and merged forward into `memories/1.1`:
+1. Fast scan: metadata first, full-file hash only for items whose size matches another, saved fingerprints, PhotoKit change history for rescans, no per-item main-thread work. Deleting a duplicate still needs a byte-exact match.
+2. Branded launch screen (no blank flash) with a short logo animation.
+3. Scan during the welcome: Photos access asked during the story, the real scan runs behind the slides, Free up opens with numbers ready.
+4. Similar photos across the library (Vision feature prints in time windows) with a better best shot (eyes open, sharpness, iOS 18 aesthetics); never pre-selected; thresholds calibrated on the owner's phone.
+5. Make smaller straight from Large videos: Low / Medium / High with a before and after size; the original is archived in the same flow, then removal is offered with the usual sign-off. Stays Pro.
+6. Live Photo to still: a new photo-only copy, the original removed with the sign-off and Apple's confirmation; a "Your call" group, never pre-selected, Shared Library items skipped. Free one at a time, Pro for one tap on all.
+7. Free up redesign (one hero number, tiles with count and size, verb buttons such as "Delete 2.1 GB", photo grids, swipe review): mockup first, then the owner approves each change.
+8. Pro: 7-day trial on the yearly plan shown with a timeline and a reminder before billing; Pro offered right after the storage report next to the groups it does; one gentle pulse on Pro entry points. Still no weekly plan, no launch paywall, no limits on deleting.
+9. Duplicates keep the oldest copy (favorites still always kept).
+10. The "not backed up" alert is skipped for screenshots and screen recordings.
+11. Logo rethink: three simple directions as mockups; nothing changes until the owner picks.
+Skipped: email cleaner (frees Gmail, not phone space; Gmail scopes need Google's restricted review), contacts merge, secret vault, widgets.
+
 ## Rules that must hold
 - **HARD RULE (owner, 2026-11-21): never remove, hide or change an existing shipped feature unless that specific change is the intent of the task and the owner has asked for it.** A broad approval ("go with all ★", "trim the list") does not cover dropping a working feature; name each removal on its own and get a yes. Concrete trigger: PR #40 hid the "Other Files location", "Home file server" and "Another Apple Account" archive destinations as part of a bundled "trim destinations" decision, and the owner found them gone in TestFlight. They are restored and guarded by `testEveryArchiveDestinationIsStillOffered`. Before every PR, check the diff for anything removed or hidden that wasn't explicitly asked for.
 - Sign-off before any copy, removal or restore: an unchecked acknowledgment and a disabled button. Wording comes from `ACTION_AUTHORIZATION.md` (short line, disclosure v2, full text behind (i)); do not reword it casually. One sign-off may cover a whole batch.
@@ -111,7 +126,7 @@ Scans saved before #21 or #25 show "Scan again" for categories or album/place fi
 4. TidyAway Receiver desktop app (Windows first): prototype after phone testing.
 5. Fix whatever phone testing finds.
 6. Ship 1.0.2 from main, then prepare TidyAway 2.0 "Memories" from `memories/1.1`.
-7. Major development round (owner, 2026-12-02) from user feedback and competitor apps: the feedback and competitor list are not recorded yet; get them from Ben, propose a keep/change/new list, build only what he approves.
+7. Build the approved dev round (section above), one small PR per item.
 Creator outreach is active (HQ page in `hq/`, the outreach skill); promo video work lives in `promo/` (untracked).
 
 Owner to-dos: trademark clearance for the name, consider making the repo private, counsel review of the `ACTION_AUTHORIZATION.md` wording (including disclosure v2).
