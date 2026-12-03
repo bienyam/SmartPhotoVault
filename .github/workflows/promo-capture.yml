@@ -208,41 +208,9 @@ jobs:
               | tee -a "$NOTES/timestamps.txt"
           }
           if [ "$SCENES" = "aispot" ]; then
-            export TEST_RUNNER_AISPOT_TOAST="$(cat build/promo-media/toast.txt)" TEST_RUNNER_AISPOT_GRADUATION="$(cat build/promo-media/graduation.txt)" TEST_RUNNER_AISPOT_ANNIVERSARY="$(cat build/promo-media/anniversary.txt)"
-            echo "toast: $TEST_RUNNER_AISPOT_TOAST, graduation: $TEST_RUNNER_AISPOT_GRADUATION, anniversary: $TEST_RUNNER_AISPOT_ANNIVERSARY" | tee -a "$NOTES/setup.txt"
-            # The spec's afternoon time for AS-1 to AS-3 (9:41 fights the plates' light).
-            xcrun simctl status_bar "$DEVICE_ID" override --time '3:42' --dataNetwork wifi --wifiMode active               --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
-            # Off camera, before TidyAway's first look: the app's own recognition, run in this simulator on every
-            # receipt crop; one landing crop per source is kept, the rest deleted (Apple's delete, accepted off camera).
-            export TEST_RUNNER_AISPOT_PAPERS="$(cat build/promo-media/papers.txt)"
-            run_scene testAS0PaperCheck -
-            kept=$(grep -o 'papers kept: .*' "$NOTES/logs/testAS0PaperCheck.log" | head -1 | grep -o 'IMG_[0-9]*\.JPG' || true)
-            echo "papers kept in the simulator: $(echo $kept)" | tee -a "$NOTES/setup.txt"
-            mkdir -p build/promo-media/papers-kept
-            for n in $kept; do cp "build/promo-media/papers/$n" build/promo-media/papers-kept/ || true; done
-            magick montage build/promo-media/papers-kept/*.JPG -resize 300x300 -geometry +3+3 -tile 5x -label '%f' -pointsize 11 "$NOTES/seed-receipts-kept.jpg" || true
-            # Off camera: the first check and on-device recognition, so the smart groups exist.
-            run_scene test00Prepare -
-            run_scene testAS1Shelf       as1-worth-a-look
-            run_scene testAS3SecondLook  as3-second-look
-            # AS-2 really deletes the receipts (to Recently Deleted), so it is filmed after AS-1 and AS-3.
-            run_scene testAS2Receipts    as2-receipts-delete
-            # AS-7: the H2 steps with the event "Maya's wedding", all-day, 3 days ahead, at 7:18 in the evening.
-            export TEST_RUNNER_AISPOT_EVENT="Maya's wedding" TEST_RUNNER_AISPOT_BANNER_KEY="Maya"
-            xcrun simctl status_bar "$DEVICE_ID" override --time '7:18' --dataNetwork wifi --wifiMode active               --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
-            run_scene testH2Prep -
-            # A realistic free-space reading (about 6 GB free) while the check-in is planned, as in the H2 runs.
-            disk before-fill
-            python3 Scripts/promo/fill-volume.py fill 6200000000 "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
-            disk after-fill
-            run_scene testH2aCalendarEvent     as7a-calendar-event
-            run_scene testH2CalendarCheckIns   as7b-checkins-calendar
-            # Off camera: the check-in time moved to 3-4 minutes ahead, so the banner take launches before it.
-            run_scene testAS7SetTime -
-            run_scene testH2bCheckInBanner     as7-checkin-banner
-            python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
-            python3 Scripts/promo/frame-sheets.py build/promo-clips "$NOTES" || true
-            ls -la build/promo-clips
+            # Part 1 (receipt check, first look, AS-1, AS-3, AS-2); part 2 (AS-7) runs as its own step after part 1
+            # is uploaded. See Scripts/promo/film-aispot.sh.
+            bash Scripts/promo/film-aispot.sh 1
             exit 0
           fi
           if [ "$SCENES" = "seniors" ]; then
@@ -351,6 +319,19 @@ jobs:
           sleep 20
           disk p1-after-delete
           ls -la build/promo-clips
+
+      - uses: actions/upload-artifact@v4
+        if: always() && env.SCENES == 'aispot'
+        with:
+          name: promo-aispot-part1
+          path: |
+            build/promo-clips
+            build/promo-notes
+          retention-days: 30
+
+      - name: Film AS-7 (AI spot part 2)
+        if: always() && env.SCENES == 'aispot'
+        run: bash Scripts/promo/film-aispot.sh 2
 
       - name: Collect screenshots and notes
         if: always()
