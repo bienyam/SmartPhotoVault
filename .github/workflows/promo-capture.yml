@@ -28,8 +28,9 @@ jobs:
       NOTES: build/promo-notes
       # A promo/*-p2-* branch re-films P2 only (no long clips, no H2 disk fill).
       # promo/p2-b3-capture re-films P2 (archive, originals removed off camera, Get back) on the live build 0b5702c.
-      SCENES: ${{ inputs.scenes || ((contains(github.ref_name, '-p2-') || contains(github.ref_name, 'p2-b3')) && 'p2' || 'all') }}
-      LIVE_BUILD: ${{ contains(github.ref_name, 'p2-b3') && '1' || '0' }}
+      # promo/ideas-travel-* films the Ideas travel posts ("Ski trip" check-in, Help me tidy after, look-alikes) on the live build.
+      SCENES: ${{ inputs.scenes || (contains(github.ref_name, 'ideas-travel') && 'travel' || ((contains(github.ref_name, '-p2-') || contains(github.ref_name, 'p2-b3')) && 'p2' || 'all')) }}
+      LIVE_BUILD: ${{ (contains(github.ref_name, 'p2-b3') || contains(github.ref_name, 'ideas-travel')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -172,6 +173,20 @@ jobs:
             ls -la build/promo-clips
             exit 0
           fi
+          if [ "$SCENES" = "travel" ]; then
+            run_scene testH2Prep                  -
+            disk before-fill
+            python3 Scripts/promo/fill-volume.py fill 6200000000 "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+            disk after-fill
+            run_scene testT1CalendarEvent         t1-calendar-ski-trip
+            run_scene testH2CalendarCheckIns      t-checkins-calendar-allow
+            run_scene testT2CheckInBanner         t2-before-ski-trip-banner
+            python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+            run_scene testT3TidyAfter             t3-tidy-after-info
+            run_scene testH2cLookAlikeSignOff     t4-look-alikes-signoff
+            ls -la build/promo-clips
+            exit 0
+          fi
           run_scene testP3Scan                    p3-s2-freeup-scanning
           run_scene testP1FreeUpLargeVideos       p1-freeup-large-videos-signoff
           run_scene testP3DuplicatesSignOff       p3-s3-duplicates-signoff
@@ -217,13 +232,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.LIVE_BUILD == '1' && 'promo-p2-b3-clips' || 'promo-dec2026-clips' }}
+          name: ${{ env.SCENES == 'travel' && 'promo-travel-clips' || (env.LIVE_BUILD == '1' && 'promo-p2-b3-clips' || 'promo-dec2026-clips') }}
           path: build/promo-clips
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.LIVE_BUILD == '1' && 'promo-p2-b3-notes' || 'promo-dec2026-notes' }}
+          name: ${{ env.SCENES == 'travel' && 'promo-travel-notes' || (env.LIVE_BUILD == '1' && 'promo-p2-b3-notes' || 'promo-dec2026-notes') }}
           path: build/promo-notes
           retention-days: 30

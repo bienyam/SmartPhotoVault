@@ -493,6 +493,104 @@ final class PromoCaptureUITests: XCTestCase {
         pause(2)
     }
 
+    // MARK: Ideas travel T1: the person adds an all-day "Ski trip" in Apple's Calendar (capture day + 3).
+
+    func testT1CalendarEvent() {
+        let calendar = Calendar.current
+        let target = calendar.date(byAdding: .day, value: 3, to: calendar.startOfDay(for: .now))!
+        let cal = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
+        cal.launch()
+        pause(2)
+        dismissIntro(cal)
+        cal.open(URL(string: "calshow:\(Int(target.timeIntervalSinceReferenceDate + 12 * 3600))")!)
+        pause(2.5)
+        dismissIntro(cal)
+        mark("t1-calendar-open")
+        guard let add = firstHittable(cal, ["Add", "Add Event", "New Event", "Add event"], timeout: 8) else {
+            note("no Add in Calendar"); keep("t1-no-add"); return
+        }
+        add.tap()
+        pause(1.5)
+        let titleField = cal.textFields["Title"].waitForExistence(timeout: 6) ? cal.textFields["Title"] : cal.textFields.firstMatch
+        guard titleField.waitForExistence(timeout: 4) else { note("no Title field"); keep("t1-no-title"); return }
+        titleField.tap()
+        mark("t1-typing")
+        for character in "Ski trip" {
+            titleField.typeText(String(character))
+            Thread.sleep(forTimeInterval: 0.08)
+        }
+        mark("t1-typed")
+        pause(1)
+        let allDay = cal.switches["All-day"]
+        if allDay.waitForExistence(timeout: 4) {
+            mark("t1-all-day")
+            allDay.tap()
+        } else { note("no All-day switch") }
+        pause(1.5)
+        keep("t1-new-event")
+        if let save = firstHittable(cal, ["Add", "Done", "Save"], timeout: 4) { save.tap() } else { note("no save button") }
+        mark("t1-saved")
+        pause(3.5)
+        keep("t1-saved-day")
+        pause(1)
+    }
+
+    // MARK: Ideas travel T2: the real "Before Ski trip" check-in notification on the Home Screen.
+
+    func testT2CheckInBanner() {
+        launch(pro: true)
+        pause(4)
+        mark("t2-home")
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Ski trip")).firstMatch
+        let deadline = Date().addingTimeInterval(11 * 60)
+        while !banner.exists && Date() < deadline { pause(1) }
+        guard banner.exists else { note("no check-in banner"); keep("t2-no-banner"); return }
+        mark("t2-banner")
+        note("banner: \(banner.label)")
+        pause(1)
+        keep("t2-banner")
+        pause(3)
+        mark("t2-expand")
+        banner.press(forDuration: 1.2)
+        pause(1)
+        keep("t2-expanded")
+        mark("t2-expanded")
+        pause(4)
+        XCUIDevice.shared.press(.home)
+        pause(2)
+    }
+
+    // MARK: Ideas travel T3: Check-ins > "Help me tidy after" and the app's own explanation of the calendar check-in.
+
+    func testT3TidyAfter() {
+        launch(pro: true)
+        waitForResults()
+        pause(1.5)
+        openTab("More")
+        pause(1.5)
+        tapIfPresent("more-checkins", scroll: true)
+        pause(2)
+        let after = app.switches["checkins-after"]
+        reveal(after)
+        mark("t3-tidy-after")
+        keep("t3-tidy-after")
+        note("tidy after switch: \(after.exists ? ((after.value as? String) ?? "?") : "missing")")
+        pause(3)
+        let info = app.buttons["More about Use my calendar"]
+        if info.waitForExistence(timeout: 5) {
+            mark("t3-info-tap")
+            info.tap()
+            pause(1.5)
+            mark("t3-info")
+            keep("t3-info")
+            pause(5)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+            pause(1.5)
+        } else { note("missing info button") }
+    }
+
     // MARK: P1 measurement (not filmed): the same three videos really deleted; the workflow reads free space around it.
 
     func testP1Measure() {
