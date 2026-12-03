@@ -151,14 +151,13 @@ final class BackupCheckTests: XCTestCase {
         AssetRecord(id: id, filename: "\(id).mp4", mediaType: PHAssetMediaType.video.rawValue, favorite: false,
                     createdAt: now,
                     resources: [ResourceFingerprint(type: PHAssetResourceType.video.rawValue, digest: id, bytes: 9)],
-                    issue: nil, isScreenshot: false, subtypes: PHAssetMediaSubtype.videoScreenRecording.rawValue, albumIDs: [])
+                    issue: nil, isScreenshot: false, subtypes: 524_288, albumIDs: [])
     }
 
     func testOnlyScreenshotsAndScreenRecordingsAreNeverAskedAbout() {
         for selected in [[screenshot("s")], [screenRecording("r")], [screenshot("s"), screenshot("t"), screenRecording("r")]] {
             XCTAssertNil(BackupCheck.alert(for: .list, selected: selected, archived: []))
         }
-        XCTAssertEqual(PHAssetMediaSubtype.videoScreenRecording.rawValue, 524_288, "The mark the Screen recordings group reads.")
     }
 
     func testAMixedSelectionAsksAboutTheOtherItemsOnly() {

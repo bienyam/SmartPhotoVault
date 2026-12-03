@@ -20,11 +20,15 @@ enum DeleteFlow: CaseIterable {
 }
 
 extension AssetRecord {
+    /// The subtype bit iOS sets on a screen recording, the one the Screen recordings group reads.
+    /// The SDK CI builds with has no name for it.
+    private static let screenRecordingMark: UInt = 524_288
+
     /// A screenshot or a screen recording, as iOS marked it. The "not backed up" check never asks
     /// about these. An item with neither mark, or from a scan too old to hold them, is asked about.
     var isScreenCapture: Bool {
         let marks = PHAssetMediaSubtype(rawValue: subtypes ?? 0)
-        return isScreenshot == true || marks.contains(.photoScreenshot) || marks.contains(.videoScreenRecording)
+        return isScreenshot == true || marks.contains(.photoScreenshot) || (subtypes ?? 0) & Self.screenRecordingMark != 0
     }
 }
 
