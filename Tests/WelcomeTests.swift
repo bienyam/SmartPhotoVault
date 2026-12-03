@@ -61,14 +61,19 @@ final class WelcomeTests: XCTestCase {
     }
 
     func testEasesNeverOvershoot() {
-        for step in 0...100 {
-            let x = Double(step) / 100
-            for value in [Ease.out(x), Ease.calm(x)] {
+        // Both eases are lopsided on purpose (they arrive early), so only check: 0 to 1, never back.
+        for ease in [Ease.out, Ease.calm] {
+            XCTAssertEqual(ease(0), 0, accuracy: 0.0001)
+            XCTAssertEqual(ease(1), 1, accuracy: 0.0001)
+            var previous = 0.0
+            for step in 0...100 {
+                let value = ease(Double(step) / 100)
                 XCTAssertGreaterThanOrEqual(value, 0)
                 XCTAssertLessThanOrEqual(value, 1.0001)
+                XCTAssertGreaterThanOrEqual(value, previous - 0.0001, "Never moves backwards, so nothing bounces.")
+                previous = value
             }
         }
-        XCTAssertEqual(Ease.calm(0.5), 0.5, accuracy: 0.1)
     }
 
     func testFullOpenerPlaysOncePerVersion() {
