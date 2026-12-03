@@ -73,6 +73,7 @@ Ben tested Codeway's "Cleanup: Phone Storage Cleaner" (App Store id 1510944943) 
 9. Duplicates keep the oldest copy (favorites still always kept).
 10. The "not backed up" alert is skipped for screenshots and screen recordings.
 11. Logo rethink: three simple directions as mockups; nothing changes until the owner picks.
+Owner emphasis (2026-12-02): navigation flow and simplicity is where Cleanup is ahead ("a mature, well-oiled machine"); spend real time on it, and show flow and screen mockups before building any visible change.
 Skipped: email cleaner (frees Gmail, not phone space; Gmail scopes need Google's restricted review), contacts merge, secret vault, widgets.
 
 ## Rules that must hold
