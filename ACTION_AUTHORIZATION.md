@@ -20,6 +20,14 @@ Used when someone deletes items they picked one by one from a Clean category (sc
 
 Button **Delete [count] items from Apple Photos**.
 
+### Turn Live Photos into stills (dev round item 6, pending owner and counsel)
+
+Used in More types › Live Photos to stills. Nothing is pre-selected; favorites, protected items and Live Photos in an iCloud Shared Library are never offered. TidyAway first adds a new still photo for each picked Live Photo (same date, place, hidden setting and albums; the edited look for an edited one), checks it is in Photos, and only then asks Photos to delete the Live Photo. The checkbox is the short sign-off below; this full text sits behind (i).
+
+> I authorize TidyAway to turn [count] Live Photos I selected into still photos. For each one, TidyAway adds a new still photo to Apple Photos with the same date, place and albums, checks that it is there, and then deletes the Live Photo, including its short video. An edited Live Photo keeps its edited look; the unedited original goes with the Live Photo. If iCloud Photos is on, the Live Photos will also be deleted from iCloud Photos and synced devices. Apple normally keeps deleted items in Recently Deleted for up to 30 days unless they're permanently deleted sooner; after that the videos can't be recovered.
+
+Button **Make [count] stills · saves [size]**. If Apple's confirmation is cancelled, the stills stay and the button becomes **Delete [count] Live Photos**, with the same sign-off.
+
 ### Short sign-off (disclosure v2, approved by the owner 2026-11-21, pending counsel)
 
 Used on every Apple Photos deletion from the Free up tab. The checkbox line is short; the full wording above for that kind of deletion (duplicates or reviewed items) stays one tap away behind an (i) button next to it.

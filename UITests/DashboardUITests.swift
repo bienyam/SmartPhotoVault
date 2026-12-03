@@ -431,6 +431,34 @@ final class DashboardUITests: XCTestCase {
         add(attachment)
     }
 
+    /// More types › Live Photos to stills: nothing picked to begin with, Turn all is Pro, picking one
+    /// by one is free, and the button waits for the sign-off. Sample data changes nothing.
+    func testLivePhotosToStillsPicksOneByOneWithSignOff() {
+        let app = launchWithSamples()
+        reveal(app.buttons["row-more"], in: app)
+        app.buttons["row-more"].tap()
+        let entry = app.buttons["live-stills"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Live Photos"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["live-make"].exists, "Nothing is pre-selected.")
+        let all = app.buttons["live-all"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        all.tap()
+        XCTAssertTrue(app.staticTexts["pro-sheet-title"].waitForExistence(timeout: 5), "Turn all is Pro for free users.")
+        app.buttons["pro-sheet-not-now"].tap()
+        let tile = app.descendants(matching: .any)["live-sample-3"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        tile.tap()
+        let make = app.buttons["live-make"]
+        XCTAssertTrue(make.waitForExistence(timeout: 5))
+        XCTAssertFalse(make.isEnabled, "The button waits for the sign-off.")
+        app.buttons["signoff"].tap()
+        XCTAssertTrue(make.isEnabled)
+        make.tap()
+        XCTAssertTrue(app.staticTexts["removal-message"].waitForExistence(timeout: 5), "Sample data: nothing is changed.")
+    }
+
     func testEveryMoreRowOpens() {
         let app = launch()
         app.tabBars.buttons["More"].tap()
