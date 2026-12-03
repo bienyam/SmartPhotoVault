@@ -33,6 +33,8 @@ struct RootView: View {
             }
         }
         .tint(colorScheme == .dark ? Brand.primary : accent)
+        // "7 DAYS FREE" beside PRO entry points, while the App Store offers this account the trial.
+        .environment(\.proTrial, pro.featuredTrial)
     }
 
     private var tabs: some View {

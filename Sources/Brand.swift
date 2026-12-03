@@ -90,6 +90,12 @@ enum Brand {
     static let onPrimary = Color(light: 0xFFFFFF, dark: 0x14161F)
     /// The protected shield on a thumbnail, on a white disc.
     static let shield = Color(light: 0xC8501F, dark: 0xC8501F)
+
+    // MARK: Pro trial (dev round item 8)
+
+    /// The "7 DAYS FREE" tag: green, because the trial costs nothing. White on deep green, navy on mint.
+    static let trialTag = Color(light: 0x1E7A4F, dark: 0x3DDC97)
+    static let onTrialTag = Color(light: 0xFFFFFF, dark: 0x0E2A1E)
 }
 
 extension Color {

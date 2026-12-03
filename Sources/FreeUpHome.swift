@@ -712,7 +712,10 @@ struct TidyRowLabel: View {
     private var titleParts: some View {
         Text(row.title).font(.headline).foregroundStyle(Brand.ink)
             .multilineTextAlignment(.leading)
-        if locked { ProBadge() }
+        if locked {
+            ProBadge()
+            ProTrialTag()
+        }
         if yours { ChipLabel(text: "Yours", back: Brand.safeTile, color: ArchiveStyle.safeText) }
         if let chip = row.chip { ChipLabel(text: chip, back: row.shelf.tile, color: row.shelf.color) }
     }
@@ -738,6 +741,7 @@ struct TidyPhotoCard: View {
     /// Smart picks kept free for someone who started on 1.0.
     var yours = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.proTrial) private var trial
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
@@ -762,6 +766,8 @@ struct TidyPhotoCard: View {
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .bottomLeading)
         .background { cover }
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        // A Pro card someone can try for free pulses a few times as it comes on screen.
+        .proPulse(cornerRadius: 18, active: locked && trial != nil, repeats: 3)
         .contentShape(Rectangle())
     }
 
@@ -797,7 +803,10 @@ struct TidyPhotoCard: View {
     private var titleParts: some View {
         Text(row.title).font(.headline)
             .multilineTextAlignment(.leading)
-        if locked { ProBadge(onPhoto: true) }
+        if locked {
+            ProBadge(onPhoto: true)
+            ProTrialTag()
+        }
         if yours { ChipLabel(text: "Yours", back: Brand.onViewer, color: Brand.viewer) }
         if let chip = row.chip { ChipLabel(text: chip, back: Brand.onViewer, color: Brand.viewer) }
     }
@@ -844,172 +853,7 @@ struct ShelfHeader: View {
     }
 }
 
-// MARK: - A Pro feature, on a half sheet
-
-/// What a locked row says about itself when tapped.
-struct ProOffer: Identifiable {
-    let id: String
-    let title: String
-    /// Follows the title: "groups look-alike shots…"
-    let what: String
-    /// The person's own numbers, when there are any.
-    let found: String?
-    let symbol: String
-}
-
-/// "Available in TidyAway Pro": what the feature does, one benefit, the trial and the price from
-/// the App Store, then See all plans and Not now. Opens only when a PRO item is tapped.
-struct ProFeatureSheet: View {
-    let offer: ProOffer
-    @EnvironmentObject private var pro: ProStore
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-    @State private var showPlans = false
-
-    /// The free trial, if this Apple Account can still have it. Length and price come from the App Store.
-    private var trial: String? {
-        guard pro.trialEligible, let intro = pro.monthly?.subscription?.introductoryOffer,
-              intro.paymentMode == .freeTrial else { return nil }
-        return ProStore.trialName(intro.period.value, intro.period.unit)
-    }
-
-    private var buttonTitle: String {
-        if let trial { return "Start \(trial) free trial" }
-        if let monthly = pro.monthly { return "Get Pro · \(monthly.displayPrice) a month" }
-        return "Get TidyAway Pro"
-    }
-
-    private var priceLine: String {
-        guard let monthly = pro.monthly else {
-            return pro.loadingProducts || pro.waitingToBuy != nil
-                ? "Getting the price from the App Store…"
-                : "The price is shown by the App Store before you pay."
-        }
-        return trial == nil
-            ? "Renews each month until you cancel. Cancel anytime in Settings."
-            : "Then \(monthly.displayPrice) a month. Cancel anytime in Settings."
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .center, spacing: 14) {
-                    Image(systemName: offer.symbol)
-                        .font(.title2)
-                        .foregroundStyle(Brand.caution)
-                        .frame(width: 52, height: 52)
-                        .background(Brand.lookTile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        ProBadge()
-                        Text("Available in TidyAway Pro")
-                            .font(.title2.weight(.heavy))
-                            .foregroundStyle(Brand.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("pro-sheet-title")
-                    }
-                }
-                (Text(offer.title).fontWeight(.bold).foregroundColor(Brand.ink)
-                    + Text(" \(offer.what)").foregroundColor(Brand.muted))
-                    .font(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let found = offer.found {
-                    Label(found, systemImage: "checkmark")
-                        .font(.subheadline)
-                        .foregroundStyle(Brand.ink)
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Brand.safeTile, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .accessibilityIdentifier("pro-sheet-found")
-                }
-                Button {
-                    Task { await pro.buy(ProStore.monthlyID) }
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(buttonTitle)
-                        if pro.monthly == nil && (pro.loadingProducts || pro.waitingToBuy != nil) {
-                            ProgressView().tint(ArchiveStyle.onAction).accessibilityLabel("Getting the price")
-                        }
-                    }
-                }
-                .buttonStyle(ArchiveButtonStyle())
-                .disabled(pro.busy)
-                .accessibilityIdentifier("pro-sheet-start")
-                Text(priceLine)
-                    .font(.footnote)
-                    .foregroundStyle(Brand.muted)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("pro-sheet-price")
-                if pro.connecting {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text("Connecting to the App Store…")
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Brand.muted)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
-                }
-                if let notice = pro.notice {
-                    Text(notice).font(.footnote).foregroundStyle(Brand.caution)
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
-                }
-                HStack(spacing: 28) {
-                    Button("See all plans") { showPlans = true }
-                        .font(.body.weight(.semibold))
-                        .tint(ArchiveStyle.link)
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("pro-sheet-plans")
-                    Button("Not now") { dismiss() }
-                        .font(.body)
-                        .tint(Brand.muted)
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("pro-sheet-not-now")
-                }
-                .frame(maxWidth: .infinity)
-                HStack(spacing: 16) {
-                    Button("Terms of Use") { openURL(ProPurchaseControls.termsURL) }
-                    Button("Privacy Policy") { openURL(ProPurchaseControls.privacyURL) }
-                }
-                .font(.caption)
-                .tint(Brand.muted)
-                .frame(maxWidth: .infinity)
-            }
-            .frame(maxWidth: 520)
-            .padding(.horizontal, 22)
-            .padding(.top, 26)
-            .padding(.bottom, 12)
-            .frame(maxWidth: .infinity)
-        }
-        .background(Brand.background)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .onChange(of: pro.unlocked) { _, unlocked in
-            if unlocked { dismiss() }
-        }
-        // "Not now", a swipe down or leaving the screen: a plan queued here is not bought later.
-        .onDisappear { pro.cancelQueuedBuy() }
-        .sheet(isPresented: $showPlans) {
-            NavigationStack {
-                ProUpgradeView()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Close") { showPlans = false } }
-                    }
-            }
-            .environmentObject(pro)
-        }
-    }
-}
-
-extension View {
-    /// Opens the half sheet for a Pro feature. Used wherever a PRO item can be tapped.
-    func proSheet(_ offer: Binding<ProOffer?>, pro: ProStore) -> some View {
-        sheet(item: offer) { ProFeatureSheet(offer: $0).environmentObject(pro) }
-    }
-}
+// The Pro half sheet (`ProFeatureSheet`, `ProOffer`, `proSheet`) lives in ProFeatureSheet.swift.
 
 /// One thank-you for people who started on 1.0, shown once.
 struct EarlySupporterNote: View {

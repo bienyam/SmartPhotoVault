@@ -33,24 +33,53 @@ enum ProPlanLists {
 
 /// The one place that explains TidyAway Pro. It never interrupts: people open it from More,
 /// or from "See all plans" on the half sheet where a Pro feature starts.
+/// Before Pro: "Let TidyAway do the work", the trial timeline when the App Store offers one, the three
+/// plans (yearly first), then what stays free and what Pro adds, with the start button pinned below.
 struct ProUpgradeView: View {
     @EnvironmentObject private var pro: ProStore
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var choice = ProPlanChoice.yearly
 
-    /// The lists are longer than one screen, so the plans stay pinned at the bottom. At the largest
-    /// text sizes they would cover the page, so they sit in the page instead.
+    /// The lists are longer than one screen, so the button stays pinned at the bottom. At the largest
+    /// text sizes it would cover the page, so it sits in the page instead.
     private var pinned: Bool { !typeSize.isAccessibilitySize }
+    /// Nothing bought yet (testers included): offer the plans. Otherwise show what is unlocked.
+    private var offering: Bool { pro.plan == .none }
 
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("TidyAway Pro").font(.title2.bold())
-                    Text("Monthly, yearly, or once for life. Your choice.")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 14) {
+                    ProOfferHeader(titleID: "pro-title")
+                    Text("One-tap clean, Make smaller, unlimited archive.")
+                        .font(.subheadline)
+                        .foregroundStyle(Brand.muted)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                    if offering { ProOfferTimeline(text: pro.offerText(for: choice)) }
                 }
                 .padding(.vertical, 4)
-                .accessibilityElement(children: .combine)
+            }
+            Section {
+                if offering {
+                    if pro.testerAccess {
+                        Label("Pro is on for testers. Buying below is free in TestFlight.", systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(Brand.safe)
+                            .accessibilityIdentifier("pro-tester")
+                    }
+                    ProPlanPicker(choice: $choice, idPrefix: "pro-")
+                        .buttonStyle(.borderless)
+                    if !pinned {
+                        ProStartButton(choice: choice, id: "pro-start", priceID: "pro-price")
+                        ProStoreStatus()
+                    }
+                    Label("Family Sharing included", systemImage: "person.2")
+                        .font(.footnote)
+                        .foregroundStyle(Brand.muted)
+                        .accessibilityIdentifier("pro-family")
+                } else {
+                    ProPurchaseControls(part: .plans)
+                }
             }
             Section("Always free") {
                 ForEach(ProPlanLists.alwaysFree, id: \.text) { item in
@@ -70,7 +99,7 @@ struct ProUpgradeView: View {
                 }
             }
             Section {
-                ProPurchaseControls(part: pinned ? .terms : .all)
+                ProPurchaseControls(part: .terms)
             } footer: {
                 Text("Pro is optional. Cleaning up your \(Device.name) and getting your photos back stay free.")
             }
@@ -80,14 +109,18 @@ struct ProUpgradeView: View {
         // A plan tapped before its price arrived is not bought after this page has gone.
         .onDisappear { pro.cancelQueuedBuy() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if pinned {
-                ProPurchaseControls(part: .plans)
-                    .frame(maxWidth: 520)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(.regularMaterial)
-                    .overlay(alignment: .top) { Divider() }
+            if pinned && offering {
+                VStack(spacing: 6) {
+                    ProStartButton(choice: choice, id: "pro-start", priceID: "pro-price")
+                    ProStoreStatus()
+                }
+                .frame(maxWidth: 520)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity)
+                .background(.regularMaterial)
+                .overlay(alignment: .top) { Divider() }
             }
         }
     }

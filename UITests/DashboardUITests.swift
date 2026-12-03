@@ -720,6 +720,8 @@ final class DashboardUITests: XCTestCase {
         app.buttons["more-pro"].tap()
         XCTAssertTrue(app.navigationBars["TidyAway Pro"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Monthly, yearly, or once for life. Your choice."].exists)
+        XCTAssertEqual(app.staticTexts["pro-title"].label, "Let TidyAway do the work")
+        XCTAssertTrue(app.buttons["pro-start"].exists, "The start button is pinned below the lists.")
         XCTAssertTrue(app.staticTexts["Archive up to 5 GB, with every copy checked"].exists)
         // The Pro list is longer than one screen now; the purchase part sits below the features.
         reveal(app.buttons["pro-monthly"], in: app)
@@ -1077,15 +1079,48 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Pro"), "A Pro row stays visible, with its badge. \(row.label)")
         row.tap()
         XCTAssertTrue(app.staticTexts["pro-sheet-title"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["pro-sheet-title"].label, "Available in TidyAway Pro")
+        XCTAssertEqual(app.staticTexts["pro-sheet-title"].label, "Let TidyAway do the work")
         XCTAssertTrue(app.buttons["pro-sheet-start"].exists)
         XCTAssertTrue(app.buttons["pro-sheet-plans"].exists)
+        // No trial from the App Store (it never answers in CI): plain wording, no timeline, no tag.
+        XCTAssertFalse(app.buttons["pro-sheet-start"].label.contains("free trial"), app.buttons["pro-sheet-start"].label)
+        XCTAssertFalse(app.descendants(matching: .any)["pro-timeline"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["pro-trial-tag"].exists)
+        XCTAssertTrue(app.buttons["pro-sheet-yearly"].exists && app.buttons["pro-sheet-monthly"].exists && app.buttons["pro-sheet-lifetime"].exists)
+        XCTAssertTrue(app.buttons["pro-sheet-restore"].exists, "Restore purchases is on the sheet.")
         keepScreenshot(of: app, named: "Pro half sheet")
         app.buttons["pro-sheet-not-now"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["pro-sheet-title"].exists)
         // The free lists never ask.
         XCTAssertFalse(app.buttons["row-duplicates"].label.contains("Pro"))
+    }
+
+    /// With a free trial on offer (`--trial` stands in for the App Store): the timeline, the tag on
+    /// the yearly plan and on Pro cards, and "Start 7-day free trial". Picking monthly drops the trial wording.
+    func testTrialEligibleSheetShowsTheTimeline() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo", "--trial"]
+        app.launch()
+        let row = app.buttons["smart-screenshots"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        reveal(row, in: app)
+        XCTAssertTrue(row.label.contains("7 DAYS FREE"), "A PRO card shows the trial. \(row.label)")
+        row.tap()
+        let start = app.buttons["pro-sheet-start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.label.hasPrefix("Start 7-day free trial"), start.label)
+        XCTAssertTrue(app.descendants(matching: .any)["pro-timeline"].exists)
+        XCTAssertTrue(app.staticTexts["Day 5"].exists)
+        XCTAssertTrue(app.staticTexts["Day 7"].exists)
+        XCTAssertTrue(app.buttons["pro-sheet-yearly"].label.contains("7 DAYS FREE"), app.buttons["pro-sheet-yearly"].label)
+        XCTAssertTrue(app.buttons["pro-sheet-yearly"].isSelected, "Yearly is picked to begin with.")
+        keepScreenshot(of: app, named: "Pro sheet with trial")
+        app.buttons["pro-sheet-monthly"].tap()
+        XCTAssertFalse(start.label.contains("free trial"), start.label)
+        XCTAssertFalse(app.descendants(matching: .any)["pro-timeline"].exists)
+        app.buttons["pro-sheet-not-now"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
     }
 
     func testSeeAllPlansOpensTheProPageFromTheSheet() {
