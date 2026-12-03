@@ -4,10 +4,11 @@ iPhone app for phone and cloud storage cleanup and archiving. Display name **Tid
 
 ## Product
 - Goal: small versions on the phone, full resolution in iCloud, and a third-party store as a true archive that can be pulled back on demand.
-- Archive destinations: Google Drive first (through Files), home file server, iCloud Drive, other Files locations. More "plugins" later, by demand.
-- Tabs today: Free up, Archive, More (the line below is the original plan, kept for history).
+- Archive destinations: drive plugged into the iPhone, Google Drive (Google sign-in), OneDrive and Dropbox (#59, #60, #73: uploaded without using iPhone space), home file server, iCloud Drive, another Apple Account, other Files locations. More "plugins" later, by demand.
+- Tabs today: Free up, Archive, More. TidyAway 2.0 adds Memories as the second tab (see below). The line below is the original plan, kept for history.
 - Tabs: Home, Clean, Archive, Archived, Ledger.
-- Pricing (owner, 2026-11-21): generous free tier; Pro is $7.99 a month (com.bienyam.SmartPhotoVault.pro.monthly, group "TidyAway Pro") or $39.99 lifetime (com.bienyam.SmartPhotoVault.storagepro), both with Family Sharing. Never weekly subscriptions.
+- Pricing (owner, 2026-11-21): generous free tier; Pro is $7.99 a month (com.bienyam.SmartPhotoVault.pro.monthly, group "TidyAway Pro") or $39.99 lifetime (com.bienyam.SmartPhotoVault.storagepro), both with Family Sharing. A yearly plan with a free trial was added (com.bienyam.SmartPhotoVault.pro.yearly, #65, #91); prices and trials come from StoreKit. Never weekly subscriptions.
+- Founder story (outreach decision, 2026-12-02): creator first emails tell Ben's own story (programmer and dad, iPhone always full of his kids' photos, deleting old photos never gave the space back, copies across phone, iCloud and Google were complicated and scary, TidyAway born out of necessity, most of it is free, not a storage company and doesn't want to be). The wording lives in `.claude/skills/tidyaway-creator-outreach/SKILL.md`; use that skill for any creator outreach.
 - Owner prefers brief, direct updates and iterating in small steps.
 
 ## Simplify redesign (approved by the owner 2026-11-21)
@@ -51,6 +52,32 @@ Mockup: `C:/Projects/Tideway/mockups/1.0.1/v101-feedback-mockup.html`. Branch `f
 - **Not backed up check** (`BackupCheck`, `BackupAlert`): after the sign-off and before Apple's confirmation, every time, when a selected item has no verified archive record. Copy first sends only those items to Archive; Delete anyway goes on. Skipped for Duplicates and Already archived (`DeleteFlow`). iCloud Photos never counts as a backup. A photo edited after it was archived is NOT backed up (`BackupLedger.covers`: same kinds of files as were copied, and not changed in Photos since the copy was recorded). Tapping outside the alert is Cancel: nothing is deleted.
 - **Rating prompt** (`RatingPrompt`): Apple's own prompt, once, after the second finished cleanup or archive, only when a result screen closes. Never in UI tests.
 
+## TidyAway 2.0 "Memories" (approved by the owner 2026-12-01)
+Spec `reports/next-version-memories-spec.md`, plan `reports/next-version-memories-plan.html`, research `reports/photo-memories-painpoints-2026-12.md`, build log `reports/memories-build-log.md` (on `memories/1.1`).
+- One release with the full Phase 1 ("I don't want to publish bits and pieces"): Memories tab second in the bar, Years, events and trips, children (album or hand-picked, ages, milestones), child page (Vault) and viewer, Best of the year review (about 60 per child per year), Save to my drive, Bring back, Make room, Children & privacy with erase. No face matching; Phase 2 (face matching, music, birthday reminder) stays out.
+- Owner approved: the name TidyAway 2.0 "Memories", the six mockup changes, the Best of the year review design, "picked folder plus path" for Files destinations, and the `ArchiveEngine` extraction (#103).
+- Built on the integration branch `memories/1.1` (#102 to #124, #126 merged there, not into main). `MARKETING_VERSION` stays as it is until the release is prepared (1.0.2 ships from main first); set it to 2.0 then and flag it.
+- Events are named by moment or date, never by place (no place names in Phase 1). Make room rows start unticked.
+- Stacked PRs: retarget the next PR to the integration branch before merging and never delete a base branch (`--delete-branch` closed #105 once). Pushing many stacked branches restarts every PR's CI; one release build on the top of the stack is the compile check.
+
+## Dev round from the Cleanup comparison (approved by the owner 2026-12-02)
+Ben tested Codeway's "Cleanup: Phone Storage Cleaner" (App Store id 1510944943) and found it simpler, faster and better at finding duplicates and similar shots. Research and the full list: side-session notes `dev-round-proposal.md`, `cleanup-*.md`, `tidyaway-code-audit.md` (outside the repo). Approved, in build order, built on main (1.0.3) and merged forward into `memories/1.1`:
+1. Fast scan: metadata first, full-file hash only for items whose size matches another, saved fingerprints, PhotoKit change history for rescans, no per-item main-thread work. Deleting a duplicate still needs a byte-exact match.
+2. Branded launch screen (no blank flash) with a short logo animation.
+3. Scan during the welcome: Photos access asked during the story, the real scan runs behind the slides, Free up opens with numbers ready.
+4. Similar photos across the library (Vision feature prints in time windows) with a better best shot (eyes open, sharpness, iOS 18 aesthetics); never pre-selected; thresholds calibrated on the owner's phone.
+5. Make smaller straight from Large videos: Low / Medium / High with a before and after size; the original is archived in the same flow, then removal is offered with the usual sign-off. Stays Pro.
+6. Live Photo to still: a new photo-only copy, the original removed with the sign-off and Apple's confirmation; a "Your call" group, never pre-selected, Shared Library items skipped. Free one at a time, Pro for one tap on all.
+7. Free up redesign (one hero number, tiles with count and size, verb buttons such as "Delete 2.1 GB", photo grids, swipe review): mockup first, then the owner approves each change.
+8. Pro: 7-day trial on the yearly plan shown with a timeline and a reminder before billing; Pro offered right after the storage report next to the groups it does; one gentle pulse on Pro entry points. Still no weekly plan, no launch paywall, no limits on deleting.
+9. Duplicates keep the oldest copy (favorites still always kept).
+10. The "not backed up" alert is skipped for screenshots and screen recordings.
+11. Logo rethink: three simple directions as mockups; nothing changes until the owner picks.
+Owner emphasis (2026-12-02): navigation flow and simplicity is where Cleanup is ahead ("a mature, well-oiled machine"); spend real time on it, and show flow and screen mockups before building any visible change.
+Owner mockup notes (2026-12-02): the first-launch slideshow highlights the features, animated yet professional (top priority; it can reuse the walkthrough video); the space-to-clear number stays at the top of Free up with a button to a stats and analysis page; the 7-day trial stands out with pulsing buttons; every category shows its size and count; Make smaller works on one video or a batch. The trial is not offered at the end of the welcome (owner: "No, only later"); no paywall at launch stands.
+Owner (2026-12-02): after Photos access, a short professional training video shows how the main features work (it plays while the scan runs), with a longer walk-through by module (Make smaller, archiving, getting pictures back, choosing storage, the other main features). "Speed is everything": long work runs in the background so nobody waits.
+Skipped: email cleaner (frees Gmail, not phone space; Gmail scopes need Google's restricted review), contacts merge, secret vault, widgets.
+
 ## Rules that must hold
 - **HARD RULE (owner, 2026-11-21): never remove, hide or change an existing shipped feature unless that specific change is the intent of the task and the owner has asked for it.** A broad approval ("go with all ★", "trim the list") does not cover dropping a working feature; name each removal on its own and get a yes. Concrete trigger: PR #40 hid the "Other Files location", "Home file server" and "Another Apple Account" archive destinations as part of a bundled "trim destinations" decision, and the owner found them gone in TestFlight. They are restored and guarded by `testEveryArchiveDestinationIsStillOffered`. Before every PR, check the diff for anything removed or hidden that wasn't explicitly asked for.
 - Sign-off before any copy, removal or restore: an unchecked acknowledgment and a disabled button. Wording comes from `ACTION_AUTHORIZATION.md` (short line, disclosure v2, full text behind (i)); do not reword it casually. One sign-off may cover a whole batch.
@@ -89,15 +116,20 @@ Simplify redesign merged 2026-11-21:
 - #33 ProStore (app-wide, launch-time update listener), 5 GB free archive, Pro gates on album/place filters, Advanced analysis and saved comparisons. StoreKit calls hang headless in CI, so the purchase is tested only on a device.
 - #34 archive folder check on pick (NTFS, FAT32, read-only, free space, test write); a drive plugged into the iPhone is the first destination.
 - #35 progressive scan: biggest items first, partial results every ~1.5 s, deleting allowed during a check.
-Open: #9 and #10 are older PRs from a previous agent that overlap main; close only if confirmed superseded.
+1.0.1 (#82 to #89: Storage Score, Storage Checkup, More option C, free vs Pro option B, grandfathering, preview before delete, round 2 feedback) is live on the App Store (id 6836546403).
+1.0.2 merged on main (#91 to #101: yearly plan, store and safety fixes, long-video alert, lists kept in sync with Photos, duplicate archive copies, Large files in Files, Make smaller). `MARKETING_VERSION` on main still reads 1.0.1.
+Open: #90 (Windows PC guide for NTFS drives), #125 (UI-test runner Photos string for promo capture; do not merge without Ben), #81 (store pictures, draft, do not merge). #9 and #10 are older PRs from a previous agent that overlap main; close only if confirmed superseded.
 
 Scans saved before #21 or #25 show "Scan again" for categories or album/place filters. Location is stored rounded to about 1 km; the privacy text says so.
 
 ## Next
 1. Owner runs `PHONE_TEST_CHECKLIST.md` on a physical iPhone with throwaway items, including a USB-C drive and the Pro sandbox purchase.
 2. Owner: add a bank account and W-9 in App Store Connect so the Paid Apps Agreement goes active (needed even for sandbox purchases). Both Pro products exist; each needs a review screenshot and goes to review with the first app version.
-3. Google Drive connection built (Google Cloud project `tidyaway`, iOS OAuth client for com.bienyam.SmartPhotoVault, `drive.file` scope, consent screen in Testing with the owner as the only test user). Before public launch: publish the consent screen (needs a privacy policy URL and app home page on the Branding page) and verify with Google. Uploads stage a verified local copy first, so a nearly full iPhone may not fit a large video: stream uploads later.
+3. Google Drive connection built (Google Cloud project `tidyaway`, iOS OAuth client for com.bienyam.SmartPhotoVault, `drive.file` scope, consent screen in Testing with the owner as the only test user). Before public launch: publish the consent screen (needs a privacy policy URL and app home page on the Branding page) and verify with Google. Uploads stream in 8 MB pieces with no local copy (#42).
 4. TidyAway Receiver desktop app (Windows first): prototype after phone testing.
-5. Fix whatever phone testing finds; only then consider removal after archiving. Promo stays parked.
+5. Fix whatever phone testing finds.
+6. Ship 1.0.2 from main, then prepare TidyAway 2.0 "Memories" from `memories/1.1`.
+7. Build the approved dev round (section above), one small PR per item.
+Creator outreach is active (HQ page in `hq/`, the outreach skill); promo video work lives in `promo/` (untracked).
 
 Owner to-dos: trademark clearance for the name, consider making the repo private, counsel review of the `ACTION_AUTHORIZATION.md` wording (including disclosure v2).
