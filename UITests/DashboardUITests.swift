@@ -375,6 +375,56 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(delete.exists)
     }
 
+    // MARK: - Dev round item 5: Make smaller straight from Large videos
+
+    func testMakeSmallerFromLargeVideosOpensTheProSheetForFreeUsers() {
+        let app = launchWithSamples()
+        let videos = app.buttons["row-videos"]
+        reveal(videos, in: app)
+        videos.tap()
+        XCTAssertTrue(app.navigationBars["Large videos"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["make-selected-smaller"].exists, "Nothing is selected yet.")
+        app.buttons["select-all"].tap()
+        let make = app.buttons["make-selected-smaller"]
+        XCTAssertTrue(make.waitForExistence(timeout: 5))
+        XCTAssertTrue(make.label.hasPrefix("Make"), make.label)
+        XCTAssertTrue(app.buttons["delete-selected"].exists, "Delete and Archive instead are still there.")
+        XCTAssertTrue(app.buttons["archive-selected"].exists)
+        make.tap()
+        XCTAssertTrue(app.staticTexts["pro-sheet-title"].waitForExistence(timeout: 5), "Free users see the Pro half sheet.")
+        XCTAssertFalse(app.otherElements["shrink-sheet"].exists)
+    }
+
+    func testMakeSmallerSheetShowsLevelsAndWaitsForTheSignOff() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo", "--pro"]
+        app.launch()
+        XCTAssertTrue(app.buttons["row-duplicates"].waitForExistence(timeout: 15))
+        let videos = app.buttons["row-videos"]
+        reveal(videos, in: app)
+        videos.tap()
+        XCTAssertTrue(app.navigationBars["Large videos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["videos-make-smaller"].exists, "Make smaller for archived videos is still in the toolbar.")
+        app.buttons["select-all"].tap()
+        let make = app.buttons["make-selected-smaller"]
+        XCTAssertTrue(make.waitForExistence(timeout: 5))
+        make.tap()
+        let go = app.buttons["shrink-go"]
+        XCTAssertTrue(go.waitForExistence(timeout: 5), "Pro opens the Make smaller sheet.")
+        for level in ["high", "medium", "small"] {
+            let row = app.buttons["shrink-level-\(level)"]
+            XCTAssertTrue(row.exists, level)
+            XCTAssertTrue(row.label.contains("about") || row.label.contains("won't get smaller"), row.label)
+        }
+        XCTAssertTrue(app.buttons["shrink-where-change"].exists, "Where the originals go is on the sheet.")
+        XCTAssertFalse(go.isEnabled, "No destination and no sign-off yet: nothing can start.")
+        XCTAssertFalse(app.buttons["shrink-consent"].exists, "The sign-off comes once a destination is ready.")
+        keepScreenshot(of: app, named: "Make smaller sheet")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["Large videos"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["shrink-pill"].exists, "Nothing started.")
+    }
+
     // MARK: - 1.0.1 round 2: Worth a look as picture cards
 
     func testWorthALookGroupsArePictureCardsWithTheSameGating() {

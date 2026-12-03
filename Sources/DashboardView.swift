@@ -515,18 +515,9 @@ struct FreeUpView: View {
 
     private var duplicatesList: some View { DuplicatesListView(model: model) }
 
+    /// Large videos, with Make smaller on one video or the selection (`LargeVideosView`).
     private func videosList(_ rescue: RescueSummary) -> some View {
-        CleanupListView(title: "Large videos",
-                        guidance: "Videos are usually the biggest files on an \(Device.name). These are the ones on this \(Device.name), largest first.",
-                        items: rescue.videos, source: "Large videos", allowsRemoval: true, model: model)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { MakeSmallerView(videos: rescue.videos, model: model) } label: {
-                        Label("Make smaller", systemImage: "arrow.down.right.and.arrow.up.left")
-                    }
-                    .accessibilityIdentifier("videos-make-smaller")
-                }
-            }
+        LargeVideosView(videos: rescue.videos, model: model)
     }
 
     private func screenshotsList(_ rescue: RescueSummary) -> some View {

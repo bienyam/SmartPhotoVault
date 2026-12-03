@@ -55,36 +55,27 @@ enum ShrinkError: LocalizedError {
     }
 }
 
-/// Makes one video smaller: HEVC at up to 1080p, written to a temporary file, checked (shorter by no
-/// more than a second, at least a quarter smaller), then added to Photos as a new item with the
-/// original's date and place. The original is not touched here.
+/// Makes one video smaller: HEVC at the level's bitrate and up to 1080p, written to a temporary file,
+/// checked (shorter by no more than a second, at least a quarter smaller), then added to Photos as a
+/// new item with the original's date and place. HDR stays HDR (10-bit HLG) where the original is HDR.
+/// The original is not touched here.
 enum VideoShrinker {
-    static let preset = AVAssetExportPresetHEVC1920x1080
-
-    static func shrink(_ id: String) async throws -> (smallerID: String, bytes: Int64) {
+    static func shrink(_ id: String, level: ShrinkLevel = .high,
+                       progress: @escaping @MainActor (Double) -> Void = { _ in }) async throws -> (smallerID: String, bytes: Int64) {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw ShrinkError.gone }
         let options = PHVideoRequestOptions()
         options.isNetworkAccessAllowed = true
         options.deliveryMode = .highQualityFormat
-        let session: AVAssetExportSession = try await withCheckedThrowingContinuation { done in
-            PHImageManager.default().requestExportSession(forVideo: asset, options: options, exportPreset: preset) { session, _ in
-                if let session { done.resume(returning: session) } else { done.resume(throwing: ShrinkError.noExport) }
+        options.version = .current
+        let source: AVAsset = try await withCheckedThrowingContinuation { done in
+            PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { video, _, _ in
+                if let video { done.resume(returning: video) } else { done.resume(throwing: ShrinkError.noExport) }
             }
         }
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("smaller-\(UUID().uuidString).mov")
         defer { try? FileManager.default.removeItem(at: output) }
-        session.outputURL = output
-        session.outputFileType = .mov
-        session.shouldOptimizeForNetworkUse = false
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                session.exportAsynchronously { done.resume() }
-            }
-        } onCancel: { session.cancelExport() }
+        try await ShrinkEncoder.encode(source, to: output, level: level, progress: progress)
         try Task.checkCancellation()
-        guard session.status == .completed else {
-            throw ShrinkError.exportFailed(session.error?.localizedDescription ?? "unknown")
-        }
         let bytes = Int64((try? output.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         let seconds = try await AVURLAsset(url: output).load(.duration).seconds
         let original = DuplicateScanner.reportedSize(of: PHAssetResource.assetResources(for: asset)) ?? 0
@@ -103,6 +94,139 @@ enum VideoShrinker {
         }
         guard let placeholder else { throw ShrinkError.notSaved }
         return (placeholder, bytes)
+    }
+}
+
+/// Re-encodes a video with an explicit bitrate: AVAssetReader decodes, AVAssetWriter encodes HEVC at
+/// the size and bitrate `ShrinkSettings` picks, and AAC audio. The picture keeps its orientation, and
+/// the QuickTime metadata (date, place, camera) is carried over.
+enum ShrinkEncoder {
+    /// Both inputs finish once, from their own queues.
+    private final class Finish: @unchecked Sendable {
+        private let lock = NSLock()
+        private var left: Int
+        private let done: () -> Void
+        init(_ count: Int, done: @escaping () -> Void) { left = count; self.done = done }
+        func one() {
+            lock.lock()
+            left -= 1
+            let last = left == 0
+            lock.unlock()
+            if last { done() }
+        }
+    }
+
+    /// The last progress shown, touched only from the video queue.
+    private final class Shown: @unchecked Sendable { var last = -1.0 }
+
+    static func encode(_ source: AVAsset, to output: URL, level: ShrinkLevel,
+                       progress: @escaping @MainActor (Double) -> Void) async throws {
+        guard let video = try await source.loadTracks(withMediaType: .video).first else { throw ShrinkError.noExport }
+        let audio = try await source.loadTracks(withMediaType: .audio).first
+        let (natural, transform, characteristics) = try await video.load(.naturalSize, .preferredTransform, .mediaCharacteristics)
+        let duration = try await source.load(.duration).seconds
+        let hdr = characteristics.contains(.containsHDRVideo)
+        let plan = ShrinkSettings.plan(width: Int(abs(natural.width)), height: Int(abs(natural.height)), level: level)
+
+        let reader = try AVAssetReader(asset: source)
+        let writer = try AVAssetWriter(outputURL: output, fileType: .mov)
+        writer.shouldOptimizeForNetworkUse = false
+        if let metadata = try? await source.load(.metadata) {
+            writer.metadata = metadata.filter { $0.keySpace == .quickTimeMetadata }
+        }
+
+        let videoOut = AVAssetReaderTrackOutput(track: video, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: hdr ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+                                                            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        ])
+        videoOut.alwaysCopiesSampleData = false
+        guard reader.canAdd(videoOut) else { throw ShrinkError.noExport }
+        reader.add(videoOut)
+        let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: ShrinkSettings.videoSettings(plan, hdr: hdr))
+        videoIn.transform = transform
+        videoIn.expectsMediaDataInRealTime = false
+        guard writer.canAdd(videoIn) else { throw ShrinkError.noExport }
+        writer.add(videoIn)
+
+        var audioPair: (AVAssetReaderOutput, AVAssetWriterInput)?
+        if let audio {
+            // Mixed down to stereo, so a phone's spatial (four-channel) recording becomes plain AAC.
+            let audioOut = AVAssetReaderAudioMixOutput(audioTracks: [audio], audioSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: 44_100,
+                AVNumberOfChannelsKey: 2,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false
+            ])
+            let audioIn = AVAssetWriterInput(mediaType: .audio, outputSettings: ShrinkSettings.audioSettings(level))
+            audioIn.expectsMediaDataInRealTime = false
+            if reader.canAdd(audioOut), writer.canAdd(audioIn) {
+                reader.add(audioOut)
+                writer.add(audioIn)
+                audioPair = (audioOut, audioIn)
+            }
+        }
+
+        guard reader.startReading() else { throw ShrinkError.exportFailed(reader.error?.localizedDescription ?? "unknown") }
+        guard writer.startWriting() else {
+            reader.cancelReading()
+            throw ShrinkError.exportFailed(writer.error?.localizedDescription ?? "unknown")
+        }
+        writer.startSession(atSourceTime: .zero)
+
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                let finish = Finish(audioPair == nil ? 1 : 2) { done.resume() }
+                let shown = Shown()
+                videoIn.requestMediaDataWhenReady(on: DispatchQueue(label: "shrink.video")) {
+                    while videoIn.isReadyForMoreMediaData {
+                        guard reader.status == .reading, let buffer = videoOut.copyNextSampleBuffer() else {
+                            videoIn.markAsFinished()
+                            finish.one()
+                            return
+                        }
+                        let time = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
+                        if !videoIn.append(buffer) {
+                            reader.cancelReading()
+                            videoIn.markAsFinished()
+                            finish.one()
+                            return
+                        }
+                        if duration > 0, time - shown.last >= duration / 50 {
+                            shown.last = time
+                            let share = min(1, max(0, time / duration))
+                            Task { @MainActor in progress(share) }
+                        }
+                    }
+                }
+                if let pair = audioPair {
+                    let (audioOut, audioIn) = pair
+                    audioIn.requestMediaDataWhenReady(on: DispatchQueue(label: "shrink.audio")) {
+                        while audioIn.isReadyForMoreMediaData {
+                            guard reader.status == .reading, let buffer = audioOut.copyNextSampleBuffer(), audioIn.append(buffer) else {
+                                audioIn.markAsFinished()
+                                finish.one()
+                                return
+                            }
+                        }
+                    }
+                }
+            }
+        } onCancel: {
+            reader.cancelReading()
+            writer.cancelWriting()
+        }
+        try Task.checkCancellation()
+        if reader.status == .failed || writer.status == .failed {
+            writer.cancelWriting()
+            throw ShrinkError.exportFailed((writer.error ?? reader.error)?.localizedDescription ?? "unknown")
+        }
+        await writer.finishWriting()
+        guard writer.status == .completed else {
+            throw ShrinkError.exportFailed(writer.error?.localizedDescription ?? "unknown")
+        }
     }
 }
 

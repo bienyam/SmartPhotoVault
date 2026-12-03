@@ -17,6 +17,42 @@ struct RemovedResult: Identifiable {
     let bytes: Int64
 }
 
+/// Something a list can do with the selection besides deleting it, such as Make smaller on Large
+/// videos: a button under the delete bar for the selection, and the same action on one row.
+struct ListSelectionAction {
+    /// The row's swipe and menu action.
+    let rowTitle: String
+    let systemImage: String
+    let identifier: String
+    /// Shows the PRO badge; the action itself opens the Pro half sheet.
+    let locked: Bool
+    /// The button's words for this selection, such as "Make 3 smaller · saves about 1.2 GB".
+    let title: ([AssetRecord]) -> String
+    /// The selection, and the row it was started from (nil from the button).
+    let perform: (_ selected: [AssetRecord], _ focus: AssetRecord?) -> Void
+}
+
+/// The row's swipe and menu action, only on lists that have one; other lists stay exactly as they were.
+private struct RowSelectionAction: ViewModifier {
+    let action: ListSelectionAction?
+    let run: (ListSelectionAction) -> Void
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let action {
+            content
+                .swipeActions(edge: .leading) {
+                    Button { run(action) } label: { Label(action.rowTitle, systemImage: action.systemImage) }
+                        .tint(Brand.primary)
+                }
+                .contextMenu {
+                    Button { run(action) } label: { Label(action.rowTitle, systemImage: action.systemImage) }
+                }
+        } else {
+            content
+        }
+    }
+}
+
 /// A list of photos or videos, largest first, that people can select and delete in one go.
 /// Nothing is pre-selected; favorites can't be selected.
 struct CleanupListView: View {
@@ -29,6 +65,8 @@ struct CleanupListView: View {
     @ObservedObject var model: DashboardModel
     /// Look-alike sets. Each kept photo is shown first, locked, and is never in `items`.
     var sets: [KeepSet] = []
+    /// One more thing to do with the selection (Large videos: Make smaller). Nil elsewhere.
+    var selectionAction: ListSelectionAction? = nil
     @State private var selected: Set<String> = []
     @State private var agreed = false
     @State private var working = false
@@ -55,6 +93,15 @@ struct CleanupListView: View {
                  info: { preview = PreviewRequest(assetID: asset.id, showInfo: true) }) {
             toggle(asset)
         }
+        .modifier(RowSelectionAction(action: selectable && !asset.keptForGood ? selectionAction : nil) { action in
+            perform(action, on: asset)
+        })
+    }
+
+    /// From one row: the sheet opens on that video, with the rest of the selection one tap away.
+    private func perform(_ action: ListSelectionAction, on asset: AssetRecord) {
+        let others = selectedRecords.filter { $0.id != asset.id }
+        action.perform([asset] + others, asset)
     }
     private var selectable: [AssetRecord] { items.filter { !$0.keptForGood && !kept.contains($0.id) } }
     private var inSets: Set<String> { Set(sets.flatMap(\.extras).map(\.id)) }
@@ -122,6 +169,24 @@ struct CleanupListView: View {
                     RemovalBar(count: selectedRecords.count, bytes: selectedBytes,
                                fullText: RemovalDisclosure.items(count: selectedRecords.count, from: source),
                                working: working, message: message, agreed: $agreed, delete: delete)
+                    if let action = selectionAction, !selectedRecords.isEmpty {
+                        Button { action.perform(selectedRecords, nil) } label: {
+                            HStack(spacing: 6) {
+                                Label(action.title(selectedRecords), systemImage: action.systemImage)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                                if action.locked { ProBadge() }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                        }
+                        .buttonStyle(.borderless)
+                        .tint(ArchiveStyle.link)
+                        .disabled(working)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 2)
+                        .background(.regularMaterial)
+                        .accessibilityIdentifier(action.identifier)
+                    }
                     if !selectedRecords.isEmpty {
                         // The alternative to deleting: copy them off with Archive. Archiving removes nothing.
                         Button {

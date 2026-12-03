@@ -51,6 +51,8 @@ struct RootView: View {
                 .tabItem { Label("More", systemImage: "ellipsis.circle") }
                 .tag(Tab.more)
         }
+        // A Make smaller batch keeps running when its screen is left; its progress sits above the tab bar.
+        .overlay(alignment: .bottom) { ShrinkJobPill(model: model).padding(.bottom, 58) }
         // Photos chosen in a Free up list go straight to Archive's copy screen.
         .onChange(of: basket.request) { tab = .archive }
         .task {

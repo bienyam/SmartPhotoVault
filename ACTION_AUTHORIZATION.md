@@ -60,6 +60,22 @@ Before a copy, items already archived (same Photos item, or same original finger
 
 Button **Copy [count] items to [provider]**. Ask separately before removing any source copy.
 
+### Archive and make smaller (Large videos, Pro, pending counsel)
+
+Dev round item 5 (approved by the owner 2026-12-02). One sign-off covers the batch: copying the originals that have no verified archive copy yet, checking each copy, then adding a smaller copy of each to Apple Photos. Only a video with a verified copy is made smaller; nothing leaves Photos in this step. Favorites are never offered.
+
+Checkbox line:
+
+> I approve copying these [count] videos to [destination] and adding smaller copies to Photos.
+
+(One video: "I approve copying this video to [destination] and adding a smaller copy to Photos.")
+
+Full text behind (i):
+
+> I authorize TidyAway to copy [count] videos to [destination], check each copy, and only then add a smaller copy of each to Apple Photos. Videos already archived are not copied again. The originals stay in Photos until I remove them separately, with their own sign-off and Apple's confirmation. This step frees no space.
+
+Button **Archive and make smaller**. Removing the originals afterwards uses the short sign-off (disclosure v2), checks again that each still has a verified archive copy, and then Apple's confirmation.
+
 ### Restore or change billing
 
 - **Restore [count] items to [location]** — Show the destination, whether restoration adds copies, expected transfer size, wait time, and charges.
