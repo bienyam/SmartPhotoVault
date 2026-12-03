@@ -74,7 +74,7 @@ Ben tested Codeway's "Cleanup: Phone Storage Cleaner" (App Store id 1510944943) 
 10. The "not backed up" alert is skipped for screenshots and screen recordings.
 11. Logo rethink: three simple directions as mockups; nothing changes until the owner picks.
 Owner emphasis (2026-12-02): navigation flow and simplicity is where Cleanup is ahead ("a mature, well-oiled machine"); spend real time on it, and show flow and screen mockups before building any visible change.
-Owner mockup notes (2026-12-02): the first-launch slideshow highlights the features, animated yet professional (top priority; it can reuse the walkthrough video); the space-to-clear number stays at the top of Free up with a button to a stats and analysis page; the 7-day trial stands out with pulsing buttons; every category shows its size and count; Make smaller works on one video or a batch.
+Owner mockup notes (2026-12-02): the first-launch slideshow highlights the features, animated yet professional (top priority; it can reuse the walkthrough video); the space-to-clear number stays at the top of Free up with a button to a stats and analysis page; the 7-day trial stands out with pulsing buttons; every category shows its size and count; Make smaller works on one video or a batch. The trial is not offered at the end of the welcome (owner: "No, only later"); no paywall at launch stands.
 Skipped: email cleaner (frees Gmail, not phone space; Gmail scopes need Google's restricted review), contacts merge, secret vault, widgets.
 
 ## Rules that must hold
