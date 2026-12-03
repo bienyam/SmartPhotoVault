@@ -129,9 +129,7 @@ actor InsightReader {
 
     /// Reads every item; for the ids in `printOnly` (read before), only the feature print.
     func read(_ items: [Item], printOnly: Set<String> = []) async -> [Result] {
-        await LookAlikes.concurrently(items, limit: LookAlikes.visionConcurrency) { item in
-            autoreleasepool { Self.read(item, printOnly: printOnly.contains(item.id)) }
-        }
+        await LookAlikes.concurrently(items) { item in Self.read(item, printOnly: printOnly.contains(item.id)) }
     }
 
     private static func read(_ item: Item, printOnly: Bool) -> Result {
@@ -248,6 +246,11 @@ final class InsightModel: ObservableObject {
     private let store = InsightStore.standard()
     private let prints = FeaturePrintStore.standard()
     private var loaded = false
+    /// Photos whose print or best-shot check could not be read this session; tried again next launch,
+    /// not on every pass, so a pass with nothing new does no Vision work.
+    private var unreadable = Set<String>()
+    /// True once look-alike sets were made this session.
+    private var grouped = false
 
     /// For UI tests: made-up results, nothing is read.
     func show(_ sample: [String: PhotoInsight]) {
@@ -300,7 +303,9 @@ final class InsightModel: ObservableObject {
         var finished = items.reduce(0) { $0 + (gathered[$1.id] == nil ? 0 : 1) }
         done = finished
         // Photos read before feature prints were saved only need their print.
-        let printOnly = Set(items.filter { gathered[$0.id] != nil && $0.image && prints != nil && !printed.contains($0.id) }.map(\.id))
+        let printOnly = Set(items.filter {
+            gathered[$0.id] != nil && $0.image && prints != nil && !printed.contains($0.id) && !unreadable.contains($0.id)
+        }.map(\.id))
         let waiting = items.filter { gathered[$0.id] == nil || printOnly.contains($0.id) }
         var sinceRevision = 0
         var sinceProgress = 0
@@ -317,7 +322,11 @@ final class InsightModel: ObservableObject {
             var newPrints: [String: [Float]] = [:]
             var newInsights: [PhotoInsight] = []
             for result in found {
-                if let print = result.print { newPrints[result.id] = print }
+                if let print = result.print {
+                    newPrints[result.id] = print
+                } else {
+                    unreadable.insert(result.id)
+                }
                 guard let insight = result.insight else { continue }
                 gathered[insight.id] = insight
                 fresh[insight.id] = insight
@@ -355,8 +364,11 @@ final class InsightModel: ObservableObject {
             revision += 1
         }
         guard !Task.isCancelled else { return }
-        // Always, so new thresholds apply to photos read before.
-        await regroup(items)
+        // Once a session (so new thresholds apply to photos read before), then only after new reads.
+        if !grouped || !waiting.isEmpty {
+            await regroup(items)
+            grouped = true
+        }
         await readShots()
         await checkFaces(items)
     }
@@ -405,18 +417,19 @@ final class InsightModel: ObservableObject {
             members.insert(insight.id)
             members.insert(link)
         }
-        let waiting = members.filter { gathered[$0] != nil && gathered[$0]?.faces == nil }.sorted()
+        let waiting = members.filter { gathered[$0] != nil && gathered[$0]?.faces == nil && !unreadable.contains($0) }.sorted()
         var index = 0
         var changed: [PhotoInsight] = []
         while index < waiting.count, !Task.isCancelled {
             if await restIfNeeded() { continue }
             let batch = Array(waiting[index..<min(index + 24, waiting.count)])
             index += batch.count
-            let found = await LookAlikes.concurrently(batch, limit: LookAlikes.visionConcurrency) { id in
-                ShotResult(id: id, read: autoreleasepool { ShotReader.read(id) })
-            }
+            let found = await LookAlikes.concurrently(batch) { id in ShotResult(id: id, read: ShotReader.read(id)) }
             for result in found {
-                guard let read = result.read, var insight = gathered[result.id] else { continue }
+                guard let read = result.read, var insight = gathered[result.id] else {
+                    unreadable.insert(result.id)
+                    continue
+                }
                 insight.faces = read.faces
                 insight.eyesOpen = read.eyesOpen
                 insight.faceQuality = read.faceQuality

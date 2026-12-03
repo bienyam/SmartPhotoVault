@@ -25,8 +25,6 @@ enum LookAlikes {
     /// Sets still open at once; the oldest closes first.
     static let maxOpenSets = 24
 
-    /// Vision requests running at the same time.
-    static let visionConcurrency = 3
     /// Side of the picture read for the best-shot check (faces, eyes, aesthetics).
     static let shotSide: CGFloat = 640
 
@@ -79,26 +77,45 @@ enum LookAlikes {
         return sum.squareRoot()
     }
 
-    /// Runs `work` on every input, at most `limit` at a time. Results come back in any order.
-    static func concurrently<Input: Sendable, Output: Sendable>(_ inputs: [Input], limit: Int,
-                                                              _ work: @escaping @Sendable (Input) -> Output) async -> [Output] {
-        await withTaskGroup(of: Output.self) { group in
-            var results: [Output] = []
-            var next = 0
-            while next < min(max(limit, 1), inputs.count) {
-                let input = inputs[next]
-                group.addTask { work(input) }
-                next += 1
+    /// Vision reads at once: one on small machines (and CI simulators), up to three on bigger ones.
+    static let visionConcurrency = min(3, max(1, ProcessInfo.processInfo.activeProcessorCount - 3))
+
+    /// Vision and the synchronous Photos thumbnail calls run here, at utility priority, never on the
+    /// main thread or Swift's shared task threads, so the screen stays responsive while they work.
+    private static let visionQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "TidyAway.vision"
+        queue.qualityOfService = .utility
+        queue.maxConcurrentOperationCount = visionConcurrency
+        return queue
+    }()
+
+    private final class Results<Output>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var items: [Output] = []
+        func add(_ item: Output) {
+            lock.lock()
+            items.append(item)
+            lock.unlock()
+        }
+        var all: [Output] {
+            lock.lock()
+            defer { lock.unlock() }
+            return items
+        }
+    }
+
+    /// Runs `work` on every input on the Vision queue, a few at a time. Results come back in any order.
+    static func concurrently<Input, Output>(_ inputs: [Input], _ work: @escaping @Sendable (Input) -> Output) async -> [Output] {
+        guard !inputs.isEmpty else { return [] }
+        let results = Results<Output>()
+        return await withCheckedContinuation { continuation in
+            let operations = inputs.map { input in
+                BlockOperation { autoreleasepool { results.add(work(input)) } }
             }
-            while let result = await group.next() {
-                results.append(result)
-                if next < inputs.count, !Task.isCancelled {
-                    let input = inputs[next]
-                    group.addTask { work(input) }
-                    next += 1
-                }
-            }
-            return results
+            let finish = BlockOperation { continuation.resume(returning: results.all) }
+            for operation in operations { finish.addDependency(operation) }
+            visionQueue.addOperations(operations + [finish], waitUntilFinished: false)
         }
     }
 }
