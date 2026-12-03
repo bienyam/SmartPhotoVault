@@ -82,13 +82,16 @@ enum ArchivePlan {
 
     /// The scan's fingerprint of the file that is copied first: the only one for a single-file item,
     /// the original still for a Live Photo or an edited photo.
+    /// Nil when the scan didn't read the item in full (fast scan): the copy is then checked as it is read,
+    /// the same way as an item kept in iCloud.
     static func primaryFingerprint(of record: AssetRecord) -> ResourceFingerprint? {
-        record.resources.count > 1 ? record.resources.first { $0.type == photo } : record.resources.first
+        guard record.isHashed else { return nil }
+        return record.resources.count > 1 ? record.resources.first { $0.type == photo } : record.resources.first
     }
 
     /// The scan's fingerprints of every file, when the item is copied as several. Nil for a single file.
     static func partFingerprints(of record: AssetRecord) -> [ResourceFingerprint]? {
-        supports(record) ? record.resources : nil
+        supports(record) && record.isHashed ? record.resources : nil
     }
 }
 

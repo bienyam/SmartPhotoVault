@@ -247,11 +247,14 @@ final class DashboardModel: ObservableObject {
             try? store?.log("Local duplicate scan started.")
             deletedDuringScan = []
             partialDate = Date()
+            // Unchanged items keep last time's fingerprints; archived sizes keep "already archived" finding repeats.
+            let previous = snapshot?.assets ?? []
+            let archivedSizes = await Self.archivedSizes(store)
             let found = try await scanner.scanProgressively(progress: { [weak self] done, count in
                 await self?.setProgress(done, count)
             }, partial: { [weak self] records in
                 await self?.showPartial(records)
-            })
+            }, previous: previous, archivedSizes: archivedSizes)
             let records = found.filter { !deletedDuringScan.contains($0.id) }
             deletedDuringScan = []
             try Task.checkCancellation()
@@ -274,6 +277,8 @@ final class DashboardModel: ObservableObject {
             } catch {
                 duplicateScanStatus = "Scan complete. Results couldn’t be saved and are available for this session only."
             }
+            let timings = await scanner.lastStats
+            try? store?.log(timings.summary)
             activity = (try? store?.activity()) ?? []
         } catch is CancellationError {
             restoreAfterIncompleteScan()
@@ -302,12 +307,33 @@ final class DashboardModel: ObservableObject {
 
     private func setProgress(_ done: Int, _ count: Int) { completed = done; total = count }
 
-    /// Early results while the check continues, biggest items first.
-    private func showPartial(_ records: [AssetRecord]) {
+    /// Early results while the check continues, biggest items first. Worked out off the main thread
+    /// so the screen stays smooth during a long check.
+    private func showPartial(_ records: [AssetRecord]) async {
         guard isScanning else { return }
-        let kept = records.filter { !deletedDuringScan.contains($0.id) }
-        rescue = RescueSummary(snapshot: ScanSnapshot(date: partialDate, limitedAccess: authorization == .limited,
-                                                      includedCloudDownloads: false, assets: kept))
+        let skipped = deletedDuringScan
+        let date = partialDate, limited = authorization == .limited
+        let summary = await Task.detached(priority: .userInitiated) {
+            RescueSummary(snapshot: ScanSnapshot(date: date, limitedAccess: limited, includedCloudDownloads: false,
+                                                 assets: records.filter { !skipped.contains($0.id) }))
+        }.value
+        guard isScanning else { return }
+        // Anything deleted while the rows were being worked out stays out too.
+        let deletedMeanwhile = deletedDuringScan.subtracting(skipped)
+        rescue = deletedMeanwhile.isEmpty ? summary : summary.removing(deletedMeanwhile)
+    }
+
+    /// The size of every file TidyAway has archived, read off the main thread.
+    private static func archivedSizes(_ store: InventoryStore?) async -> Set<Int64> {
+        guard let store else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            var sizes: Set<Int64> = []
+            for record in (try? store.archived()) ?? [] {
+                sizes.insert(record.bytes)
+                for part in record.parts ?? [] { sizes.insert(part.bytes) }
+            }
+            return sizes
+        }.value
     }
 
     func showDemo() {
