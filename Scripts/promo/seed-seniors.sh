@@ -139,11 +139,11 @@ for i in $(seq 0 7); do
 done
 
 # 8. Large videos: slow pans at 40 Mbit/s with fine film grain (so the bitrate holds), sized in MB.
-# The probe (run 46933944354) measured 3 s of encoding per second of this video, so each clip encodes one 30 s
-# piece and repeats it (a stream copy) up to its size: the pan restarts every 30 s, which nobody sees in the film.
+# The probe (run 46933944354) measured 3 s of encoding per second of this video, so each clip encodes one 15 s
+# piece (about 76 MB) and repeats it (a stream copy) up to its size: the pan restarts every 15 s, unseen in the film.
 mk_clip() { # <photo> <MB> <out> <days-ago> <title>
   local piece="$3.piece.mp4" list="$3.list.txt" reps
-  ffmpeg -loglevel error -y -loop 1 -i "$1" -t 30 \
+  ffmpeg -loglevel error -y -loop 1 -i "$1" -t 15 \
     -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0004,1.15)':d=1:s=1080x1920:fps=30,noise=alls=10:allf=t+u,format=yuv420p" \
     -c:v libx264 -preset ultrafast -b:v 40M -minrate 40M -maxrate 40M -bufsize 40M -g 60 "$piece"
   reps=$(python3 -c "import os; print(max(1, round($2 * $SCALE * 1e6 / os.path.getsize('$piece'))))")

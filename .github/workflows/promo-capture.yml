@@ -114,7 +114,7 @@ jobs:
             magick montage build/promo-media/lib/*.JPG -resize 200x200 -geometry +3+3 -tile 12x -label '%f' -pointsize 10 "$NOTES/seed-contact-sheet.jpg" || true
             magick montage build/promo-media/lib/*.PNG -resize 140x300 -geometry +3+3 -tile 10x -label '%f' -pointsize 10 "$NOTES/seed-screenshots-sheet.jpg" || true
             magick montage 'build/promo-media/lib/*.GIF[0]' -resize 200x200 -geometry +3+3 -tile 8x -label '%f' -pointsize 10 "$NOTES/seed-gifs-sheet.jpg" || true
-            for f in build/promo-media/clips/*.MOV; do ffmpeg -loglevel error -y -ss 3 -i "$f" -frames:v 1 -vf scale=270:-1 "build/promo-media/$(basename "$f" .MOV)-still.jpg"; done
+            for f in build/promo-media/clips/*.MOV; do ffmpeg -loglevel error -y -ss 3 -i "$f" -frames:v 1 -vf scale=270:-1 -pix_fmt yuvj420p "build/promo-media/$(basename "$f" .MOV)-still.jpg" || true; done
             magick montage build/promo-media/*-still.jpg -geometry +3+3 -tile 7x -label '%f' -pointsize 10 "$NOTES/seed-videos-sheet.jpg" || true
             sleep 30
             # Photos keeps its own copy; free the runner's disk for the archive copies.
