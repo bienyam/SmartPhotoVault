@@ -988,6 +988,34 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Open Settings"].waitForExistence(timeout: 10))
     }
 
+    /// Opener v4: the full one plays on first launch and after each update; a tap skips to the end.
+    /// (UI tests skip the opener unless `--show-opener` asks for it, because they tap straight away.)
+    func testOpenerPlaysInFullOnceAndATapSkipsIt() {
+        var app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--show-opener", "--reset-opener"]
+        app.launch()
+        let opener = app.descendants(matching: .any)["opener"]
+        XCTAssertTrue(opener.waitForExistence(timeout: 5), "The full opener plays.")
+        sleep(2)
+        keepScreenshot(of: app, named: "Opener, the mess")
+        XCTAssertTrue(opener.exists, "About 7 seconds: still playing at 2 s.")
+        opener.tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: opener)
+        waitForExpectations(timeout: 3)
+        XCTAssertTrue(app.tabBars.buttons["Free up"].isHittable)
+        app.terminate()
+
+        // The next launch of the same version gets the quick one, about a second.
+        app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--show-opener"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Free up"].waitForExistence(timeout: 10))
+        let quick = app.descendants(matching: .any)["opener"]
+        expectation(for: gone, evaluatedWith: quick)
+        waitForExpectations(timeout: 4)
+    }
+
     /// Answers Apple's Photos dialog if it shows. It doesn't when this simulator already has an answer.
     private func answerPhotosDialog(allow: Bool) {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch

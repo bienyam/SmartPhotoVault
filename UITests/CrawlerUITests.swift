@@ -34,7 +34,9 @@ final class CrawlerUITests: XCTestCase {
         // Make smaller: copies and makes smaller for real, or opens Apple's file window.
         "shrink-go", "shrink-where-drive", "shrink-where-iCloud", "shrink-where-other", "shrink-where-home", "shrink-where-shared",
         // The welcome's first button asks for Photos access and starts a real scan (the crawl skips the welcome).
-        "welcome-allow"
+        "welcome-allow",
+        // The opener never shows here (--ui-fast); if it did, a tap only skips it.
+        "opener"
     ]
 
     /// Finishing takes a fraction of this; running out means coverage is incomplete.

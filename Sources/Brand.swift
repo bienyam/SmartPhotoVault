@@ -110,10 +110,6 @@ enum Brand {
     static let launchBackground = Color(light: 0xC8501F, dark: 0xC8501F)
     /// The mark's squares and the wordmark on that tangerine.
     static let markCream = Color(light: 0xFFF7EE, dark: 0xFFF7EE)
-    /// Licensed stock photos bundled with the app (Adobe Stock, see mockups/welcome-assets/LICENSES.txt).
-    /// The splash's flying squares use these, never the person's own photos.
-    /// (WelcomeScan is abstract particles, not a photo, so it is left out.)
-    static let stockPhotos = ["WelcomePayoff", "WelcomeMoment"]
     /// Drawn sample photos on the welcome slides (never real ones): soft gradients, the same in both modes.
     static let samplePhotos: [(Color, Color)] = [
         (Color(light: 0xF3C3A0, dark: 0xF3C3A0), Color(light: 0xC9774F, dark: 0xC9774F)),
