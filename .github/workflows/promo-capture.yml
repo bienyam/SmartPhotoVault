@@ -184,6 +184,22 @@ jobs:
             python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
             run_scene testT3TidyAfter             t3-tidy-after-info
             run_scene testH2cLookAlikeSignOff     t4-look-alikes-signoff
+            # Last: the live-build archive + Get back take (P2 B3 scenes) for the Ideas New Year post (and a playable
+            # replacement for the B3 clip, which was uploaded without its moov atom). The runner's Photos grant restarts it.
+            for b in com.bienyam.SmartPhotoVaultUITests.xctrunner com.bienyam.SmartPhotoVaultUITests; do
+              xcrun simctl privacy "$DEVICE_ID" grant photos "$b" && echo "photos granted: $b" | tee -a "$NOTES/setup.txt" || true
+            done
+            ( DEVDATA="$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE_ID/data"
+              for i in $(seq 1 900); do
+                if find "$DEVDATA/Containers/Data/Application" -maxdepth 3 -name promo-grant-photos.flag 2>/dev/null | grep -q .; then
+                  for b in com.bienyam.SmartPhotoVaultUITests.xctrunner com.bienyam.SmartPhotoVaultUITests; do
+                    xcrun simctl privacy "$DEVICE_ID" grant photos "$b" && echo "photos granted on request: $b" >> "$NOTES/setup.txt" || true
+                  done
+                  exit 0
+                fi
+                sleep 2
+              done ) &
+            run_scene testP2aArchive,testP2bRemoveOriginals,testP2cGetBack  ny-archive-files-getback
             # simctl finishes writing a recording (moov atom) after the recorder process returns; the P2 B3 clip
             # was uploaded unfinalized (no moov). Wait until every clip opens before leaving the step.
             for c in build/promo-clips/*.mp4; do
