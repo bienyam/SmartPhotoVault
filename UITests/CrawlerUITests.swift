@@ -36,7 +36,8 @@ final class CrawlerUITests: XCTestCase {
     ]
 
     /// Finishing takes a fraction of this; running out means coverage is incomplete.
-    private let budget: TimeInterval = 2_500
+    /// Raised from 2,500 for the 1.0.3 Free up screens (Analysis, Smart clean, Look-alikes, Live Photos, swipe review).
+    private let budget: TimeInterval = 2_800
     private var app = XCUIApplication()
     private var rootSignatures: [String: String] = [:]
     private var shapes: Set<String> = []
@@ -47,7 +48,7 @@ final class CrawlerUITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        executionTimeAllowance = 3_000
+        executionTimeAllowance = 3_200
     }
 
     func testCrawlEveryScreen() {
@@ -287,10 +288,27 @@ final class CrawlerUITests: XCTestCase {
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         for _ in 0..<6 {
+            // Free up's number is pinned at the top: a tile scrolled under it is brought back down first.
+            if let cover = underPinnedCard(element, in: app) {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: min(300, cover + 24))))
+                continue
+            }
             if canTap(element, in: app) { return true }
             app.swipeUp(velocity: .fast)
         }
         return canTap(element, in: app)
+    }
+
+    /// How far the element is under Free up's pinned card, or nil when it is clear of it.
+    private func underPinnedCard(_ element: XCUIElement, in app: XCUIApplication) -> CGFloat? {
+        let tab = app.tabBars.buttons["Free up"]
+        guard !tab.exists || tab.isSelected else { return nil }
+        let hero = app.descendants(matching: .any)["pinned-hero"].firstMatch
+        guard element.exists, hero.exists, !element.identifier.isEmpty, element.identifier != "pinned-hero",
+              !hero.descendants(matching: .any)[element.identifier].exists else { return nil }
+        let cover = hero.frame.maxY - element.frame.minY
+        return cover > -4 ? cover : nil
     }
 
     /// Asking a closing menu's item whether it can be tapped raises a test error of its own ("activation

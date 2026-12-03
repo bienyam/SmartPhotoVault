@@ -18,9 +18,10 @@ struct RemovedResult: Identifiable {
 }
 
 /// Something a list can do with the selection besides deleting it, such as Make smaller on Large
-/// videos: a button under the delete bar for the selection, and the same action on one row.
+/// videos: a button under the delete bar for the selection, and the same action in one tile's
+/// touch-and-hold menu.
 struct ListSelectionAction {
-    /// The row's swipe and menu action.
+    /// The tile menu's words for one item.
     let rowTitle: String
     let systemImage: String
     let identifier: String
@@ -30,27 +31,6 @@ struct ListSelectionAction {
     let title: ([AssetRecord]) -> String
     /// The selection, and the row it was started from (nil from the button).
     let perform: (_ selected: [AssetRecord], _ focus: AssetRecord?) -> Void
-}
-
-/// The row's swipe and menu action, only on lists that have one; other lists stay exactly as they were.
-private struct RowSelectionAction: ViewModifier {
-    let action: ListSelectionAction?
-    let run: (ListSelectionAction) -> Void
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if let action {
-            content
-                .swipeActions(edge: .leading) {
-                    Button { run(action) } label: { Label(action.rowTitle, systemImage: action.systemImage) }
-                        .tint(Brand.primary)
-                }
-                .contextMenu {
-                    Button { run(action) } label: { Label(action.rowTitle, systemImage: action.systemImage) }
-                }
-        } else {
-            content
-        }
-    }
 }
 
 /// A list of photos or videos, largest first, that people can select and delete in one go.
@@ -67,7 +47,12 @@ struct CleanupListView: View {
     var sets: [KeepSet] = []
     /// One more thing to do with the selection (Large videos: Make smaller). Nil elsewhere.
     var selectionAction: ListSelectionAction? = nil
+    /// Set when the list was opened from a Free up tile: the result screen then offers the next group.
+    var group: FreeUpGroup? = nil
+    /// Screenshots and More types can also be reviewed one by one by swiping.
+    var swipe = false
     @State private var selected: Set<String> = []
+    @State private var swiping = false
     @State private var agreed = false
     @State private var working = false
     @State private var message: String?
@@ -87,21 +72,34 @@ struct CleanupListView: View {
         Dictionary(sets.map { ($0.keep.id, "Keeping this one: \($0.because)") }, uniquingKeysWith: { first, _ in first })
     }
 
-    private func row(_ asset: AssetRecord, selectable: Bool, note: String? = nil) -> some View {
-        AssetRow(asset: asset, selectable: selectable, selected: selected.contains(asset.id), note: note,
-                 preview: { preview = PreviewRequest(assetID: asset.id) },
-                 info: { preview = PreviewRequest(assetID: asset.id, showInfo: true) }) {
+    /// One picture in the grid. Favorites and protected items are shown but can't be picked.
+    private func tile(_ asset: AssetRecord, selectable: Bool, note: String? = nil) -> some View {
+        AssetTile(asset: asset, selectable: selectable && !asset.keptForGood, selected: selected.contains(asset.id),
+                  keptNote: note,
+                  preview: { preview = PreviewRequest(assetID: asset.id) },
+                  info: { preview = PreviewRequest(assetID: asset.id, showInfo: true) },
+                  extra: rowAction(for: asset, selectable: selectable)) {
             toggle(asset)
         }
-        .modifier(RowSelectionAction(action: selectable && !asset.keptForGood ? selectionAction : nil) { action in
+    }
+
+    /// The list's extra action (Large videos: Make smaller) in the tile's touch-and-hold menu.
+    private func rowAction(for asset: AssetRecord, selectable: Bool) -> PreviewMenuAction? {
+        guard selectable, !asset.keptForGood, let action = selectionAction else { return nil }
+        return PreviewMenuAction(title: action.rowTitle, systemImage: action.systemImage) {
             perform(action, on: asset)
-        })
+        }
     }
 
     /// From one row: the sheet opens on that video, with the rest of the selection one tap away.
     private func perform(_ action: ListSelectionAction, on asset: AssetRecord) {
         let others = selectedRecords.filter { $0.id != asset.id }
         action.perform([asset] + others, asset)
+    }
+
+    private var summary: String {
+        let bytes = items.reduce(Int64(0)) { $0 + $1.displayBytes }
+        return "\(items.count.formatted()) \(items.count == 1 ? "item" : "items") · \(bytes.fileSize)"
     }
     private var selectable: [AssetRecord] { items.filter { !$0.keptForGood && !kept.contains($0.id) } }
     private var inSets: Set<String> { Set(sets.flatMap(\.extras).map(\.id)) }
@@ -110,37 +108,49 @@ struct CleanupListView: View {
     private var allSelected: Bool { !selectable.isEmpty && selectedRecords.count == selectable.count }
 
     var body: some View {
-        List {
-            Group {
-            if items.isEmpty {
-                Text("Nothing here right now.").foregroundStyle(.secondary)
-            } else {
-                PreviewHint(canSelect: allowsRemoval)
-            }
-            if sets.isEmpty {
-                ForEach(items) { asset in
-                    row(asset, selectable: allowsRemoval)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                if items.isEmpty {
+                    Text("Nothing here right now.").foregroundStyle(.secondary)
+                } else {
+                    GroupSummaryLine(text: summary)
+                    PreviewHint(canSelect: allowsRemoval)
                 }
-            } else {
-                ForEach(sets) { set in
-                    Section("\(set.extras.count + 1) look alike · keeping 1") {
-                        row(set.keep, selectable: false, note: "Keeping this one: \(set.because)")
-                        ForEach(set.extras) { asset in
-                            row(asset, selectable: allowsRemoval)
+                if sets.isEmpty {
+                    LazyVGrid(columns: GroupGrid.columns, spacing: 6) {
+                        ForEach(items) { asset in
+                            tile(asset, selectable: allowsRemoval)
+                        }
+                    }
+                } else {
+                    ForEach(sets) { set in
+                        GridSectionHeader(title: "\(set.extras.count + 1) look alike", trailing: "Keeping 1")
+                        LazyVGrid(columns: GroupGrid.columns, spacing: 6) {
+                            tile(set.keep, selectable: false, note: "Keeping this one: \(set.because)")
+                            ForEach(set.extras) { asset in
+                                tile(asset, selectable: allowsRemoval)
+                            }
+                        }
+                    }
+                    let rest = items.filter { !inSets.contains($0.id) }
+                    if !rest.isEmpty {
+                        GridSectionHeader(title: "Blurry, accidental and dark")
+                        LazyVGrid(columns: GroupGrid.columns, spacing: 6) {
+                            ForEach(rest) { asset in
+                                tile(asset, selectable: allowsRemoval)
+                            }
                         }
                     }
                 }
-                let rest = items.filter { !inSets.contains($0.id) }
-                if !rest.isEmpty {
-                    Section("Blurry, accidental and dark") {
-                        ForEach(rest) { asset in
-                            row(asset, selectable: allowsRemoval)
-                        }
-                    }
-                }
             }
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .hiddenBehindPreview(preview != nil)
+        }
+        .background(Brand.background)
+        .pinnedClearTotal()
+        .fullScreenCover(isPresented: $swiping) {
+            SwipeReviewView(title: title, items: selectable, selected: $selected, changed: { agreed = false })
         }
         .fullScreenCover(item: $preview) { request in
             PhotoPreview(title: title, items: previewItems, request: request,
@@ -160,6 +170,15 @@ struct CleanupListView: View {
                         agreed = false
                     }
                     .accessibilityIdentifier("select-all")
+                }
+            }
+            if swipe && allowsRemoval && !selectable.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { swiping = true } label: {
+                        Label("Swipe", systemImage: "hand.draw")
+                    }
+                    .accessibilityLabel("Review one by one by swiping")
+                    .accessibilityIdentifier("swipe-review")
                 }
             }
         }
@@ -208,7 +227,9 @@ struct CleanupListView: View {
                 .hiddenBehindPreview(preview != nil)
             }
         }
-        .sheet(item: $result, onDismiss: { ratingTrigger += 1 }) { RescueResultView(result: $0) }
+        .sheet(item: $result, onDismiss: { ratingTrigger += 1 }) { removed in
+            RescueResultView(result: removed, next: group.flatMap { FreeUpRouter.shared.next(after: $0) })
+        }
         .fullScreenCover(item: $backup) { check in
             BackupAlert(check: check,
                         copyFirst: {
@@ -292,9 +313,14 @@ extension DuplicateGroup {
 }
 
 /// Exact duplicates: one copy of each group is kept and labelled; the extra copies can be selected.
+/// With `DuplicatePreselect.enabled` (D3) every extra copy arrives ticked; any can be unticked.
 struct DuplicatesListView: View {
     @ObservedObject var model: DashboardModel
+    /// Opened from the Free up tile: the result screen then offers the next group.
+    var offersNext = false
     @State private var selected: Set<String> = []
+    /// The extra copies are ticked once, when the screen first opens; after that it's the person's choice.
+    @State private var preselected = false
     @State private var agreed = false
     @State private var working = false
     @State private var message: String?
@@ -321,33 +347,55 @@ struct DuplicatesListView: View {
     private var selectedBytes: Int64 { selectedPlans.reduce(0) { $0 + $1.removeBytes } }
     private var allSelected: Bool { !extras.isEmpty && selectedCount == extras.count }
 
+    private var summary: String {
+        let copies = extras.count
+        let bytes = model.rescue?.duplicateBytes ?? 0
+        return "\(copies.formatted()) \(copies == 1 ? "copy" : "copies") · \(bytes.fileSize)"
+    }
+
     var body: some View {
-        List {
-            Group {
-            if groups.isEmpty {
-                Text("No exact duplicates found among the photos and videos on this \(Device.name).")
-                    .foregroundStyle(.secondary)
-            } else {
-                PreviewHint(canSelect: true)
-            }
-            ForEach(groups) { group in
-                let plan = DuplicateRemovalPlan(group: group)
-                Section("\(group.assets.count) identical · keeping 1") {
-                    ForEach(DuplicateGroup.keptFirst(group.assets, keep: plan?.keepID)) { asset in
-                        let isExtra = plan?.removeIDs.contains(asset.id) ?? false
-                        AssetRow(asset: asset, selectable: isExtra, selected: selected.contains(asset.id),
-                                 note: asset.id == plan?.keepID ? "Keeping this one" : nil,
-                                 preview: { preview = PreviewRequest(assetID: asset.id) },
-                                 info: { preview = PreviewRequest(assetID: asset.id, showInfo: true) }) {
-                            guard isExtra else { return }
-                            if selected.contains(asset.id) { selected.remove(asset.id) } else { selected.insert(asset.id) }
-                            agreed = false
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                if groups.isEmpty {
+                    Text("No exact duplicates found among the photos and videos on this \(Device.name).")
+                        .foregroundStyle(.secondary)
+                } else {
+                    GroupSummaryLine(text: summary,
+                                     note: DuplicatePreselect.enabled
+                                        ? "Exact copies. One of each stays, locked; favorites are never picked. Every extra copy is ticked: untick any you want to keep."
+                                        : "Exact copies. One of each stays, locked; favorites are never picked.")
+                    PreviewHint(canSelect: true)
+                }
+                ForEach(groups) { group in
+                    let plan = DuplicateRemovalPlan(group: group)
+                    let size = plan?.removeBytes ?? 0
+                    GridSectionHeader(title: "\(group.assets.count) copies · \(size.fileSize)", trailing: "Keep 1")
+                    LazyVGrid(columns: GroupGrid.columns, spacing: 6) {
+                        ForEach(DuplicateGroup.keptFirst(group.assets, keep: plan?.keepID)) { asset in
+                            let isExtra = plan?.removeIDs.contains(asset.id) ?? false
+                            AssetTile(asset: asset, selectable: isExtra, selected: selected.contains(asset.id),
+                                      keptNote: asset.id == plan?.keepID ? "Keeping this one" : nil,
+                                      preview: { preview = PreviewRequest(assetID: asset.id) },
+                                      info: { preview = PreviewRequest(assetID: asset.id, showInfo: true) }) {
+                                guard isExtra else { return }
+                                if selected.contains(asset.id) { selected.remove(asset.id) } else { selected.insert(asset.id) }
+                                agreed = false
+                            }
                         }
                     }
                 }
             }
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             .hiddenBehindPreview(preview != nil)
+        }
+        .background(Brand.background)
+        .pinnedClearTotal()
+        .onAppear {
+            // D3: exact copies arrive ticked, once. One of each stays and favorites are never in `extras`.
+            guard DuplicatePreselect.enabled, !preselected else { return }
+            preselected = true
+            selected = Set(extras)
         }
         .fullScreenCover(item: $preview) { request in
             PhotoPreview(title: "Duplicates", items: previewItems, request: request, selectable: Set(extras),
@@ -378,7 +426,9 @@ struct DuplicatesListView: View {
                     .hiddenBehindPreview(preview != nil)
             }
         }
-        .sheet(item: $result, onDismiss: { ratingTrigger += 1 }) { RescueResultView(result: $0) }
+        .sheet(item: $result, onDismiss: { ratingTrigger += 1 }) { removed in
+            RescueResultView(result: removed, next: offersNext ? FreeUpRouter.shared.next(after: .duplicates) : nil)
+        }
         .asksForRating(when: ratingTrigger)
         .onChange(of: selected) { message = nil }
     }
@@ -527,6 +577,8 @@ struct RescueResultView: View {
     let result: RemovedResult
     /// Shown first, such as a reminder to check archive copies before emptying Recently Deleted.
     var note: String? = nil
+    /// D4: the next Free up group with something to clear, one tap away. Done still goes back.
+    var next: FreeUpTileInfo? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -549,6 +601,26 @@ struct RescueResultView: View {
                     RecentlyDeletedSteps()
                     Text("Until you do, the items stay recoverable there for 30 days, and so does the space they use.")
                         .font(.footnote).foregroundStyle(.secondary)
+                    if let next {
+                        Button {
+                            dismiss()
+                            // Once the sheet has gone, open the next group in place of this one.
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 450_000_000)
+                                FreeUpRouter.shared.open(next.group)
+                            }
+                        } label: {
+                            Text("Next: \(next.short)").lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        .buttonStyle(ArchiveButtonStyle())
+                        .padding(.top, 6)
+                        .accessibilityIdentifier("result-next")
+                        Button("Done") { dismiss() }
+                            .font(.headline)
+                            .tint(ArchiveStyle.link)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .accessibilityIdentifier("result-done-bottom")
+                    }
                 }
                 .padding(24)
             }

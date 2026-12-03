@@ -136,7 +136,7 @@ jobs:
     if: github.event_name != 'push'
     runs-on: macos-15
     # 1.0.1 added screens (Storage Checkup, the new More tab, preview), so the crawl has more to cover.
-    timeout-minutes: 60
+    timeout-minutes: 66
     steps:
       - uses: actions/checkout@v4
       - name: Install project generator
@@ -161,7 +161,7 @@ jobs:
         run: xcrun simctl bootstatus "$DEVICE_ID" -b
       - name: Crawl every screen and button
         # 2.0 adds the Memories tab (about eight more screens), so the crawl takes longer.
-        timeout-minutes: 52
+        timeout-minutes: 57
         # bash turns on pipefail; without it the pipe into tee hid a failed crawl behind a green check.
         shell: bash
         run: >-
