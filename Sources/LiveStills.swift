@@ -101,13 +101,20 @@ enum LiveStillRules {
 
     /// Every Live Photo, biggest saving first; stills TidyAway made itself are never offered again.
     static func summary(_ records: [AssetRecord], shared: Set<String> = [], made: [String: String] = [:]) -> LiveStillSummary {
-        let ours = Set(made.values)
-        let candidates = records
-            .filter { isLive($0) && !ours.contains($0.id) }
-            .map { LiveStillCandidate(record: $0, savingBytes: saving($0), edited: isEdited($0),
-                                      skip: skip($0, shared: shared, made: made)) }
-            .sorted { $0.savingBytes == $1.savingBytes ? $0.id < $1.id : $0.savingBytes > $1.savingBytes }
+        let ours: Set<String> = Set(made.values)
+        var candidates: [LiveStillCandidate] = []
+        for record in records where isLive(record) && !ours.contains(record.id) {
+            let reason: LiveStillSkip? = skip(record, shared: shared, made: made)
+            let bytes: Int64 = saving(record)
+            candidates.append(LiveStillCandidate(record: record, savingBytes: bytes, edited: isEdited(record), skip: reason))
+        }
+        candidates.sort(by: biggestSavingFirst)
         return LiveStillSummary(candidates: candidates)
+    }
+
+    private static func biggestSavingFirst(_ lhs: LiveStillCandidate, _ rhs: LiveStillCandidate) -> Bool {
+        if lhs.savingBytes != rhs.savingBytes { return lhs.savingBytes > rhs.savingBytes }
+        return lhs.id < rhs.id
     }
 
     /// Free picks Live Photos one by one; Pro can turn them all into stills in one tap.

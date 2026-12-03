@@ -56,7 +56,7 @@ struct LiveStillsView: View {
                 }
                 if !waiting.isEmpty {
                     Section("Stills made") {
-                        Text("\(waiting.count.formatted()) \(waiting.count == 1 ? "still is" : "stills are") in Photos. Delete the Live \(waiting.count == 1 ? "Photo" : "Photos") to get \(waitingBytes.fileSize) back.")
+                        Text(waitingLine)
                             .font(.subheadline)
                             .accessibilityIdentifier("live-waiting")
                     }
@@ -188,7 +188,7 @@ struct LiveStillsView: View {
         .onTapGesture { toggle(item.id) }
         .onLongPressGesture { preview = PreviewRequest(assetID: item.id) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Live Photo, saves \(item.savingBytes.fileSize)\(item.edited ? ", edited" : "")")
+        .accessibilityLabel(item.edited ? "Live Photo, edited, saves " + item.savingBytes.fileSize : "Live Photo, saves " + item.savingBytes.fileSize)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
         .accessibilityAction(named: "Look at it") { preview = PreviewRequest(assetID: item.id) }
         .accessibilityIdentifier("live-\(item.id)")
@@ -205,8 +205,7 @@ struct LiveStillsView: View {
                 Text(message).font(.subheadline).foregroundStyle(Brand.caution)
                     .accessibilityIdentifier("removal-message")
             }
-            Text(finishing ? "\(count.formatted()) \(count == 1 ? "still" : "stills") made · \(bytes.fileSize) to get back"
-                           : "\(count.formatted()) selected · saves \(bytes.fileSize)")
+            Text(Self.barLine(finishing: finishing, count: count, bytes: bytes))
                 .font(.subheadline.weight(.semibold))
             HStack(alignment: .center, spacing: 4) {
                 Button { agreed.toggle() } label: {
@@ -224,8 +223,7 @@ struct LiveStillsView: View {
             } label: {
                 Group {
                     if working { ProgressView() } else {
-                        Text(finishing ? "Delete \(count.formatted()) Live \(count == 1 ? "Photo" : "Photos")"
-                                       : "Make \(count.formatted()) \(count == 1 ? "still" : "stills") · saves \(bytes.fileSize)")
+                        Text(Self.buttonTitle(finishing: finishing, count: count, bytes: bytes))
                     }
                 }
                 .font(.headline)
@@ -239,6 +237,32 @@ struct LiveStillsView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.regularMaterial)
+    }
+
+    private var waitingLine: String {
+        let count: Int = waiting.count
+        let stills: String = count == 1 ? "still is" : "stills are"
+        let photos: String = count == 1 ? "Photo" : "Photos"
+        return "\(count.formatted()) \(stills) in Photos. Delete the Live \(photos) to get \(waitingBytes.fileSize) back."
+    }
+
+    static func barLine(finishing: Bool, count: Int, bytes: Int64) -> String {
+        let number: String = count.formatted()
+        if finishing {
+            let stills: String = count == 1 ? "still" : "stills"
+            return "\(number) \(stills) made · \(bytes.fileSize) to get back"
+        }
+        return "\(number) selected · saves \(bytes.fileSize)"
+    }
+
+    static func buttonTitle(finishing: Bool, count: Int, bytes: Int64) -> String {
+        let number: String = count.formatted()
+        if finishing {
+            let photos: String = count == 1 ? "Photo" : "Photos"
+            return "Delete \(number) Live \(photos)"
+        }
+        let stills: String = count == 1 ? "still" : "stills"
+        return "Make \(number) \(stills) · saves \(bytes.fileSize)"
     }
 
     private func toggle(_ id: String) {
