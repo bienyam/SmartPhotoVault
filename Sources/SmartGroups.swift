@@ -136,13 +136,14 @@ enum SmartGrouper {
     }
 
     /// Events close together in time that are all far from where most photos are taken.
-    static func trips(from segments: [[AssetRecord]], calendar: Calendar) -> [Trip] {
+    /// `minimum` is the Archive tab's 20 unless Memories asks for its own, lower floor.
+    static func trips(from segments: [[AssetRecord]], calendar: Calendar, minimum: Int = eventMinimum) -> [Trip] {
         guard let home = Self.home(of: segments.flatMap { $0 }) else { return [] }
         var result: [Trip] = []
         var current: Trip?
         func close() {
             // Long enough to include a night away, so one late evening out is an event, not a trip.
-            if let trip = current, trip.items.count >= eventMinimum, let first = trip.items.first?.createdAt,
+            if let trip = current, trip.items.count >= minimum, let first = trip.items.first?.createdAt,
                let last = trip.items.last?.createdAt, last.timeIntervalSince(first) >= 20 * 3600 { result.append(trip) }
             current = nil
         }
@@ -175,7 +176,7 @@ enum SmartGrouper {
 
     private static func largeVideos(in assets: [AssetRecord]) -> SmartGroup? {
         let videos = assets
-            .filter { $0.mediaType == PHAssetMediaType.video.rawValue && !$0.favorite && canArchive($0) }
+            .filter { $0.mediaType == PHAssetMediaType.video.rawValue && !$0.keptForGood && canArchive($0) }
             .sorted { $0.displayBytes == $1.displayBytes ? $0.id < $1.id : $0.displayBytes > $1.displayBytes }
         let huge = videos.filter { $0.displayBytes >= largeVideo }
         let chosen = huge.count >= 5 ? huge : Array(videos.filter { $0.displayBytes >= bigVideo }.prefix(10))
@@ -189,7 +190,7 @@ enum SmartGrouper {
         guard let cutoff = calendar.date(byAdding: .year, value: -2, to: now) else { return nil }
         let chosen = assets
             .filter { record in
-                record.mediaType == PHAssetMediaType.video.rawValue && !record.favorite && !except.contains(record.id)
+                record.mediaType == PHAssetMediaType.video.rawValue && !record.keptForGood && !except.contains(record.id)
                     && record.displayBytes >= bigVideo && (record.albumIDs ?? []).isEmpty
                     && (record.createdAt.map { $0 < cutoff } ?? false) && canArchive(record)
             }

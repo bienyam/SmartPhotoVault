@@ -87,7 +87,159 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Storage full? Get your camera back."].exists || app.staticTexts["hero-bytes"].exists)
         XCTAssertTrue(app.buttons["free-up-space"].exists || app.buttons["check-again"].exists,
                       "One action leads: start a check, or check again after a saved one.")
-        XCTAssertEqual(app.tabBars.buttons.count, 3)
+        XCTAssertEqual(app.tabBars.buttons.count, 4)
+    }
+
+    /// Memories 1.1: Memories is second in the bar, Free up is still the tab the app opens on, and the
+    /// other tabs keep their places.
+    func testFreeUpIsStillTheLaunchTabAndMemoriesIsSecond() {
+        let app = launch()
+        let tabs = app.tabBars.buttons
+        XCTAssertEqual((0..<tabs.count).map { tabs.element(boundBy: $0).label }, ["Free up", "Memories", "Archive", "More"])
+        XCTAssertTrue(tabs["Free up"].isSelected)
+    }
+
+    /// Set up a child: Continue waits for a name, "Find them for me" is only a "Coming later" note.
+    func testAddChildAsksNameThenHowToFindPhotos() {
+        let app = launchWithSamples()
+        app.tabBars.buttons["Memories"].tap()
+        let add = app.buttons["memory-add-child"]
+        reveal(add, in: app)
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Who is this page for?"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["child-continue"].isEnabled, "Continue waits for a name.")
+        let name = app.textFields["child-name"]
+        name.tap()
+        name.typeText("Abby")
+        app.buttons["child-continue"].tap()
+        XCTAssertTrue(app.staticTexts["How should TidyAway find Abby's photos?"].waitForExistence(timeout: 5))
+        app.buttons["child-find-later"].tap()
+        XCTAssertTrue(app.staticTexts["Coming in a later version, after a legal review."].waitForExistence(timeout: 3))
+        keepScreenshot(of: app, named: "Memories set up a child")
+        app.buttons["child-setup-close"].tap()
+    }
+
+    /// The sample family: Abby's card opens her page, and a suggested milestone opens the review.
+    func testChildPageAndMilestoneReview() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        let abby = app.descendants(matching: .any)["memory-child-sample-abby"]
+        XCTAssertTrue(abby.waitForExistence(timeout: 10))
+        abby.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["vault"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Milestones"].exists)
+        keepScreenshot(of: app, named: "Memories child page")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let suggestion = app.buttons["memory-suggestion"]
+        if suggestion.waitForExistence(timeout: 5) {
+            suggestion.tap()
+            XCTAssertTrue(app.buttons["milestone-confirm"].waitForExistence(timeout: 5) || app.buttons["suggestion-confirm"].exists)
+            keepScreenshot(of: app, named: "Memories suggestion")
+        }
+    }
+
+    /// Save to my drive offers every place the Archive tab does (hard rule: never drop a destination).
+    func testSaveToMyDriveOffersEveryDestination() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        XCTAssertTrue(openFirstYear(in: app), "A year page opens.")
+        let save = app.buttons["group-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Save to my drive"].waitForExistence(timeout: 5))
+        for id in ["drive", "google", "iCloud", "other", "home", "shared"] {
+            let row = app.buttons["save-where-\(id)"]
+            reveal(row, in: app)
+            XCTAssertTrue(row.exists, "\(id) must be offered.")
+        }
+        XCTAssertFalse(app.buttons["save-go"].isEnabled, "Nothing is saved until a place is chosen and the sign-off is ticked.")
+        keepScreenshot(of: app, named: "Memories save")
+    }
+
+    /// Hard rule guard for 2.0: More keeps every row it had in 1.0.1.
+    func testMoreKeepsEveryRowAfterMemories() {
+        let app = launch()
+        app.tabBars.buttons["More"].tap()
+        for id in ["more-pro", "more-checkins", "more-insights", "more-activity", "more-places", "more-tips", "more-appearance",
+                   "more-help", "more-privacy", "more-contact", "more-rate", "more-version"] {
+            let row = app.descendants(matching: .any)[id]
+            reveal(row, in: app)
+            XCTAssertTrue(row.exists, "\(id) must stay in More.")
+        }
+    }
+
+    /// On Free, a second child is part of Pro: the half sheet opens, nothing else.
+    func testSecondChildShowsProSheetOnFree() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["memory-child-sample-abby"].waitForExistence(timeout: 10))
+        app.buttons["memories-add"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pro-sheet-title"].waitForExistence(timeout: 5), "The Pro half sheet opens.")
+        XCTAssertFalse(app.staticTexts["Who is this page for?"].exists)
+    }
+
+    /// With Pro, the same button opens Set up a child.
+    func testSecondChildOpensWithPro() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--pro", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["memory-child-sample-abby"].waitForExistence(timeout: 10))
+        app.buttons["memories-add"].tap()
+        XCTAssertTrue(app.staticTexts["Who is this page for?"].waitForExistence(timeout: 5))
+    }
+
+    /// A suggestion can be confirmed, renamed or turned down, and says why it was suggested.
+    func testSuggestionCanBeKeptRenamedOrSkipped() {
+        let app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--ui-fast"]
+        app.launch()
+        app.tabBars.buttons["Memories"].tap()
+        let card = app.buttons["memory-suggestion"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let confirm = app.buttons["milestone-confirm"].exists ? app.buttons["milestone-confirm"] : app.buttons["suggestion-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Why this one'")).firstMatch.exists
+                      || app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Why this one'")).firstMatch.exists)
+        app.buttons["Rename"].tap()
+        XCTAssertTrue(app.staticTexts["What would you call it?"].waitForExistence(timeout: 5))
+        app.buttons["Back"].tap()
+        app.buttons["Not this one"].tap()
+        XCTAssertTrue(app.staticTexts["Okay, not this one"].waitForExistence(timeout: 5))
+    }
+
+    func testMemoriesYearsOpenWithStatusMarks() {
+        let app = launchWithSamples()
+        app.tabBars.buttons["Memories"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["memories-home"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Where a memory lives, at a glance"].exists)
+        XCTAssertTrue(openFirstYear(in: app), "A year page opens.")
+        keepScreenshot(of: app, named: "Memories year")
+    }
+
+    /// Opens the first year card on Memories and waits for its page. The home may still be finishing its
+    /// first read of the sample data when the card appears, which can swallow a tap, so it waits until the
+    /// card can be tapped and taps once more if the page didn't open (seen once in CI on unchanged code).
+    @discardableResult
+    func openFirstYear(in app: XCUIApplication) -> Bool {
+        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
+        guard year.waitForExistence(timeout: 10) else { return false }
+        let page = app.descendants(matching: .any)["memory-filter"]
+        for _ in 0..<2 {
+            let hittable = NSPredicate(format: "isHittable == true")
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: hittable, object: year)], timeout: 5)
+            if year.exists && year.isHittable { year.tap() }
+            if page.waitForExistence(timeout: 10) { return true }
+        }
+        return false
     }
 
     func testSampleDuplicateReview() {

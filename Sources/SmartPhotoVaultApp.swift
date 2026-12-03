@@ -15,6 +15,8 @@ struct SmartPhotoVaultApp: App {
     init() {
         // Before anything writes local data: did this iPhone already have TidyAway 1.0 on it?
         Grandfather.checkAtLaunch()
+        // Memories' protected best, kept out of every removal list. Empty until Memories is used.
+        Protection.loadAtLaunch()
         if fast { UIView.setAnimationsEnabled(false) }
         // Background check-ins must be registered before launch finishes.
         CheckInBackground.register()

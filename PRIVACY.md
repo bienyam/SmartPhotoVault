@@ -38,6 +38,16 @@ If you turn on reminders before big events, TidyAway asks for access to your cal
 
 The Storage Score and the storage bar are worked out on your iPhone from its free and total space and the size of your photos and videos. The Storage Checkup and Storage insights keep a short history of free space (sizes and dates only) on your iPhone, so they can show how it changed. Your choice of Light or Dark is kept on your iPhone. None of this is sent anywhere.
 
+## Memories (TidyAway 2.0)
+
+Memories keeps the names and birth dates you type, the events, milestones and best photos you keep, and which photos belong to each, in a file on your iPhone. It is part of your iPhone's backup, so a new iPhone keeps your work. It is never sent to the developer.
+
+TidyAway does not recognize who is in a photo. A child's photos come from an album you choose or photos you pick. Suggestions for events, milestones and the best of each year are worked out on your iPhone, and no picture is kept for them.
+
+When you save memories, the folders on your own storage are named after your children, the years and the events you kept.
+
+Erase all Memories data, in Memories under Children & privacy, deletes that file. Your photos and saved copies are not touched.
+
 ## Purchases
 
 TidyAway Pro is sold through Apple. Apple handles payment; the app only learns whether Pro is active.

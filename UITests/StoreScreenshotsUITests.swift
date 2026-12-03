@@ -63,6 +63,33 @@ final class StoreScreenshotsUITests: XCTestCase {
         keep(app, "store-06-copy")
         app.terminate()
 
+        // Memories (2.0): the home, a child's page and a year, with the sample family.
+        app = XCUIApplication()
+        app.launchArguments += ["--skip-welcome", "--demo-memories", "--pro", "--ui-fast"]
+        app.launch()
+        openTab("Memories", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["memories-home"].waitForExistence(timeout: 10))
+        sleep(1)
+        keep(app, "store-07-memories")
+        let child = app.descendants(matching: .any)["memory-child-sample-abby"]
+        if child.waitForExistence(timeout: 10) {
+            child.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["vault"].waitForExistence(timeout: 10))
+            sleep(1)
+            keep(app, "store-08-child")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        let year = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'memory-year-'")).firstMatch
+        if year.waitForExistence(timeout: 10) {
+            // Wait until the card can be tapped: the home may still be finishing its first read.
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: year)], timeout: 5)
+            year.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["memory-filter"].waitForExistence(timeout: 10))
+            sleep(1)
+            keep(app, "store-09-year")
+        }
+        app.terminate()
+
         // For App Review: where Pro is bought (the in-app purchase review screenshot).
         app = XCUIApplication()
         app.launchArguments += ["--skip-welcome", "--ui-fast"]

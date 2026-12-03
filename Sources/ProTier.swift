@@ -18,6 +18,12 @@ enum ProFeature: String, CaseIterable, Identifiable {
     case extraCheckIns
     /// Large videos › Make smaller: a smaller copy of an archived video stays in Photos.
     case makeSmaller
+    /// Memories (2.0): a page for more than one child. Free covers one; children already made stay.
+    case moreChildren
+    /// Memories (2.0): Best of the year for every year. Free covers the current year.
+    case bestOfEveryYear
+    /// Memories (2.0): Play the year, with slow motion. Looking at photos full screen is free.
+    case playTheYear
 
     var id: String { rawValue }
 }

@@ -13,7 +13,8 @@ enum ProPlanLists {
         ("Favorites are never deleted", "heart"),
         ("Activity record and storage analysis", "list.bullet.rectangle"),
         ("Storage Score and the Storage Checkup", "gauge.with.dots.needle.67percent"),
-        ("A monthly check-in reminder", "bell")
+        ("A monthly check-in reminder", "bell"),
+        ("Memories: years, events, one child's page with milestones, this year's best, saving, bringing back and making room", "photo.on.rectangle.angled")
     ]
 
     static var addedWithPro: [(text: String, icon: String)] {
@@ -23,7 +24,10 @@ enum ProPlanLists {
          ("Choose what to archive by album, place and size", "line.3.horizontal.decrease.circle"),
          ("Daily or weekly check-ins, space alerts and reminders before big events", "bell.badge"),
          ("Make archived videos smaller: a smaller copy on this \(Device.name), the full size in your archive", "arrow.down.right.and.arrow.up.left"),
-         ("Smart Pro on this \(Device.name): best shots with the reason, screenshots sorted by what they say, and photos already archived", "wand.and.stars")]
+         ("Smart Pro on this \(Device.name): best shots with the reason, screenshots sorted by what they say, and photos already archived", "wand.and.stars"),
+         ("Memories: a page for each of your children", "person.2"),
+         ("Memories: the best of every year, not just this one", "star"),
+         ("Memories: play a year full screen with slow, gentle motion", "play")]
     }
 }
 

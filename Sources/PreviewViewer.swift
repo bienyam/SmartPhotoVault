@@ -262,7 +262,7 @@ struct PhotoPreview: View {
                     .frame(maxWidth: .infinity)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Label(notes[record.id] ?? (record.favorite ? "Favorite, kept" : "View only"), systemImage: "lock.fill")
+                Label(notes[record.id] ?? (record.favorite ? "Favorite, kept" : record.keptForGood ? Protection.keptLabel : "View only"), systemImage: "lock.fill")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Brand.onKeep)
                     .padding(.horizontal, 14).padding(.vertical, 9)
