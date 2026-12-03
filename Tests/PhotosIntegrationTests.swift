@@ -75,8 +75,14 @@ final class PhotosIntegrationTests: XCTestCase {
             guard identifiers.indices.contains(index) else { continue }
             let asset = try XCTUnwrap(byID[identifiers[index]])
             let resource = try XCTUnwrap(asset.resources.first)
-            XCTAssertEqual(resource.bytes, Int64(original.count))
-            XCTAssertEqual(resource.digest, digest(original), "Hash must match the original bytes supplied to Photos.")
+            XCTAssertEqual(resource.bytes, Int64(original.count), "Photos' reported size must match the real size.")
+            if index == 2 {
+                // The only blue photo: no other item has its size, so the fast scan doesn't read it.
+                if asset.isHashed { XCTAssertEqual(resource.digest, digest(original)) } else { XCTAssertEqual(resource.digest, "") }
+            } else {
+                XCTAssertTrue(asset.isHashed, "Items whose sizes match are read in full.")
+                XCTAssertEqual(resource.digest, digest(original), "Hash must match the original bytes supplied to Photos.")
+            }
         }
         let result = ScanSnapshot(date: Date(), limitedAccess: false, includedCloudDownloads: false, assets: fixtures)
         XCTAssertEqual(result.groups.count, 2, "One identical photo pair and one identical video pair.")
@@ -87,7 +93,8 @@ final class PhotosIntegrationTests: XCTestCase {
         let updates = await progress.updates
         XCTAssertEqual(updates.last?.0, records.count)
         XCTAssertEqual(updates.last?.1, records.count)
-        XCTAssertEqual(updates.map(\.0), (0..<records.count).map { $0 + 1 })
+        // A few updates a second rather than one per item; always rising, always ending on the total.
+        XCTAssertEqual(updates.map(\.0), updates.map(\.0).sorted())
         let counts = await PhotoLibraryService.inventory()
         XCTAssertGreaterThanOrEqual(counts.photos, 3)
         XCTAssertGreaterThanOrEqual(counts.videos, 2)

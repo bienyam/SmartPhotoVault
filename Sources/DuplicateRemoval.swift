@@ -11,9 +11,9 @@ struct DuplicateRemovalPlan: Equatable, Sendable {
 
     /// With `selection`, only the extra copies the user selected are removed; the rest stay.
     init?(group: DuplicateGroup, onlyRemoving selection: Set<String>? = nil) {
-        guard let keep = group.assets.first, let fingerprint = keep.fingerprint else { return nil }
+        guard let keep = group.assets.first, keep.isHashed, let fingerprint = keep.fingerprint else { return nil }
         let removable = group.assets.dropFirst().filter {
-            !$0.keptForGood && $0.fingerprint == fingerprint && (selection?.contains($0.id) ?? true)
+            !$0.keptForGood && $0.isHashed && $0.fingerprint == fingerprint && (selection?.contains($0.id) ?? true)
         }
         guard !removable.isEmpty else { return nil }
         keepID = keep.id
