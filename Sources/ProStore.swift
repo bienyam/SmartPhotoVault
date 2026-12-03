@@ -8,9 +8,9 @@ import SwiftUI
 @MainActor
 final class ProStore: ObservableObject {
     /// One-time lifetime unlock. Kept from the original product so existing setup still matches.
-    static let lifetimeID = "com.bienyam.SmartPhotoVault.storagepro"
-    static let monthlyID = "com.bienyam.SmartPhotoVault.pro.monthly"
-    static let yearlyID = "com.bienyam.SmartPhotoVault.pro.yearly"
+    nonisolated static let lifetimeID = "com.bienyam.SmartPhotoVault.storagepro"
+    nonisolated static let monthlyID = "com.bienyam.SmartPhotoVault.pro.monthly"
+    nonisolated static let yearlyID = "com.bienyam.SmartPhotoVault.pro.yearly"
     static let subscriptionIDs: Set<String> = [monthlyID, yearlyID]
     static let productIDs: Set<String> = [lifetimeID, monthlyID, yearlyID]
     /// Free archive allowance before Pro is needed.
