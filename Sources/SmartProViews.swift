@@ -69,7 +69,7 @@ struct BestShotsView: View {
     }
 
     /// The original kept photo stays protected when it is a favorite or an edited photo.
-    private func isProtected(_ set: KeepSet) -> Bool { set.because != "the sharpest" }
+    private func isProtected(_ set: KeepSet) -> Bool { set.protectedKeep }
 
     private func members(_ set: KeepSet) -> [AssetRecord] { [set.keep] + set.extras }
 
@@ -90,7 +90,7 @@ struct BestShotsView: View {
             let extras = all.filter { record in
                 record.id != kept.id && !record.keptForGood && !(record.id == set.keep.id && isProtected(set))
             }
-            return KeepSet(keep: kept, extras: extras, because: keep.reason)
+            return KeepSet(keep: kept, extras: extras, because: keep.reason, protectedKeep: isProtected(set) && kept.id == set.keep.id)
         }
         .filter { !$0.extras.isEmpty }
     }
