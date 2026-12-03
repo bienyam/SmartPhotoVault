@@ -138,7 +138,9 @@ final class Version101Tests: XCTestCase {
     func testOnlyTheApprovedFeaturesArePro() {
         // Memories (2.0, owner 2026-12-01, spec 7): more children, best of every year, Play the year.
         XCTAssertEqual(ProFeature.allCases, [.smartPicks, .smartPro, .archiveGroups, .unlimitedArchive, .extraCheckIns, .makeSmaller,
-                                             .moreChildren, .bestOfEveryYear, .playTheYear])
+                                             .moreChildren, .bestOfEveryYear, .playTheYear,
+                                             // Dev round item 6 (owner, 2026-12-02): one tap on all Live Photos.
+                                             .allLiveStills])
     }
 
     /// The Pro page's "Always free" list, word for word. It must match the App Store description.

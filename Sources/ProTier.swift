@@ -24,6 +24,8 @@ enum ProFeature: String, CaseIterable, Identifiable {
     case bestOfEveryYear
     /// Memories (2.0): Play the year, with slow motion. Looking at photos full screen is free.
     case playTheYear
+    /// Live Photos: turn them all into stills in one tap. One by one stays free (dev round, 2026-12-02).
+    case allLiveStills
 
     var id: String { rawValue }
 }

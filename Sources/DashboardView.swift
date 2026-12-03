@@ -781,6 +781,20 @@ struct MoreTypesView: View {
                 .disabled(summary.items.isEmpty)
                 .accessibilityIdentifier("category-\(summary.category.rawValue)")
             }
+            if let live = model.rescue?.liveStills, !live.candidates.isEmpty {
+                Section {
+                    NavigationLink { LiveStillsView(model: model) } label: {
+                        HStack {
+                            Label("Live Photos to stills", systemImage: "livephoto.slash")
+                            Spacer()
+                            Text(live.tileDetail).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("live-stills")
+                } footer: {
+                    Text("Keep the photo, drop the short video.")
+                }
+            }
         }
         .navigationTitle("More types")
         .navigationBarTitleDisplayMode(.inline)
