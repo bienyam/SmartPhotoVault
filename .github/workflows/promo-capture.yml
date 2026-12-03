@@ -184,6 +184,12 @@ jobs:
             python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
             run_scene testT3TidyAfter             t3-tidy-after-info
             run_scene testH2cLookAlikeSignOff     t4-look-alikes-signoff
+            # simctl finishes writing a recording (moov atom) after the recorder process returns; the P2 B3 clip
+            # was uploaded unfinalized (no moov). Wait until every clip opens before leaving the step.
+            for c in build/promo-clips/*.mp4; do
+              for i in $(seq 1 60); do ffprobe -v error "$c" >/dev/null 2>&1 && break; sleep 5; done
+              echo "$(basename "$c") playable: $(ffprobe -v error -show_entries format=duration -of csv=p=0 "$c" 2>&1 | head -1)" | tee -a "$NOTES/setup.txt"
+            done
             ls -la build/promo-clips
             exit 0
           fi
