@@ -28,7 +28,8 @@ jobs:
       NOTES: build/promo-notes
       # A promo/*-p2-* branch re-films P2 only (no long clips, no H2 disk fill).
       # promo/seniors-capture films the seniors walkthrough (promo/seniors-video/board.md) on the live build 0b5702c.
-      SCENES: ${{ inputs.scenes || (contains(github.ref_name, 'seniors') && 'seniors' || (contains(github.ref_name, '-p2-') && 'p2' || 'all')) }}
+      # promo/aispot-capture films the AI spot's AS-1, AS-2, AS-3 and AS-7 (promo/ai-spot/capture-spec.md, rev B).
+      SCENES: ${{ inputs.scenes || (contains(github.ref_name, 'aispot') && 'aispot' || (contains(github.ref_name, 'seniors') && 'seniors' || (contains(github.ref_name, '-p2-') && 'p2' || 'all'))) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,7 +38,7 @@ jobs:
       - name: Gate - the app is exactly the live build
         run: |
           mkdir -p "$NOTES/logs"
-          if [ "$SCENES" = "seniors" ]; then
+          if [ "$SCENES" = "seniors" ] || [ "$SCENES" = "aispot" ]; then
             # The live 1.0.1 build is 0b5702c (App Store uploads #230 and #231). The only allowed difference is the
             # UI-test runner's Photos usage string (PR #125), approved by Ben as P2 B3 option (c).
             git fetch --no-tags origin 0b5702cd0b6eab5d42316e56b40078bef4a8968e
@@ -103,7 +104,23 @@ jobs:
       - name: Seed the photo library and a Files folder
         run: |
           chmod +x Scripts/promo/*.sh Scripts/promo/*.py
-          if [ "$SCENES" = "seniors" ]; then
+          if [ "$SCENES" = "aispot" ]; then
+            df -h "$HOME" | tee -a "$NOTES/setup.txt"
+            Scripts/promo/seed-aispot.sh "$DEVICE_ID" build/promo-media
+            cp build/promo-media/paper-dryrun.txt "$NOTES/" || true
+            # Contact sheets for the by-eye check: everything seeded, the receipts kept, and the ones the dry run dropped.
+            magick montage build/promo-media/lib/*.JPG -resize 200x200 -geometry +3+3 -tile 12x -label '%f' -pointsize 10 "$NOTES/seed-contact-sheet.jpg" || true
+            mkdir -p build/promo-media/papers-kept
+            for n in $(grep -o 'IMG_[0-9]*.JPG,paper-[^,]*' build/promo-media/names.csv | cut -d, -f1); do cp "build/promo-media/lib/$n" build/promo-media/papers-kept/; done
+            magick montage build/promo-media/papers-kept/*.JPG -resize 300x300 -geometry +3+3 -tile 5x -label '%f' -pointsize 11 "$NOTES/seed-receipts-kept.jpg" || true
+            magick montage build/promo-media/paper-dropped/*.jpg -resize 300x300 -geometry +3+3 -tile 5x -label '%f' -pointsize 11 "$NOTES/seed-receipts-dropped.jpg" || true
+            for f in build/promo-media/clips/*.MOV; do ffmpeg -loglevel error -y -ss 20 -i "$f" -frames:v 1 -vf scale=270:-1 -pix_fmt yuvj420p "build/promo-media/$(basename "$f" .MOV)-still.jpg" || true; done
+            magick montage build/promo-media/*-still.jpg -geometry +3+3 -tile 7x -label '%f' -pointsize 10 "$NOTES/seed-videos-sheet.jpg" || true
+            for f in build/promo-media/clips/*.MOV; do echo "$(basename "$f") $(ffprobe -v error -show_entries format=duration,size,bit_rate -show_entries stream=codec_name,width,height -of compact=p=0 "$f" | paste -sd ' ' -)"; done | tee "$NOTES/seed-videos.txt"
+            sleep 30
+            rm -rf build/promo-media/clips build/promo-media/raw
+            df -h "$HOME" | tee -a "$NOTES/setup.txt"
+          elif [ "$SCENES" = "seniors" ]; then
             # Run 3 is GB-scale (about 4.2 GB of video, 1 GB of photos; then 1.9 + 2.1 GB of archive copies). Check
             # the runner's free space first and shrink the videos if it is short.
             free_gb=$(df -g "$HOME" | awk 'NR==2{print $4}')
@@ -188,6 +205,33 @@ jobs:
               | awk -F: -v c="$1" '{t=$2; if (NR>1 && t<p) printf "%s: timestamp stepped back at frame %d, %.2f s to %.2f s\n", c, NR-1, p, t; p=t}' \
               | tee -a "$NOTES/timestamps.txt"
           }
+          if [ "$SCENES" = "aispot" ]; then
+            export TEST_RUNNER_AISPOT_TOAST="$(cat build/promo-media/toast.txt)" TEST_RUNNER_AISPOT_GRADUATION="$(cat build/promo-media/graduation.txt)" TEST_RUNNER_AISPOT_ANNIVERSARY="$(cat build/promo-media/anniversary.txt)"
+            echo "toast: $TEST_RUNNER_AISPOT_TOAST, graduation: $TEST_RUNNER_AISPOT_GRADUATION, anniversary: $TEST_RUNNER_AISPOT_ANNIVERSARY" | tee -a "$NOTES/setup.txt"
+            # The spec's afternoon time for AS-1 to AS-3 (9:41 fights the plates' light).
+            xcrun simctl status_bar "$DEVICE_ID" override --time '3:42' --dataNetwork wifi --wifiMode active               --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
+            # Off camera: the first check and on-device recognition, so the smart groups exist.
+            run_scene test00Prepare -
+            run_scene testAS1Shelf       as1-worth-a-look
+            run_scene testAS3SecondLook  as3-second-look
+            # AS-2 really deletes the receipts (to Recently Deleted), so it is filmed after AS-1 and AS-3.
+            run_scene testAS2Receipts    as2-receipts-delete
+            # AS-7: the H2 steps with the event "Maya's wedding", all-day, 3 days ahead, at 7:18 in the evening.
+            export TEST_RUNNER_AISPOT_EVENT="Maya's wedding" TEST_RUNNER_AISPOT_BANNER_KEY="Maya"
+            xcrun simctl status_bar "$DEVICE_ID" override --time '7:18' --dataNetwork wifi --wifiMode active               --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 82
+            run_scene testH2Prep -
+            # A realistic free-space reading (about 6 GB free) while the check-in is planned, as in the H2 runs.
+            disk before-fill
+            python3 Scripts/promo/fill-volume.py fill 6200000000 "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+            disk after-fill
+            run_scene testH2aCalendarEvent     as7a-calendar-event
+            run_scene testH2CalendarCheckIns   as7b-checkins-calendar
+            run_scene testH2bCheckInBanner     as7-checkin-banner
+            python3 Scripts/promo/fill-volume.py free "$HOME/promo-fill.bin" | tee -a "$NOTES/disk.txt"
+            python3 Scripts/promo/frame-sheets.py build/promo-clips "$NOTES" || true
+            ls -la build/promo-clips
+            exit 0
+          fi
           if [ "$SCENES" = "seniors" ]; then
             export TEST_RUNNER_SENIORS_HERO="$(cat build/promo-media/hero.txt)"
             export TEST_RUNNER_SENIORS_GRADUATION="$(cat build/promo-media/graduation.txt)" TEST_RUNNER_SENIORS_WEDDING="$(cat build/promo-media/wedding.txt)"
@@ -301,6 +345,7 @@ jobs:
           cp build/promo-media/credits.csv "$NOTES/" || true
           cp build/promo-media/names.csv build/promo-media/hero.txt build/promo-media/sizes.txt "$NOTES/" 2>/dev/null || true
           cp build/promo-media/graduation.txt build/promo-media/wedding.txt "$NOTES/" 2>/dev/null || true
+          cp build/promo-media/toast.txt build/promo-media/anniversary.txt "$NOTES/" 2>/dev/null || true
           # The seeded CC0 photos the ads may show as stills (credited in credits.csv).
           mkdir -p "$NOTES/seed-stills"
           cp build/promo-media/lib/mountain-*.jpg "$NOTES/seed-stills/" || true
@@ -317,13 +362,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.SCENES == 'seniors' && 'promo-seniors-clips' || 'promo-dec2026-clips' }}
+          name: ${{ env.SCENES == 'aispot' && 'promo-aispot-clips' || (env.SCENES == 'seniors' && 'promo-seniors-clips' || 'promo-dec2026-clips') }}
           path: build/promo-clips
           retention-days: 30
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.SCENES == 'seniors' && 'promo-seniors-notes' || 'promo-dec2026-notes' }}
+          name: ${{ env.SCENES == 'aispot' && 'promo-aispot-notes' || (env.SCENES == 'seniors' && 'promo-seniors-notes' || 'promo-dec2026-notes') }}
           path: build/promo-notes
           retention-days: 30

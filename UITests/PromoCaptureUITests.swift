@@ -393,7 +393,8 @@ final class PromoCaptureUITests: XCTestCase {
         guard titleField.waitForExistence(timeout: 4) else { note("no Title field"); keep("h2a-no-title"); return }
         titleField.tap()
         mark("h2a-typing")
-        for character in "Christmas at Grandma's" {
+        // The AI spot (rev B) sets its own event title through AISPOT_EVENT ("Maya's wedding").
+        for character in (env["AISPOT_EVENT"] ?? "Christmas at Grandma's") {
             titleField.typeText(String(character))
             Thread.sleep(forTimeInterval: 0.07)
         }
@@ -467,11 +468,12 @@ final class PromoCaptureUITests: XCTestCase {
         mark("h2b-home")
         XCUIDevice.shared.press(.home)
         let banner = springboard.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Grandma")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", env["AISPOT_BANNER_KEY"] ?? "Grandma")).firstMatch
         let deadline = Date().addingTimeInterval(11 * 60)
         while !banner.exists && Date() < deadline { pause(1) }
         guard banner.exists else { note("no check-in banner"); keep("h2b-no-banner"); return }
         mark("h2b-banner")
+        mark("as7-banner")
         note("banner: \(banner.label)")
         pause(1)
         keep("h2b-banner")
@@ -492,6 +494,23 @@ final class PromoCaptureUITests: XCTestCase {
         mark("h2b-notification-center")
         keep("h2b-notification-center")
         pause(3)
+        // The AI spot: the same notification on the lock screen, if this simulator can be locked from a test.
+        if env["AISPOT_EVENT"] != nil {
+            let lock = NSSelectorFromString("pressLockButton")
+            if XCUIDevice.shared.responds(to: lock) {
+                XCUIDevice.shared.perform(lock)
+                pause(2)
+                // Waking shows the lock screen with the waiting notification.
+                XCUIDevice.shared.perform(lock)
+                pause(2.5)
+                mark("as7-lock-screen")
+                keep("as7-lock-screen")
+                let waiting = springboard.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label CONTAINS[c] %@", env["AISPOT_BANNER_KEY"] ?? "Grandma")).firstMatch
+                note("lock screen notification: \(waiting.exists ? waiting.label : "none")")
+                pause(3.5)
+            } else { note("no pressLockButton on this XCUIDevice") }
+        }
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99))
             .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
         pause(2)
@@ -841,6 +860,191 @@ final class PromoCaptureUITests: XCTestCase {
             keep("s6-end")
         }
         pause(4)
+    }
+
+    // MARK: AI spot (promo/ai-spot/capture-spec.md, rev B): AS-1, AS-2, AS-3. AS-7 reuses the H2 tests.
+
+    /// AS-1: Free up with Pro, scrolled until "Worth a look" sits in the upper third with Accidental shots and
+    /// Receipts & documents fully visible. Held 3 s.
+    func testAS1Shelf() {
+        launch(pro: true)
+        waitForResults()
+        pause(3)
+        mark("as1-free-up")
+        keep("as1-free-up")
+        let header = app.descendants(matching: .any)["shelf-1"].firstMatch
+        let receipts = app.buttons["smart-expired"], accidental = app.buttons["smart-accidental"]
+        for _ in 0..<6 {
+            guard header.exists else {
+                app.swipeUp(velocity: .slow)
+                pause(1)
+                continue
+            }
+            let window = app.windows.firstMatch.frame
+            let target = window.minY + window.height * 0.18
+            let delta = header.frame.minY - target
+            if abs(delta) < 24 { break }
+            // A held drag: moves the list by about `delta` points with no fling.
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: window.height * 0.62))
+            let to = from.withOffset(CGVector(dx: 0, dy: -max(-window.height * 0.45, min(window.height * 0.45, delta))))
+            from.press(forDuration: 0.15, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6)
+            pause(1.2)
+        }
+        let window = app.windows.firstMatch.frame
+        note("AS-1 header y: \(header.exists ? Int(header.frame.minY) : -1) of \(Int(window.height)), header: \(header.exists ? header.label : "none")")
+        note("AS-1 accidental: \(accidental.exists ? "\(accidental.label) y \(Int(accidental.frame.minY))-\(Int(accidental.frame.maxY))" : "none")")
+        note("AS-1 receipts: \(receipts.exists ? "\(receipts.label) y \(Int(receipts.frame.minY))-\(Int(receipts.frame.maxY))" : "none")")
+        let easyWin = app.staticTexts["Easy win: empty Recently Deleted"]
+        note("AS-1 Recently Deleted card on screen: \(easyWin.exists && easyWin.frame.minY < window.maxY && easyWin.frame.maxY > window.minY ? "y \(Int(easyWin.frame.minY))" : "no")")
+        let hero = app.descendants(matching: .any)["storage-score"].firstMatch
+        note("AS-1 storage card: \(hero.exists ? "y \(Int(hero.frame.minY))-\(Int(hero.frame.maxY))" : "none")")
+        mark("as1-shelf")
+        keep("as1-shelf")
+        pause(3.5)
+    }
+
+    /// AS-2: Receipts & documents, one receipt previewed with its info, Select all, sign-off, Delete, the second
+    /// look, Delete anyway, Apple's dialog, and Delete: the seeded receipts really go (to Recently Deleted).
+    func testAS2Receipts() {
+        launch(pro: true)
+        waitForResults()
+        pause(2)
+        let row = app.buttons["smart-expired"]
+        reveal(row)
+        guard row.exists else { note("AS-2: no Receipts & documents row"); keep("as2-no-row"); return }
+        note("AS-2 row: \(row.label)")
+        mark("as2-tap-receipts")
+        row.tap()
+        pause(2.5)
+        mark("as2-list")
+        keep("as2-list")
+        pause(2)
+        let preview = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "preview-")).firstMatch
+        if preview.waitForExistence(timeout: 8) {
+            note("AS-2 preview: \(preview.label)")
+            preview.tap()
+            pause(1.5)
+            mark("as2-preview")
+            keep("as2-preview")
+            let facts = app.descendants(matching: .any)["preview-facts"].firstMatch
+            note("AS-2 preview facts: \(facts.exists ? facts.label : "none")")
+            pause(2)
+            tapIfPresent("preview-info")
+            pause(1.5)
+            mark("as2-info")
+            keep("as2-info")
+            let lines = app.staticTexts.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }
+            note("AS-2 info: \(lines.joined(separator: " | "))")
+            pause(2)
+            tapIfPresent("preview-info-done")
+            pause(1.2)
+            mark("as2-info-closed")
+            tapIfPresent("preview-done")
+            pause(1.5)
+        } else { note("AS-2: no preview button") }
+        mark("as2-select-all")
+        tapIfPresent("select-all")
+        pause(1.5)
+        mark("as2-signoff")
+        tapIfPresent("signoff")
+        pause(1.5)
+        keep("as2-signoff")
+        mark("as2-delete")
+        tapIfPresent("delete-selected")
+        let title = app.descendants(matching: .any)["backup-title"]
+        if title.waitForExistence(timeout: 10) {
+            mark("as2-card")
+            note("AS-2 card: \(title.label)")
+            let body = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Recently Deleted")).firstMatch
+            note("AS-2 card body: \(body.exists ? body.label : "none")")
+            for id in ["backup-have", "backup-missing"] {
+                let line = app.descendants(matching: .any)[id].firstMatch
+                note("AS-2 \(id): \(line.exists ? line.label : "none")")
+            }
+            keep("as2-card")
+            pause(2.5)
+            mark("as2-delete-anyway")
+            tapIfPresent("backup-delete-anyway")
+        } else { note("AS-2: no second look"); keep("as2-no-card") }
+        var alert = springboard.alerts.firstMatch
+        if !alert.waitForExistence(timeout: 10) { alert = app.alerts.firstMatch; _ = alert.waitForExistence(timeout: 4) }
+        mark("as2-apple")
+        note("AS-2 Apple dialog: \(alert.exists ? alert.label : "none"); buttons: \(alert.exists ? alert.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " / ") : "")")
+        pause(0.8)
+        keep("as2-apple")
+        pause(2.2)
+        var allowed = false
+        for label in ["Delete", "Allow"] where alert.exists && alert.buttons[label].exists {
+            mark("as2-allowed")
+            alert.buttons[label].tap()
+            allowed = true
+            break
+        }
+        note("AS-2 allowed: \(allowed)")
+        pause(4)
+        keep("as2-after")
+        let after = app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).filter { !$0.isEmpty }
+        note("AS-2 after: \(after.joined(separator: " | "))")
+        pause(2)
+    }
+
+    /// AS-3: Large videos, the three memory videos ticked by name (toast, graduation, anniversary) 1.8 s apart,
+    /// sign-off, Delete, "3 of these aren't backed up" held, Copy first. Nothing is deleted.
+    func testAS3SecondLook() {
+        launch(pro: true)
+        waitForResults()
+        pause(2)
+        let videos = app.buttons["row-videos"]
+        reveal(videos)
+        guard videos.exists else { note("AS-3: no large videos row"); keep("as3-no-row"); return }
+        note("AS-3 row: \(videos.label)")
+        mark("as3-tap-large-videos")
+        videos.tap()
+        pause(2.5)
+        mark("as3-list")
+        keep("as3-list")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier != %@", "select-", "select-all"))
+        _ = rows.firstMatch.waitForExistence(timeout: 10)
+        note("AS-3 list order: \((0..<min(rows.count, 8)).map { rows.element(boundBy: $0).label }.joined(separator: " | "))")
+        pause(2)
+        let fallback = selectable()
+        for (index, key) in ["AISPOT_TOAST", "AISPOT_GRADUATION", "AISPOT_ANNIVERSARY"].enumerated() {
+            let name = env[key] ?? ""
+            var item = app.buttons.matching(NSPredicate(format: "label == %@", "Select \(name)")).firstMatch
+            if name.isEmpty || !item.exists {
+                note("AS-3: \(key) \(name) not found by name; using row \(index + 1)")
+                guard index < fallback.count else { continue }
+                item = fallback[index]
+            }
+            mark("as3-tick-\(index + 1)")
+            item.tap()
+            note("AS-3 tick \(index + 1): \(name)")
+            pause(1.8)
+        }
+        mark("as3-signoff")
+        tapIfPresent("signoff")
+        pause(1.5)
+        keep("as3-signoff")
+        mark("as3-delete")
+        tapIfPresent("delete-selected")
+        let title = app.descendants(matching: .any)["backup-title"]
+        guard title.waitForExistence(timeout: 10) else { note("AS-3: no second look"); keep("as3-no-card"); return }
+        mark("as3-card")
+        note("AS-3 card: \(title.label)")
+        let body = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Recently Deleted")).firstMatch
+        note("AS-3 card body: \(body.exists ? body.label : "none")")
+        for id in ["backup-have", "backup-missing"] {
+            let line = app.descendants(matching: .any)[id].firstMatch
+            note("AS-3 \(id): \(line.exists ? line.label : "none")")
+        }
+        keep("as3-card")
+        pause(2.8)
+        mark("as3-copy-first")
+        tapIfPresent("backup-copy-first")
+        pause(3)
+        mark("as3-basket")
+        keep("as3-basket")
+        pause(2)
     }
 
     /// The larger-text take (board question 7): the same screens at a larger Dynamic Type size. Kept only if every
