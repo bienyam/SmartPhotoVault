@@ -99,12 +99,21 @@ enum Brand {
 
     // MARK: The mark, the launch screen and the welcome slides
 
-    /// The logo is not chosen yet (dev round item 11), so the current Sweep mark stands in.
-    /// Change it here; the launch screen's `LaunchMark` picture (120 pt, rounded) is exported from the same art.
+    /// The "tidy grid" mark (Ben, 2026-12-03; art in mockups/1.0.3/logo-final/make_icon.py, PR #138).
+    /// The launch screen's `LaunchMark` is the same mark in cream on a clear background, 220 pt, exported from that script.
     static let markImage = "BrandMark"
     static let launchMarkImage = "LaunchMark"
     /// The size of `LaunchMark` on the launch screen, so the in-app splash starts from the same picture.
-    static let launchMarkSize: CGFloat = 120
+    static let launchMarkSize: CGFloat = 220
+    /// The launch screen and splash: solid tangerine, the same as the `LaunchBackground` asset. It is
+    /// `primary`'s light value in both modes, so the flash matches the icon and never changes with dark mode.
+    static let launchBackground = Color(light: 0xC8501F, dark: 0xC8501F)
+    /// The mark's squares and the wordmark on that tangerine.
+    static let markCream = Color(light: 0xFFF7EE, dark: 0xFFF7EE)
+    /// Licensed stock photos bundled with the app (Adobe Stock, see mockups/welcome-assets/LICENSES.txt).
+    /// The splash's flying squares use these, never the person's own photos.
+    /// (WelcomeScan is abstract particles, not a photo, so it is left out.)
+    static let stockPhotos = ["WelcomePayoff", "WelcomeMoment"]
     /// Drawn sample photos on the welcome slides (never real ones): soft gradients, the same in both modes.
     static let samplePhotos: [(Color, Color)] = [
         (Color(light: 0xF3C3A0, dark: 0xF3C3A0), Color(light: 0xC9774F, dark: 0xC9774F)),

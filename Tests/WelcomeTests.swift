@@ -25,8 +25,9 @@ final class WelcomeTests: XCTestCase {
         }
     }
 
-    func testTheLaunchBarEmpties() {
-        XCTAssertGreaterThan(LaunchSplash.fullBar, LaunchSplash.emptyBar)
+    func testTheSplashIsShortAndUsesBundledStockPhotos() {
         XCTAssertLessThanOrEqual(LaunchSplash.seconds, 1.5, "About one second, never a wait.")
+        XCTAssertFalse(Brand.stockPhotos.isEmpty)
+        for name in Brand.stockPhotos { XCTAssertNotNil(UIImage(named: name), name) }
     }
 }
