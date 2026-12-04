@@ -539,7 +539,7 @@ final class DashboardUITests: XCTestCase {
         let rate = app.buttons["more-rate"]
         reveal(rate, in: app)
         XCTAssertTrue(rate.exists)
-        XCTAssertTrue(app.staticTexts["more-version"].label.hasPrefix("TidyAway 1."), "The version line closes the page.")
+        XCTAssertTrue(app.staticTexts["more-version"].label.range(of: #"^TidyAway d"#, options: .regularExpression) != nil, "The version line closes the page.")
         keepScreenshot(of: app, named: "More tab")
     }
 
