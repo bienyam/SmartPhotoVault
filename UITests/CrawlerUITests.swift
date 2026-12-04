@@ -65,6 +65,7 @@ final class CrawlerUITests: XCTestCase {
             let controls = candidates(app)
             // A screen with a menu or sheet open has different controls, so it counts as its own state.
             guard visited.insert(screen + "#" + controls.sorted().joined(separator: ",")).inserted else { continue }
+            snapshot(path, screen: screen, controls: controls)
             if depth[screen] == nil {
                 depth[screen] = path.count
                 log("DEPTH", path, "", "\(path.count) taps → \(screen)")
@@ -153,6 +154,43 @@ final class CrawlerUITests: XCTestCase {
         add(attachment)
         print("CRAWL|SUMMARY|complete=\(queue.isEmpty)|left=\(queue.count)|screens=\(visited.count)|lines=\(report.count)|relaunches=\(relaunches)|seconds=\(seconds)")
         XCTAssertTrue(queue.isEmpty, "Ran out of time with \(queue.count) screens left, so coverage is incomplete.")
+    }
+
+    /// Every state the crawl explores, as a picture plus where each control sits, so a clickable copy of the
+    /// whole app can be put together from real screens (`CRAWL_SHOT|` lines, `shot-N` attachments).
+    private var shots = 0
+    private func snapshot(_ path: [Step], screen: String, controls: [String]) {
+        shots += 1
+        let window = app.windows.firstMatch.frame
+        var page = 0
+        var scrolled = 0
+        while true {
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = "shot-\(shots)-\(page)"
+            picture.lifetime = .keepAlways
+            add(picture)
+            var below = false
+            let spots: [[String: Any]] = controls.compactMap { key in
+                guard let element = find(key, in: app), element.exists else { return nil }
+                let f = element.frame
+                guard f.width > 0, f.height > 0 else { return nil }
+                if f.minY > window.height - 90 { below = true }
+                return ["key": key, "x": f.minX, "y": f.minY, "w": f.width, "h": f.height]
+            }
+            let entry: [String: Any] = ["n": shots, "page": page, "path": path.map(\.key), "screen": screen,
+                                        "width": window.width, "height": window.height, "controls": spots]
+            if let data = try? JSONSerialization.data(withJSONObject: entry), let line = String(data: data, encoding: .utf8) {
+                print("CRAWL_SHOT|" + line)
+            }
+            // Long screens: one more picture per screenful, up to four, then back to the top.
+            guard below, page < 3, app.scrollViews.firstMatch.exists else { break }
+            let before = XCUIScreen.main.screenshot().pngRepresentation
+            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+            scrolled += 1
+            if XCUIScreen.main.screenshot().pngRepresentation == before { break }
+            page += 1
+        }
+        for _ in 0..<scrolled { app.scrollViews.firstMatch.swipeDown(velocity: .fast) }
     }
 
     /// The same key with numbers and sample names taken out, so rows of one kind compare equal.

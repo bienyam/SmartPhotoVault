@@ -178,6 +178,7 @@ jobs:
         if: always()
         run: |
           grep -h '^CRAWL|' build/crawl.log | sort -u > build/ui-crawl-report.txt || true
+          grep -h '^CRAWL_SHOT|' build/crawl.log > build/ui-crawl-shots.txt || true
           wc -l build/ui-crawl-report.txt || true
           xcrun xcresulttool export attachments --path build/CrawlResults.xcresult --output-path build/crawl-attachments || true
       - name: Save crawl report
@@ -187,6 +188,7 @@ jobs:
           name: ui-crawl-report
           path: |
             build/ui-crawl-report.txt
+            build/ui-crawl-shots.txt
             build/crawl-attachments
           if-no-files-found: ignore
 
