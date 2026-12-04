@@ -616,13 +616,25 @@ struct PreviewTick {
     let action: () -> Void
 }
 
+/// One more choice in the touch-and-hold menu, such as Make smaller on Large videos.
+struct PreviewMenuAction {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+}
+
 extension View {
     /// Touch and hold on something that can be picked: a large look and the same safe choices.
     /// There is no Delete in this menu.
-    func previewMenu(assetID: String, tick: PreviewTick?, open: (() -> Void)?, info: (() -> Void)?) -> some View {
+    /// `extra` is one more safe action a list offers on an item, such as Make smaller. Never delete.
+    func previewMenu(assetID: String, tick: PreviewTick?, open: (() -> Void)?, info: (() -> Void)?,
+                     extra: PreviewMenuAction? = nil) -> some View {
         contextMenu {
             if let tick {
                 Button(tick.title, action: tick.action)
+            }
+            if let extra {
+                Button(action: extra.action) { Label(extra.title, systemImage: extra.systemImage) }
             }
             if let open {
                 Button { open() } label: { Label("Open full screen", systemImage: "arrow.up.left.and.arrow.down.right") }

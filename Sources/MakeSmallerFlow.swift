@@ -464,6 +464,8 @@ final class ShrinkJob: ObservableObject {
 struct LargeVideosView: View {
     let videos: [AssetRecord]
     @ObservedObject var model: DashboardModel
+    /// Set when opened from the Large videos tile: the result screen then offers the next group.
+    var group: FreeUpGroup? = nil
     @EnvironmentObject private var pro: ProStore
     @State private var seconds: [String: Double] = [:]
     @State private var request: ShrinkRequest?
@@ -473,7 +475,7 @@ struct LargeVideosView: View {
         CleanupListView(title: "Large videos",
                         guidance: "Videos are usually the biggest files on an \(Device.name). These are the ones on this \(Device.name), largest first.",
                         items: videos, source: "Large videos", allowsRemoval: true, model: model,
-                        selectionAction: action)
+                        selectionAction: action, group: group)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { MakeSmallerView(videos: videos, model: model) } label: {

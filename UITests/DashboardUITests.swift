@@ -262,11 +262,18 @@ final class DashboardUITests: XCTestCase {
         reveal(app.buttons["row-duplicates"], in: app)
         app.buttons["row-duplicates"].tap()
         XCTAssertTrue(app.navigationBars["Duplicates"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["delete-selected"].exists, "Nothing is selected for you.")
-        app.buttons["select-all"].tap()
+        // D3: every extra exact copy arrives ticked; the copy that stays and favorites never are.
         let delete = app.buttons["delete-selected"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "Exact copies arrive ticked.")
         XCTAssertFalse(delete.isEnabled, "Removal stays off until the user signs off.")
+        let extra = app.buttons["select-sample-2"]
+        XCTAssertTrue(extra.label.hasPrefix("Selected"), extra.label)
+        XCTAssertFalse(app.buttons["select-sample-1"].exists, "The copy that stays can't be ticked.")
+        // Any copy can be unticked, and ticked again.
+        extra.tap()
+        XCTAssertTrue(app.buttons["select-sample-2"].label.hasPrefix("Select "))
+        app.buttons["select-sample-2"].tap()
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
         app.buttons["signoff"].tap()
         XCTAssertTrue(delete.isEnabled)
         delete.tap()
@@ -427,26 +434,23 @@ final class DashboardUITests: XCTestCase {
 
     func testWorthALookGroupsArePictureCardsWithTheSameGating() {
         let app = launchWithSamples()
-        XCTAssertTrue(app.staticTexts["Ready to tidy"].exists, "The heading stays.")
+        openSmartClean(app)
         let card = app.buttons["smart-screenshots"]
         reveal(card, in: app)
         XCTAssertTrue(card.exists)
         XCTAssertTrue(card.label.contains("Screenshots, read"), card.label)
         XCTAssertTrue(card.label.contains("Pro"), "The PRO badge is on the card. \(card.label)")
         XCTAssertTrue(card.label.contains("screenshots"), "Size and count are on the card. \(card.label)")
-        let plain = app.buttons["row-screenshots"]
-        // A card is a picture card (96 points or more); the Safe to clear rows stay plain rows.
-        XCTAssertGreaterThanOrEqual(card.frame.height, 96)
-        if plain.exists { XCTAssertLessThan(plain.frame.height, 96) }
-        keepScreenshot(of: app, named: "Worth a look cards")
+        XCTAssertGreaterThanOrEqual(card.frame.height, 95, "Worth a look groups stay picture cards (96 points, give or take rounding).")
+        keepScreenshot(of: app, named: "Smart clean cards")
         // Locked: the half sheet, exactly as before.
         card.tap()
         XCTAssertTrue(app.staticTexts["pro-sheet-title"].waitForExistence(timeout: 5))
         app.buttons["pro-sheet-not-now"].tap()
-        // A free card opens its list.
+        // A free tile opens its list.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         let more = app.buttons["row-more"]
         reveal(more, in: app)
-        XCTAssertGreaterThanOrEqual(more.frame.height, 96, "More types is on Worth a look, so it is a card too.")
         XCTAssertFalse(more.label.contains("Pro"))
         more.tap()
         XCTAssertTrue(app.navigationBars["More types"].waitForExistence(timeout: 5))
@@ -455,8 +459,8 @@ final class DashboardUITests: XCTestCase {
     func testEveryFreeUpRowOpens() {
         let app = launchWithSamples()
         let rows = ["row-videos": "Large videos", "row-duplicates": "Duplicates",
-                    "row-screenshots": "Screenshots", "row-more": "More types"]
-        let order = ["row-duplicates", "row-videos", "row-screenshots", "row-more"]
+                    "row-screenshots": "Screenshots", "row-live": "Live Photos", "row-more": "More types"]
+        let order = ["row-duplicates", "row-screenshots", "row-videos", "row-live", "row-more"]
         for (id, title) in rows.sorted(by: { order.firstIndex(of: $0.key)! < order.firstIndex(of: $1.key)! }) {
             reveal(app.buttons[id], in: app)
             app.buttons[id].tap()
@@ -464,6 +468,13 @@ final class DashboardUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 5))
         }
+        // Look-alikes is Pro: without it the tile shows the badge and opens the half sheet.
+        let looks = app.buttons["row-lookalikes"]
+        reveal(looks, in: app)
+        XCTAssertTrue(looks.label.contains("Pro"), looks.label)
+        looks.tap()
+        XCTAssertTrue(app.staticTexts["pro-sheet-title"].waitForExistence(timeout: 5))
+        app.buttons["pro-sheet-not-now"].tap()
         reveal(app.buttons["row-more"], in: app)
         app.buttons["row-more"].tap()
         XCTAssertTrue(app.buttons["category-bursts"].waitForExistence(timeout: 5))
@@ -956,27 +967,55 @@ final class DashboardUITests: XCTestCase {
         before.terminate()
 
         let app = launchWithSamples()
-        XCTAssertTrue(app.staticTexts["hero-bytes"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["hero-bytes"].waitForExistence(timeout: 5), "One number leads the page.")
+        XCTAssertTrue(app.staticTexts["hero-room"].label.hasPrefix("room for about"))
         keepScreenshot(of: app, named: "Landing results")
-        XCTAssertTrue(app.descendants(matching: .any)["storage-score"].exists, "The Storage Score ring leads the page.")
-        XCTAssertTrue(app.staticTexts["Ready to tidy"].exists)
-        for tag in ["Safe to clear", "Worth a look", "Move it, keep it"] {
-            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", tag)).firstMatch.exists, tag)
+        // D2: six tiles, each with its name, count and size.
+        for (id, name) in ["row-duplicates": "Duplicates", "row-lookalikes": "Look-alikes", "row-screenshots": "Screenshots",
+                           "row-videos": "Large videos", "row-live": "Live Photos", "row-more": "More types"] {
+            XCTAssertTrue(app.buttons[id].exists, "\(id) must be a tile.")
+            XCTAssertTrue(app.buttons[id].label.hasPrefix(name), app.buttons[id].label)
         }
-        for row in ["row-duplicates", "row-videos", "row-screenshots", "row-more", "scan-details", "check-again", "review-next",
-                    "whats-using", "storage-checkup", "score-info", "home-settings", "freeup-forYou", "freeup-smart", "freeup-byType"] {
-            XCTAssertTrue(app.buttons[row].exists, "\(row) must stay available.")
+        for id in ["review-next", "score-info", "open-analysis", "home-settings"] {
+            XCTAssertTrue(app.buttons[id].exists, "\(id) must stay available.")
         }
-        XCTAssertTrue(app.buttons["recently-deleted-card"].exists)
-        app.swipeUp()
+        XCTAssertTrue(app.buttons["review-next"].label.hasPrefix("Start with Duplicates"), app.buttons["review-next"].label)
+        XCTAssertFalse(app.buttons["freeup-byType"].exists, "The pills are gone: the tiles are By type, Smart clean holds the rest.")
+        // Everything else that was on the page, in Smart clean and the slim row.
+        for id in ["smart-clean", "recently-deleted-card", "storage-checkup", "scan-details", "check-again", "whats-using"] {
+            reveal(app.buttons[id], in: app)
+            XCTAssertTrue(app.buttons[id].exists, "\(id) must stay available.")
+        }
         keepScreenshot(of: app, named: "Landing results scrolled")
         app.buttons["review-next"].tap()
-        XCTAssertTrue(app.navigationBars["Duplicates"].waitForExistence(timeout: 5), "The next step opens the safe finds first.")
+        XCTAssertTrue(app.navigationBars["Duplicates"].waitForExistence(timeout: 5), "The next step opens the safest group first.")
+        XCTAssertTrue(app.descendants(matching: .any)["pinned-clear"].firstMatch.exists, "The number stays pinned on the group screen.")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let using = app.buttons["whats-using"]
-        for _ in 0..<4 where !using.isHittable { app.swipeDown() }
+        reveal(using, in: app)
         using.tap()
         XCTAssertTrue(app.staticTexts["What's using your iPhone"].waitForExistence(timeout: 5))
+    }
+
+    func testAnalysisShowsTheScoreWhatCanBeClearedAndTheArchive() {
+        let app = launchWithSamples()
+        let open = app.buttons["open-analysis"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
+        XCTAssertTrue(app.navigationBars["Analysis"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["storage-score"].firstMatch.exists, "The score ring is here.")
+        XCTAssertTrue(app.staticTexts["storage-used"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["storage-band"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["analysis-outlook"].exists)
+        for group in ["duplicates", "lookAlikes", "screenshots", "videos", "livePhotos", "moreTypes"] {
+            XCTAssertTrue(app.descendants(matching: .any)["analysis-\(group)"].firstMatch.exists, group)
+        }
+        XCTAssertTrue(app.staticTexts["analysis-archived"].waitForExistence(timeout: 5))
+        let deleteWord = NSPredicate(format: "label CONTAINS[c] %@", "delete")
+        XCTAssertEqual(app.buttons.matching(deleteWord).count, 0, "Analysis is read-only.")
+        keepScreenshot(of: app, named: "Analysis")
+        app.buttons["analysis-score-info"].tap()
+        XCTAssertTrue(app.navigationBars["How the Storage Score works"].waitForExistence(timeout: 5))
     }
 
     func testRecentlyDeletedGuideOpensWithClearStepsAndMeasures() {
@@ -1030,8 +1069,7 @@ final class DashboardUITests: XCTestCase {
         let iosNote = NSPredicate(format: "label BEGINSWITH %@", "iOS doesn't share how the rest is split")
         XCTAssertEqual(app.staticTexts.matching(meaning).count, 0, "The card carries no explanation sentence.")
         XCTAssertEqual(app.staticTexts.matching(iosNote).count, 0)
-        XCTAssertTrue(app.staticTexts["storage-used"].exists && app.descendants(matching: .any)["storage-band"].firstMatch.exists,
-                      "The ring's neighbours stay: how full, and the grade.")
+        XCTAssertTrue(info.label.hasPrefix("Storage Score"), "The grade badge says the score. \(info.label)")
         info.tap()
         XCTAssertTrue(app.navigationBars["How the Storage Score works"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["score-meaning"].waitForExistence(timeout: 5), "The score sentence moved here.")
@@ -1047,31 +1085,55 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.buttons["row-duplicates"].waitForExistence(timeout: 5))
     }
 
-    func testPillsFilterTheShelvesAndKeepEveryRowReachable() {
+    func testSmartCleanHoldsTheSmartRowsWithTheirBadges() {
         let app = launchWithSamples()
-        reveal(app.buttons["freeup-byType"], in: app)
-        // The bottom dock is taller than its button: with the shorter score card the pills can sit
-        // under the dock's estimate line, where a tap lands on the dock. Bring them clear of it.
-        let pill = app.buttons["freeup-byType"]
-        let dock = app.staticTexts["hero-bytes"]
-        if dock.exists && pill.frame.maxY > dock.frame.minY - 8 {
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
-            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
-        }
-        app.buttons["freeup-byType"].tap()
-        XCTAssertTrue(app.buttons["row-duplicates"].exists)
-        XCTAssertTrue(app.buttons["row-videos"].exists)
-        XCTAssertFalse(app.buttons["smart-screenshots"].exists, "By type leaves the smart rows out.")
-        app.buttons["freeup-smart"].tap()
+        XCTAssertFalse(app.buttons["freeup-byType"].exists, "The pills are gone.")
+        let row = app.buttons["smart-clean"]
+        reveal(row, in: app)
+        XCTAssertTrue(row.label.contains("Smart clean"), row.label)
+        XCTAssertTrue(row.label.contains("Pro"), "Smart picks are Pro. \(row.label)")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Smart clean"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["smart-screenshots"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["row-duplicates"].exists)
-        app.buttons["freeup-forYou"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pinned-clear"].firstMatch.exists, "The number stays pinned.")
+    }
+
+    func testTilesShowCountAndSizeAndPullDownKeepsResults() {
+        let app = launchWithSamples()
+        let duplicates = app.buttons["row-duplicates"]
+        XCTAssertTrue(duplicates.label.contains("cop"), "Count on the tile. \(duplicates.label)")
+        XCTAssertTrue(duplicates.label.contains("byte") || duplicates.label.contains("B"), "Size on the tile. \(duplicates.label)")
+        // Sample data: pulling down never starts a real check.
+        app.swipeDown()
         XCTAssertTrue(app.buttons["row-duplicates"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["smart-screenshots"].exists)
+    }
+
+    func testSwipeReviewOnlyMarksAndTheListStillAsksForTheSignOff() {
+        let app = launchWithSamples()
+        let shots = app.buttons["row-screenshots"]
+        reveal(shots, in: app)
+        shots.tap()
+        XCTAssertTrue(app.navigationBars["Screenshots"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["delete-selected"].exists, "Screenshots arrive unticked.")
+        app.buttons["swipe-review"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["swipe-card"].firstMatch.waitForExistence(timeout: 5))
+        let deleteWord = NSPredicate(format: "label ==[c] %@", "delete")
+        XCTAssertEqual(app.buttons.matching(deleteWord).count, 0, "Swiping marks; it never deletes.")
+        app.buttons["swipe-delete"].tap()
+        XCTAssertTrue(app.staticTexts["swipe-count"].label.hasPrefix("1 to delete"), app.staticTexts["swipe-count"].label)
+        app.buttons["swipe-undo"].tap()
+        XCTAssertTrue(app.staticTexts["swipe-count"].label.hasPrefix("0 to delete"))
+        app.buttons["swipe-delete"].tap()
+        keepScreenshot(of: app, named: "Swipe review")
+        app.buttons["swipe-done"].tap()
+        let delete = app.buttons["delete-selected"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "The mark comes back as a tick.")
+        XCTAssertFalse(delete.isEnabled, "Deleting still needs the sign-off.")
     }
 
     func testAProRowOpensTheHalfSheetAndNotNowClosesIt() {
         let app = launchWithSamples()
+        openSmartClean(app)
         let row = app.buttons["smart-screenshots"]
         reveal(row, in: app)
         XCTAssertTrue(row.label.contains("Pro"), "A Pro row stays visible, with its badge. \(row.label)")
@@ -1085,11 +1147,14 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["pro-sheet-title"].exists)
         // The free lists never ask.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["row-duplicates"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["row-duplicates"].label.contains("Pro"))
     }
 
     func testSeeAllPlansOpensTheProPageFromTheSheet() {
         let app = launchWithSamples()
+        openSmartClean(app)
         let row = app.buttons["smart-screenshots"]
         reveal(row, in: app)
         row.tap()
@@ -1102,6 +1167,9 @@ final class DashboardUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["--skip-welcome", "--demo", "--pro"]
         app.launch()
+        XCTAssertTrue(app.buttons["smart-clean"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["smart-clean"].label.contains("Pro"), "With Pro there is no badge.")
+        openSmartClean(app)
         let row = app.buttons["smart-screenshots"]
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         reveal(row, in: app)
@@ -1242,7 +1310,8 @@ final class DashboardUITests: XCTestCase {
         XCTAssertFalse(app.buttons["preview-select"].exists, "The copy that stays can't be selected in the viewer either.")
         app.buttons["preview-done"].tap()
         XCTAssertTrue(app.navigationBars["Duplicates"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["delete-selected"].exists)
+        let delete = app.buttons["delete-selected"]
+        XCTAssertTrue(!delete.exists || !delete.isEnabled, "Nothing is deleted without the sign-off.")
     }
 
     private func keepScreenshot(of app: XCUIApplication, named name: String) {
@@ -1269,15 +1338,48 @@ final class DashboardUITests: XCTestCase {
         return app
     }
 
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    private func openSmartClean(_ app: XCUIApplication) {
+        let row = app.buttons["smart-clean"]
+        reveal(row, in: app)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Smart clean"].waitForExistence(timeout: 5))
+    }
+
+    private func reveal(_ query: XCUIElement, in app: XCUIApplication) {
+        let element = query.firstMatch
+        // Other tabs stay alive behind the tab bar: the pinned card and dock count only on Free up.
+        let tab = app.tabBars.buttons["Free up"]
         for _ in 0..<12 {
-            // The landing page's bottom button floats over the list; what is under it isn't really reachable.
+            let onFreeUp = !tab.exists || tab.isSelected
+            guard element.exists else {
+                // Lists scroll as collection views; Free up is a plain scroll view.
+                let list = app.collectionViews.firstMatch
+                if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+                continue
+            }
+            let id = element.identifier
+            // The pinned card at the top covers what scrolls under it: drag just far enough to clear it.
+            let hero = app.descendants(matching: .any)["pinned-hero"].firstMatch
+            if onFreeUp, hero.exists, !id.isEmpty, id != "pinned-hero", !hero.descendants(matching: .any)[id].exists,
+               element.frame.minY < hero.frame.maxY + 4 {
+                nudge(app, by: hero.frame.maxY - element.frame.minY + 24)
+                continue
+            }
+            // The landing page's bottom button floats over the page; what is under it isn't really reachable.
             let bar = app.buttons["review-next"]
-            let clear = !bar.exists || element.identifier == "review-next" || (element.exists && element.frame.maxY < bar.frame.minY - 8)
-            if element.exists && element.isHittable && clear { return }
-            // Lists scroll as collection views; Free up is a plain scroll view.
+            if onFreeUp, bar.exists, id != "review-next", element.frame.maxY > bar.frame.minY - 8 {
+                nudge(app, by: -(element.frame.maxY - bar.frame.minY + 24))
+                continue
+            }
+            if element.isHittable { return }
             let list = app.collectionViews.firstMatch
             if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
         }
+    }
+
+    /// Drags the page by about `dy` points: positive brings content above into view, negative below.
+    private func nudge(_ app: XCUIApplication, by dy: CGFloat) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: max(-300, min(300, dy)))))
     }
 }

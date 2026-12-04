@@ -108,6 +108,14 @@ final class StoreScreenshotsUITests: XCTestCase {
         for _ in 0..<12 {
             let bar = app.buttons["review-next"]
             let clear = !bar.exists || (element.exists && element.frame.maxY < bar.frame.minY - 8)
+            // Free up's number is pinned at the top: what scrolls under it comes back down first.
+            let hero = app.descendants(matching: .any)["pinned-hero"].firstMatch
+            if element.exists, hero.exists, element.frame.minY < hero.frame.maxY + 4 {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+                let dy = min(300, hero.frame.maxY - element.frame.minY + 24)
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)))
+                continue
+            }
             if element.exists && element.isHittable && clear { return }
             let list = app.collectionViews.firstMatch
             if list.exists { list.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }

@@ -1,8 +1,9 @@
 import SwiftUI
 import Photos
 
-/// The launch tab: the storage card with the Storage Score, then everything found, on three shelves
-/// by how safe it is to clear. The total and the main button stay docked above the tab bar.
+/// The launch tab (1.0.3 layout, D2): the pinned "You can clear" card with the storage bar, the grade
+/// badge and Analysis; six picture tiles with name, count and size; Smart clean; one slim row with
+/// everything else; and one docked "Start with" button. Pull down to check again.
 struct FreeUpView: View {
     @ObservedObject var model: DashboardModel
     /// The gear in the header opens the More tab, where the settings live.
@@ -14,9 +15,10 @@ struct FreeUpView: View {
     @State private var storage = DeviceStorage.current()
     @State private var showRecentlyDeleted = false
     @State private var showScoreInfo = false
+    @State private var showAnalysis = false
     @ObservedObject private var insights = InsightModel.shared
     @ObservedObject private var sorter = ScreenshotSorter.shared
-    @State private var section = FreeUpSection.forYou
+    @ObservedObject private var router = FreeUpRouter.shared
     /// Smart groups from on-device recognition, remade as results come in.
     @State private var smart: [CleanupGroup] = []
     /// Smart Pro: photos already archived, and look-alike sets for Best shots.
@@ -26,8 +28,18 @@ struct FreeUpView: View {
     @State private var offer: ProOffer?
     @AppStorage("grandfather.noteSeen") private var earlyNoteSeen = false
 
+    /// The card stays pinned at the top, except at accessibility text sizes, where it would cover
+    /// most of the screen: there it scrolls with the page.
+    private var pinsHero: Bool { !typeSize.isAccessibilitySize }
+
+    /// What the pinned number shows: found so far during a check, then what can be cleared, each item once.
+    private var clearable: Int64? {
+        guard let rescue = model.rescue else { return nil }
+        return model.isScanning ? rescue.upToBytes : (totals?.total ?? rescue.upToBytes)
+    }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $router.path) {
             ZStack {
                 // Stays put: only the cards move, passing under the frosted header.
                 HomeBackdrop()
@@ -39,11 +51,7 @@ struct FreeUpView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Brand.ink)
                         }
-                        if let storage {
-                            StorageHeroCard(storage: storage, photos: measuredPhotos, showInfo: { showScoreInfo = true }) {
-                                whatsUsingLink(storage)
-                            }
-                        }
+                        if !pinsHero { hero }
                         if model.isScanning {
                             scanning
                         } else if model.rescue == nil {
@@ -51,12 +59,14 @@ struct FreeUpView: View {
                         }
                         problems
                         if let rescue = model.rescue {
-                            finds(rescue)
+                            tileGrid
+                            smartCleanRow(rescue)
+                            if pro.grandfathered && !pro.unlocked && !earlyNoteSeen {
+                                EarlySupporterNote { earlyNoteSeen = true }
+                            }
                         }
-                        RecentlyDeletedCard { showRecentlyDeleted = true }
-                        if let rescue = model.rescue {
-                            footer(rescue)
-                        }
+                        slimRow
+                        notes
                         promise
                     }
                     .frame(maxWidth: 520)
@@ -64,10 +74,36 @@ struct FreeUpView: View {
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity)
                 }
+                // Pull down to check again: the same as "Check again" in the slim row.
+                .refreshable {
+                    await MainActor.run {
+                        if !model.isScanning, !model.isDemo, model.rescue != nil { model.startDuplicateScan() }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if pinsHero {
+                    hero
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("pinned-hero")
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(Brand.backdrop)
+                }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { fittedDock }
             .navigationTitle("TidyAway")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: FreeUpGroup.self) { group in
+                groupScreen(group)
+            }
+            .navigationDestination(isPresented: $showAnalysis) {
+                FreeUpAnalysisView(storage: storage, photos: measuredPhotos, tiles: router.tiles,
+                                   clearable: model.isScanning ? nil : clearable, isDemo: model.isDemo,
+                                   photosBytes: model.rescue?.libraryLocalBytes ?? 0)
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     HStack(spacing: 8) {
@@ -104,6 +140,7 @@ struct FreeUpView: View {
                 if phase == .active { storage = DeviceStorage.current() }
             }
             .onAppear { storage = DeviceStorage.current() }
+            .onChange(of: tileKey, initial: true) { remakeTiles() }
             .task(id: "\(insights.revision)-\(model.rescue?.snapshot.assets.count ?? 0)-\(model.isScanning)") { await remakeSmart() }
             .task(id: model.rescue?.snapshot.date) { await loadSmartPro() }
             .onChange(of: insights.revision) { Task { await makeSets() } }
@@ -111,9 +148,19 @@ struct FreeUpView: View {
                 if unlocked, let rescue = model.rescue { sorter.start(rescue.screenshots.items.map(\.id)) }
             }
         }
+        // The group screens show the same number in a slim bar at the top.
+        .environment(\.freeUpClearable, model.isScanning ? nil : clearable)
     }
 
-    // MARK: - Storage card
+    // MARK: - The pinned card
+
+    @ViewBuilder
+    private var hero: some View {
+        if let storage {
+            ClearHeroCard(storage: storage, photos: measuredPhotos, clearable: clearable, scanning: model.isScanning,
+                          showScore: { showScoreInfo = true }, openAnalysis: { showAnalysis = true })
+        }
+    }
 
     /// Photos and videos on this iPhone from the last check. Sample data has no real sizes; the
     /// App Store pictures use a stand-in share so the card looks as it does on a real library.
@@ -123,29 +170,6 @@ struct FreeUpView: View {
             return LaunchFlags.has("--store-pictures") ? Int64(Double(storage.used) * 0.43) : nil
         }
         return min(rescue.libraryLocalBytes, storage.used)
-    }
-
-    @ViewBuilder
-    private func whatsUsingLink(_ storage: DeviceStorage) -> some View {
-        if let rescue = model.rescue {
-            let photos = model.isDemo ? 0 : min(rescue.libraryLocalBytes, storage.used)
-            NavigationLink {
-                WhatsUsingView(storage: storage, photosBytes: rescue.libraryLocalBytes, isDemo: model.isDemo)
-            } label: {
-                HStack(spacing: 4) {
-                    Text(!model.isDemo && storage.used > 0 && Double(photos) / Double(storage.used) < 0.4
-                         ? "Most of your space isn't photos. See what's using it" : "See what's using it")
-                        .multilineTextAlignment(.leading)
-                    Image(systemName: "chevron.right").font(.footnote.bold())
-                }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(ArchiveStyle.link)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("whats-using")
-        }
     }
 
     // MARK: - Before and during a check
@@ -181,11 +205,6 @@ struct FreeUpView: View {
                 Text("Looking through \(model.completed.formatted()) of \(model.total.formatted())")
                     .font(.subheadline).monospacedDigit().foregroundStyle(Brand.muted)
             }
-            if let rescue = model.rescue {
-                (Text(rescue.upToBytes.fileSize).font(.title2.weight(.heavy)).foregroundColor(Brand.ink)
-                    + Text(" found so far").font(.subheadline).foregroundColor(Brand.muted))
-                    .contentTransition(.numericText())
-            }
             Text("The biggest finds show up first. You can start clearing them now.")
                 .font(.footnote).foregroundStyle(Brand.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -211,87 +230,180 @@ struct FreeUpView: View {
         }
     }
 
-    // MARK: - Ready to tidy
+    // MARK: - Tiles
 
-    @ViewBuilder
-    private func finds(_ rescue: RescueSummary) -> some View {
-        Text("Ready to tidy")
-            .font(.title2.weight(.heavy))
-            .foregroundStyle(Brand.ink)
-            .padding(.top, 4)
-            .accessibilityAddTraits(.isHeader)
-        sectionPills
-        if pro.grandfathered && !pro.unlocked && !earlyNoteSeen {
-            EarlySupporterNote { earlyNoteSeen = true }
+    /// Changes whenever the tiles could: a new check, a deletion, new look-alike sets, or Pro.
+    private var tileKey: String {
+        let date = model.rescue?.snapshot.date.timeIntervalSince1970 ?? 0
+        return "\(date)-\(model.rescue?.snapshot.assets.count ?? -1)-\(sets.count)-\(pro.allows(.smartPro))-\(model.isScanning)"
+    }
+
+    private func remakeTiles() {
+        guard let rescue = model.rescue else {
+            router.tiles = []
+            return
         }
-        let all = rows(rescue)
-        let shown = all.filter(shows)
-        ForEach(TidyRow.Shelf.allCases) { shelf in
-            let list = shown.filter { $0.shelf == shelf }
-            if !list.isEmpty {
-                // On one pill the shelf shows only part of itself, so its total is that part's.
-                let plain = list.reduce(Int64(0)) { $0 + $1.bytes }
-                let counted = totals?.shelves[shelf.rawValue] ?? plain
-                VStack(spacing: 0) {
-                    ShelfHeader(shelf: shelf, total: section == .forYou ? counted : plain)
-                    if shelf == .look {
-                        // Worth a look: each group as a picture card, one per row, as on Archive.
-                        Rectangle().fill(Brand.hairline).frame(height: 1)
-                        VStack(spacing: 10) {
-                            ForEach(list) { row in rowButton(row, rescue) }
-                        }
-                        .padding(.vertical, 12)
-                    } else {
-                        ForEach(list) { row in
-                            Rectangle().fill(Brand.hairline).frame(height: 1)
-                            rowButton(row, rescue)
-                        }
+        router.tiles = FreeUpTileInfo.make(rescue: rescue, sets: sets, lookAlikesLocked: !pro.allows(.smartPro))
+    }
+
+    /// Two tiles a row (one at accessibility text sizes). Not lazy: six tiles are always all there.
+    private var tileGrid: some View {
+        let tiles = router.tiles
+        let perRow = typeSize.isAccessibilitySize ? 1 : 2
+        return VStack(spacing: 12) {
+            ForEach(Array(stride(from: 0, to: tiles.count, by: perRow)), id: \.self) { start in
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(tiles[start..<min(start + perRow, tiles.count)]) { tile in
+                        tileButton(tile)
+                    }
+                    if perRow == 2 && start + 1 >= tiles.count {
+                        Color.clear.frame(maxWidth: .infinity)
                     }
                 }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Brand.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
             }
-        }
-        if section == .smart && shown.isEmpty && !insights.running {
-            Text("No smart groups yet. They appear as TidyAway looks through your photos.")
-                .font(.subheadline).foregroundStyle(Brand.muted)
-        }
-        if insights.running && section != .byType {
-            Label("Smart groups grow as TidyAway looks through your photos: \(insights.done.formatted()) of \(insights.total.formatted()). On this \(Device.name) only.",
-                  systemImage: "sparkles")
-                .font(.footnote).foregroundStyle(Brand.muted)
         }
     }
 
-    private var sectionPills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(FreeUpSection.allCases, id: \.self) { value in
-                    let on = section == value
-                    Button(value.rawValue) { section = value }
-                        .font(.subheadline.weight(.bold))
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .foregroundStyle(on ? ArchiveStyle.onSelected : ArchiveStyle.ink)
-                        .background(on ? ArchiveStyle.selected : Color.clear, in: Capsule())
-                        .overlay(Capsule().stroke(on ? Color.clear : ArchiveStyle.border, lineWidth: 1.5))
-                        .contentShape(Capsule())
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                        .accessibilityIdentifier("freeup-\(value)")
+    private func spoken(_ tile: FreeUpTileInfo) -> String {
+        "\(tile.group.title)\(tile.locked ? ", Pro" : ""). \(tile.countText), \(tile.sizeText)"
+    }
+
+    /// A tile opens its group. A Pro tile someone can't open yet shows what it is on a half sheet instead.
+    @ViewBuilder
+    private func tileButton(_ tile: FreeUpTileInfo) -> some View {
+        if tile.locked {
+            Button {
+                let found = tile.hasSomething
+                    ? "Found on this \(Device.name): \(tile.countText), about \(tile.sizeText). You still approve every one."
+                    : nil
+                offer = ProOffer(id: tile.group.rowID, title: tile.group.title, what: Self.lookAlikesWhat,
+                                 found: found, symbol: tile.group.symbol)
+            } label: {
+                FreeUpTile(tile: tile)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken(tile))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Available in TidyAway Pro")
+            .accessibilityIdentifier(tile.group.rowID)
+        } else {
+            NavigationLink(value: tile.group) {
+                FreeUpTile(tile: tile)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken(tile))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier(tile.group.rowID)
+        }
+    }
+
+    static let lookAlikesWhat = "picks the photo to keep in each set of look-alike shots and says why: the sharpest, eyes open, the clearest faces. You only decide what goes."
+
+    /// The screen each tile opens. Every list keeps its sign-off and Apple's confirmation.
+    @ViewBuilder
+    private func groupScreen(_ group: FreeUpGroup) -> some View {
+        if let rescue = model.rescue {
+            switch group {
+            case .duplicates: DuplicatesListView(model: model, offersNext: true)
+            case .lookAlikes: BestShotsView(model: model, sets: sets).pinnedClearTotal()
+            case .screenshots: screenshotsList(rescue)
+            case .videos: videosList(rescue)
+            case .livePhotos: liveList(rescue)
+            case .moreTypes: MoreTypesView(types: rescue.otherTypes, model: model)
+            }
+        } else {
+            Text("Nothing here right now.").foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Smart clean (the smart picks and the old shelves)
+
+    /// One row under the tiles: the smart groups that used to sit on the Worth a look and Safe to
+    /// clear shelves, the suggestion, Best shots, Screenshots, read, and Already archived.
+    private func smartCleanRow(_ rescue: RescueSummary) -> some View {
+        let groups = rows(rescue).filter { $0.kind != .type }
+        let bytes = totals?.shelves[TidyRow.Shelf.look.rawValue] ?? groups.reduce(Int64(0)) { $0 + $1.bytes }
+        let row = TidyRow(id: "smart-clean", shelf: .look, kind: .pro, title: "Smart clean",
+                          detail: insights.running ? "Growing as TidyAway looks: \(insights.done.formatted()) of \(insights.total.formatted())"
+                                                   : "Smart picks, Best shots and more, each with the reason",
+                          size: bytes > 0 ? bytes.fileSize : "", count: "\(groups.count) \(groups.count == 1 ? "group" : "groups")",
+                          symbol: "sparkles", bytes: bytes)
+        return NavigationLink { smartCleanPage(rescue) } label: {
+            TidyRowLabel(row: row, locked: !pro.allows(.smartPicks),
+                         yours: pro.grandfathered && !pro.unlocked)
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("smart-clean")
+        .padding(.horizontal, 16)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
+    }
+
+    /// The smart rows, on the shelves they had, with the same PRO badges and half sheet.
+    private func smartCleanPage(_ rescue: RescueSummary) -> some View {
+        let shown = rows(rescue).filter { $0.kind != .type }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if pro.allows(.smartPicks), let pick = CleanupGrouper.suggestion(from: smart) {
+                    NavigationLink { smartList(pick) } label: {
+                        TidyRowLabel(row: TidyRow(id: "smart-suggested", shelf: .safe, kind: .smart, title: "Suggested for you",
+                                                  detail: pick.why, size: pick.bytes.fileSize,
+                                                  count: "\(pick.items.count.formatted()) \(pick.items.count == 1 ? "item" : "items")",
+                                                  symbol: "wand.and.stars", bytes: pick.bytes),
+                                     locked: false)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("smart-suggested")
+                    .homeCard(padding: 12)
+                }
+                ForEach(TidyRow.Shelf.allCases) { shelf in
+                    let list = shown.filter { $0.shelf == shelf }
+                    if !list.isEmpty {
+                        VStack(spacing: 0) {
+                            ShelfHeader(shelf: shelf, total: list.reduce(Int64(0)) { $0 + $1.bytes })
+                            if shelf == .look {
+                                Rectangle().fill(Brand.hairline).frame(height: 1)
+                                VStack(spacing: 10) {
+                                    ForEach(list) { row in rowButton(row, rescue) }
+                                }
+                                .padding(.vertical, 12)
+                            } else {
+                                ForEach(list) { row in
+                                    Rectangle().fill(Brand.hairline).frame(height: 1)
+                                    rowButton(row, rescue)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Brand.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
+                    }
+                }
+                if shown.isEmpty && !insights.running {
+                    Text("No smart groups yet. They appear as TidyAway looks through your photos.")
+                        .font(.subheadline).foregroundStyle(Brand.muted)
+                }
+                if insights.running {
+                    Label("Smart groups grow as TidyAway looks through your photos: \(insights.done.formatted()) of \(insights.total.formatted()). On this \(Device.name) only.",
+                          systemImage: "sparkles")
+                        .font(.footnote).foregroundStyle(Brand.muted)
                 }
             }
+            .frame(maxWidth: 520)
+            .padding(16)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    private func shows(_ row: TidyRow) -> Bool {
-        switch section {
-        case .forYou: return true
-        case .smart: return row.kind != .type
-        case .byType: return row.kind == .type
-        }
+        .background(HomeBackdrop())
+        .navigationTitle("Smart clean")
+        .navigationBarTitleDisplayMode(.inline)
+        .pinnedClearTotal()
     }
 
     /// The person's own numbers for the Pro sheet: "Found on this iPhone: 1,286 items, about 3.4 GB."
@@ -337,7 +449,7 @@ struct FreeUpView: View {
         }
     }
 
-    /// Worth a look groups are picture cards; the other two shelves keep their plain rows.
+    /// Worth a look groups are picture cards; the other shelves keep their plain rows.
     @ViewBuilder
     private func rowLabel(_ row: TidyRow, locked: Bool, yours: Bool = false) -> some View {
         if row.shelf == .look {
@@ -350,13 +462,13 @@ struct FreeUpView: View {
     @ViewBuilder
     private func destination(_ row: TidyRow, _ rescue: RescueSummary) -> some View {
         switch row.id {
-        case "row-duplicates": duplicatesList
+        case "row-duplicates": DuplicatesListView(model: model)
         case "row-videos": videosList(rescue)
         case "row-screenshots": screenshotsList(rescue)
         case "row-more": MoreTypesView(types: rescue.otherTypes, model: model)
-        case "smart-archived": ArchivedOnPhoneView(model: model, places: archived)
-        case "smart-best": BestShotsView(model: model, sets: sets)
-        case "smart-screenshots": ScreenshotGroupsView(model: model, items: rescue.screenshots.items)
+        case "smart-archived": ArchivedOnPhoneView(model: model, places: archived).pinnedClearTotal()
+        case "smart-best": BestShotsView(model: model, sets: sets).pinnedClearTotal()
+        case "smart-screenshots": ScreenshotGroupsView(model: model, items: rescue.screenshots.items).pinnedClearTotal()
         default:
             if let group = smart.first(where: { "smart-\($0.id)" == row.id }) {
                 smartList(group)
@@ -366,23 +478,13 @@ struct FreeUpView: View {
         }
     }
 
-    /// Every group, once, on the shelf that says how safe it is to clear.
+    /// Every group, once, on the shelf that says how safe it is to clear. The by-type rows are the
+    /// tiles now; Smart clean lists the rest.
     private func rows(_ rescue: RescueSummary) -> [TidyRow] {
         var list: [TidyRow] = []
+        let shots = rescue.screenshots
 
         // Safe to clear
-        let copies = rescue.duplicateCopies
-        list.append(TidyRow(id: "row-duplicates", shelf: .safe, kind: .type, title: "Duplicates",
-                            detail: "Extra copies. One always stays.",
-                            size: copies == 0 ? "None" : rescue.duplicateBytes.fileSize,
-                            count: copies == 0 ? "" : "\(copies.formatted()) \(copies == 1 ? "copy" : "copies")",
-                            symbol: "square.on.square", bytes: rescue.duplicateBytes))
-        let shots = rescue.screenshots
-        list.append(TidyRow(id: "row-screenshots", shelf: .safe, kind: .type, title: "Screenshots",
-                            detail: "Captures you may be done with",
-                            size: size(shots.localBytes, shots.iCloudBytes, empty: shots.items.isEmpty),
-                            count: count(shots.items.count, "item", shots.localBytes, shots.iCloudBytes),
-                            symbol: "camera.viewfinder", bytes: shots.localBytes))
         let archivedCount = Set(archived.flatMap(\.records).compactMap(\.photoID)).count
         if archivedCount > 0 {
             let bytes = archived.reduce(0) { $0 + $1.bytes }
@@ -410,7 +512,7 @@ struct FreeUpView: View {
                                 size: bytes > 0 ? bytes.fileSize : "\(sets.count.formatted())",
                                 count: "\(sets.count.formatted()) look-alike \(sets.count == 1 ? "set" : "sets")",
                                 symbol: "star.square.on.square", bytes: bytes, feature: .smartPro,
-                                what: "picks the photo to keep in each set of look-alike shots and says why: the sharpest, eyes open, the clearest faces. You only decide what goes.",
+                                what: Self.lookAlikesWhat,
                                 coverID: sets.first?.keep.id))
         }
         if !shots.items.isEmpty {
@@ -420,34 +522,7 @@ struct FreeUpView: View {
                                 what: "reads the words in your screenshots on this \(Device.name) and sorts them: login codes, expired tickets, receipts, chats and maps. The words are never kept or sent.",
                                 coverID: shots.items.first?.id))
         }
-        let kinds = rescue.otherTypes.filter { !$0.items.isEmpty }.count
-        list.append(TidyRow(id: "row-more", shelf: .look, kind: .type, title: "More types",
-                            detail: "GIFs, bursts, Live Photos and more",
-                            size: rescue.otherBytes.fileSize,
-                            count: kinds == 0 ? "" : "\(kinds) \(kinds == 1 ? "kind" : "kinds")",
-                            symbol: "square.grid.2x2", bytes: rescue.otherBytes,
-                            coverID: rescue.otherTypes.first { !$0.items.isEmpty }?.items.first?.id))
-
-        // Move it, keep it
-        list.append(TidyRow(id: "row-videos", shelf: .move, kind: .type, title: "Large videos",
-                            detail: "Best copied to your archive first",
-                            size: size(rescue.videoBytes, rescue.videoICloudBytes, empty: rescue.videos.isEmpty),
-                            count: count(rescue.videos.count, "video", rescue.videoBytes, rescue.videoICloudBytes),
-                            symbol: "video", bytes: rescue.videoBytes, chip: "Copy first"))
         return list
-    }
-
-    /// Phone space first; items only in iCloud show their iCloud size.
-    private func size(_ local: Int64, _ iCloud: Int64, empty: Bool) -> String {
-        if empty { return "None" }
-        return local > 0 ? local.fileSize : iCloud.fileSize
-    }
-
-    private func count(_ number: Int, _ noun: String, _ local: Int64, _ iCloud: Int64) -> String {
-        guard number > 0 else { return "" }
-        let items = "\(number.formatted()) \(noun)\(number == 1 ? "" : "s")"
-        if iCloud == 0 { return items }
-        return local == 0 ? "\(items) · in iCloud" : "\(items) · +\(iCloud.fileSize) in iCloud"
     }
 
     private func sortedDetail(_ rescue: RescueSummary) -> String {
@@ -501,7 +576,7 @@ struct FreeUpView: View {
         await remakeTotals()
     }
 
-    /// The docked total and the shelf totals, counting each item once.
+    /// The pinned total and the shelf totals, counting each item once.
     private func remakeTotals() async {
         guard let rescue = model.rescue else {
             totals = nil
@@ -517,12 +592,108 @@ struct FreeUpView: View {
 
     /// Large videos, with Make smaller on one video or the selection (`LargeVideosView`).
     private func videosList(_ rescue: RescueSummary) -> some View {
-        LargeVideosView(videos: rescue.videos, model: model)
+        LargeVideosView(videos: rescue.videos, model: model, group: .videos)
     }
 
     private func screenshotsList(_ rescue: RescueSummary) -> some View {
         CleanupListView(title: "Screenshots", guidance: CleanCategory.screenshots.guidance,
-                        items: rescue.screenshots.items, source: "Screenshots", allowsRemoval: true, model: model)
+                        items: rescue.screenshots.items, source: "Screenshots", allowsRemoval: true, model: model,
+                        group: .screenshots, swipe: true)
+    }
+
+    /// Live Photos as a list to pick from, as in More types.
+    private func liveList(_ rescue: RescueSummary) -> some View {
+        let live = rescue.otherTypes.first { $0.category == .livePhotos }
+        return CleanupListView(title: CleanCategory.livePhotos.title, guidance: CleanCategory.livePhotos.guidance,
+                               items: live?.items ?? [], source: CleanCategory.livePhotos.title,
+                               allowsRemoval: CleanCategory.livePhotos.allowsRemoval, model: model, group: .livePhotos)
+            .toolbar {
+                // Live Photos to stills is also under More types; here it is one tap from the tile.
+                if !rescue.liveStills.candidates.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink { LiveStillsView(model: model) } label: {
+                            Label("Turn into stills", systemImage: "livephoto.slash")
+                        }
+                        .accessibilityIdentifier("live-to-stills")
+                    }
+                }
+            }
+    }
+
+    // MARK: - The slim row and notes
+
+    /// Everything else that was on Free up, one tap away: Recently Deleted, Storage Checkup, Scan
+    /// details, Check again and what's using the iPhone.
+    private var slimRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Once TidyAway has moved something there, the full card says how much is waiting.
+            let waiting = RecentRemovals.waiting()
+            if waiting != nil {
+                RecentlyDeletedCard(open: { showRecentlyDeleted = true }, waiting: waiting)
+            }
+            // Not lazy, so every link is there before it is scrolled to.
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    if waiting == nil {
+                        Button { showRecentlyDeleted = true } label: {
+                            SlimLink(title: "Recently Deleted", symbol: "trash")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Deleted photos still use space for up to 30 days")
+                        .accessibilityIdentifier("recently-deleted-card")
+                    }
+                    NavigationLink { StorageCheckupView() } label: {
+                        SlimLink(title: "Storage Checkup", symbol: "checklist")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Guided steps for apps and Messages")
+                    .accessibilityIdentifier("storage-checkup")
+                }
+                if let rescue = model.rescue, !model.isScanning {
+                    HStack(spacing: 8) {
+                        NavigationLink { ScanDetailsView(snapshot: rescue.snapshot, isDemo: model.isDemo) } label: {
+                            SlimLink(title: "Scan details", symbol: "list.bullet.rectangle")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("scan-details")
+                        Button { model.startDuplicateScan() } label: {
+                            SlimLink(title: model.isDemo ? "Check my photos instead" : "Check again", symbol: "arrow.clockwise")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("check-again")
+                    }
+                }
+                if let storage, let rescue = model.rescue {
+                    NavigationLink {
+                        WhatsUsingView(storage: storage, photosBytes: rescue.libraryLocalBytes, isDemo: model.isDemo)
+                    } label: {
+                        SlimLink(title: "What's using it", symbol: "internaldrive")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("whats-using")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var notes: some View {
+        if let rescue = model.rescue, rescue.includesICloud {
+            HStack(alignment: .top, spacing: 4) {
+                Text("Some items are kept in iCloud, with a small copy on this \(Device.name).")
+                    .font(.footnote).foregroundStyle(ArchiveStyle.muted)
+                InfoButton(title: "Items in iCloud",
+                           text: "Optimize \(Device.name) Storage is on, so the full-size originals of these items are in iCloud and your \(Device.name) keeps smaller copies. Deleting them frees their full size in iCloud and the smaller copy on this \(Device.name). Duplicates can only be confirmed for items whose originals are on this \(Device.name).")
+            }
+            .accessibilityIdentifier("icloud-note")
+        }
+        if model.libraryChanged {
+            Text("Your photos changed since this check. Pull down to check again.")
+                .font(.footnote).foregroundStyle(ArchiveStyle.muted)
+        }
+        if let status = model.duplicateScanStatus, status != "Scan complete." {
+            Text(status).font(.footnote).foregroundStyle(ArchiveStyle.muted)
+        }
     }
 
     // MARK: - Dock
@@ -530,106 +701,52 @@ struct FreeUpView: View {
     /// At accessibility text sizes the dock would cover most of the page, so it scrolls in a capped strip.
     @ViewBuilder
     private var fittedDock: some View {
-        if typeSize.isAccessibilitySize {
-            // The dock as it is when it fits; otherwise the same dock in a scrolling strip.
-            ViewThatFits(in: .vertical) {
+        if showsDock {
+            if typeSize.isAccessibilitySize {
+                ViewThatFits(in: .vertical) {
+                    dock
+                    ScrollView { dock }.scrollBounceBehavior(.basedOnSize)
+                }
+                .frame(maxHeight: 200)
+                .background(.ultraThinMaterial)
+            } else {
                 dock
-                ScrollView { dock }.scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxHeight: 260)
-            .background(.ultraThinMaterial)
-        } else {
-            dock
         }
     }
 
-    /// Docked above the tab bar: the estimate, one main button, and the way into the Storage Checkup.
+    private var showsDock: Bool {
+        guard !model.isScanning else { return false }
+        return model.rescue == nil || FreeUpTileInfo.start(router.tiles) != nil
+    }
+
+    /// Docked above the tab bar: one button. Before the first check it starts the check; after it,
+    /// it opens the safest group that has something to clear.
     private var dock: some View {
         VStack(spacing: 8) {
-            if !model.isScanning, let rescue = model.rescue {
-                let about = totals?.total ?? rescue.upToBytes
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        estimate(about)
-                        Spacer(minLength: 8)
-                        estimateChip
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        estimate(about)
-                        estimateChip
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if model.rescue != nil, let first = FreeUpTileInfo.start(router.tiles) {
+                NavigationLink(value: first.group) {
+                    Text("Start with \(first.short)")
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-                review(rescue)
-            } else if !model.isScanning {
+                .buttonStyle(ArchiveButtonStyle())
+                .accessibilityHint("Opens \(first.group.title)")
+                .accessibilityIdentifier("review-next")
+            } else if model.rescue == nil {
                 Button("Free up space") { model.startDuplicateScan() }
                     .buttonStyle(ArchiveButtonStyle())
                     .accessibilityHint("Checks photos on this \(Device.name)")
                     .accessibilityIdentifier("free-up-space")
             }
-            NavigationLink { StorageCheckupView() } label: {
-                HStack(spacing: 6) {
-                    Text("Storage Checkup").font(.subheadline.weight(.bold)).foregroundStyle(ArchiveStyle.link)
-                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(ArchiveStyle.link)
-                    Text("guided steps for apps and Messages").font(.footnote).foregroundStyle(Brand.muted)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 36)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("storage-checkup")
         }
         .frame(maxWidth: 520)
         .padding(.horizontal, 16)
         .padding(.top, 10)
-        .padding(.bottom, 6)
+        .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Rectangle().fill(Brand.hairline).frame(height: 1) }
-    }
-
-    private func estimate(_ bytes: Int64) -> some View {
-        (Text("About \(bytes.fileSize)").font(.title2.weight(.heavy)).foregroundColor(Brand.ink)
-            + Text(" you could free").font(.subheadline).foregroundColor(Brand.muted))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .accessibilityIdentifier("hero-bytes")
-    }
-
-    private var estimateChip: some View {
-        Text("ESTIMATE")
-            .font(.caption2.weight(.heavy)).tracking(0.6)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .foregroundStyle(Brand.muted)
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Brand.muted, lineWidth: 1))
-            .accessibilityLabel("Estimate")
-    }
-
-    /// One main button. It opens the suggestion (the safest smart picks together) for people who
-    /// have smart picks, otherwise the safest find first, then the biggest.
-    @ViewBuilder
-    private func review(_ rescue: RescueSummary) -> some View {
-        Group {
-            if pro.allows(.smartPicks), let pick = CleanupGrouper.suggestion(from: smart) {
-                NavigationLink("Review and free space") { smartList(pick) }
-                    .accessibilityHint("Suggested for you: \(pick.why)")
-            } else if rescue.duplicateCopies > 0 {
-                NavigationLink("Review and free space") { duplicatesList }
-                    .accessibilityHint("Opens Duplicates")
-            } else if !rescue.videos.isEmpty {
-                NavigationLink("Review and free space") { videosList(rescue) }
-                    .accessibilityHint("Opens Large videos")
-            } else if !rescue.screenshots.items.isEmpty {
-                NavigationLink("Review and free space") { screenshotsList(rescue) }
-                    .accessibilityHint("Opens Screenshots")
-            }
-        }
-        .buttonStyle(ArchiveButtonStyle())
-        .accessibilityIdentifier("review-next")
     }
 
     // MARK: - Page bottom
@@ -644,39 +761,6 @@ struct FreeUpView: View {
         .font(.footnote)
         .foregroundStyle(Brand.muted)
         .accessibilityIdentifier("home-promise")
-    }
-
-    @ViewBuilder
-    private func footer(_ rescue: RescueSummary) -> some View {
-        if rescue.includesICloud {
-            HStack(alignment: .top, spacing: 4) {
-                Text("Some items are kept in iCloud, with a small copy on this \(Device.name).")
-                    .font(.footnote).foregroundStyle(ArchiveStyle.muted)
-                InfoButton(title: "Items in iCloud",
-                           text: "Optimize \(Device.name) Storage is on, so the full-size originals of these items are in iCloud and your \(Device.name) keeps smaller copies. Deleting them frees their full size in iCloud and the smaller copy on this \(Device.name). Duplicates can only be confirmed for items whose originals are on this \(Device.name).")
-            }
-            .accessibilityIdentifier("icloud-note")
-        }
-        if model.libraryChanged {
-            Text("Your photos changed since this check.").font(.footnote).foregroundStyle(ArchiveStyle.muted)
-        }
-        if let status = model.duplicateScanStatus, status != "Scan complete." {
-            Text(status).font(.footnote).foregroundStyle(ArchiveStyle.muted)
-        }
-        if !model.isScanning {
-            HStack {
-                NavigationLink { ScanDetailsView(snapshot: rescue.snapshot, isDemo: model.isDemo) } label: {
-                    Label("Scan details", systemImage: "list.bullet.rectangle")
-                }
-                .accessibilityIdentifier("scan-details")
-                Spacer()
-                Button(model.isDemo ? "Check my photos instead" : "Check again") { model.startDuplicateScan() }
-                    .accessibilityIdentifier("check-again")
-            }
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(ArchiveStyle.link)
-            .frame(minHeight: 44)
-        }
     }
 }
 
@@ -761,7 +845,8 @@ struct MoreTypesView: View {
                 NavigationLink {
                     CleanupListView(title: summary.category.title, guidance: summary.category.guidance,
                                     items: summary.items, source: summary.category.title,
-                                    allowsRemoval: summary.category.allowsRemoval, model: model)
+                                    allowsRemoval: summary.category.allowsRemoval, model: model,
+                                    swipe: summary.category.allowsRemoval)
                 } label: {
                     HStack {
                         Label(summary.category.title, systemImage: summary.category.systemImage)
@@ -789,6 +874,7 @@ struct MoreTypesView: View {
         }
         .navigationTitle("More types")
         .navigationBarTitleDisplayMode(.inline)
+        .pinnedClearTotal()
     }
 
     private func detail(_ summary: CleanCategorySummary) -> String {
