@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 @testable import SmartPhotoVault
 
-/// Dev round items 2 and 3: the branded launch screen and the four-slide welcome.
+/// The launch splash and the welcome (approved mockups, 2026-12-04).
 final class WelcomeTests: XCTestCase {
     func testLaunchScreenIsPlainTangerine() throws {
         // The approved splash (2026-12-04): the tiles fly in from a plain tangerine first frame.
@@ -13,15 +13,10 @@ final class WelcomeTests: XCTestCase {
         XCTAssertNotNil(UIImage(named: Brand.markImage))
     }
 
-    func testFourSlidesEachWithWords() {
-        XCTAssertEqual(WelcomeStoryView.words.count, WelcomeStoryView.lastSlide + 1)
-        XCTAssertEqual(WelcomeStoryView.words.first?.headline, "Find the clutter you didn't know you were keeping")
-        for words in WelcomeStoryView.words {
-            XCTAssertFalse(words.headline.isEmpty)
-            XCTAssertFalse(words.lead.isEmpty)
-            // Nothing is removed during the welcome, so it never claims space was freed.
-            XCTAssertFalse((words.headline + words.lead).lowercased().contains("freed"))
-        }
+    func testTheWelcomeKeepsItsWords() {
+        XCTAssertEqual(WelcomeStoryView.headline, "Find the clutter you didn't know you were keeping")
+        // Nothing is removed during the welcome, so it never claims space was freed.
+        XCTAssertFalse((WelcomeStoryView.headline + WelcomeStoryView.lead).lowercased().contains("freed"))
     }
 
     func testSplashTimingsMatchTheApprovedMockup() {

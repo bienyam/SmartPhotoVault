@@ -110,6 +110,8 @@ enum Brand {
     static let launchBackground = Color(light: 0xC8501F, dark: 0xC8501F)
     /// The mark's squares and the wordmark on that tangerine.
     static let markCream = Color(light: 0xFFF7EE, dark: 0xFFF7EE)
+    /// Behind the welcome film while it loads: the film's own cream page, the same in both modes (the film is light only).
+    static let welcomeFilmPage = Color(light: 0xFFF7EE, dark: 0xFFF7EE)
     /// Drawn sample photos on the welcome slides (never real ones): soft gradients, the same in both modes.
     static let samplePhotos: [(Color, Color)] = [
         (Color(light: 0xF3C3A0, dark: 0xF3C3A0), Color(light: 0xC9774F, dark: 0xC9774F)),
