@@ -11,9 +11,8 @@ struct RootView: View {
     @State private var tab = Tab.freeUp
     @AppStorage("hasSeenWelcome") private var hasSeenWelcome = false
     @State private var forceWelcome = LaunchFlags.has("--reset-welcome")
-    /// The opener after the launch screen: the full one on first launch and after each update, else about 1 s.
+    /// The tile splash after the launch screen, on every launch (approved 2026-12-04).
     @State private var splashDone = LaunchOpener.skipped
-    @AppStorage(LaunchOpener.playedKey) private var openerPlayed = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -39,12 +38,8 @@ struct RootView: View {
         // Over the app, which is already drawn underneath, then it fades away.
         .overlay {
             if !splashDone {
-                let full = LaunchOpener.playsFull(played: openerPlayed, reduceMotion: reduceMotion)
                 // It has faded itself out by the time it calls back.
-                LaunchSplash(full: full) {
-                    if full { openerPlayed = LaunchOpener.version }
-                    splashDone = true
-                }
+                LaunchSplash { splashDone = true }
             }
         }
         .tint(colorScheme == .dark ? Brand.primary : accent)
