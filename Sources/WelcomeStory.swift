@@ -1,406 +1,509 @@
+import Photos
 import SwiftUI
 
-/// First launch: a three-beat photo story that ends on the welcome promises and Get started.
-/// Beat 1 shows the moment the phone is full, beat 2 shows TidyAway finding what isn't needed,
-/// beat 3 is the payoff with every welcome element. Skip always lands on beat 3.
-/// Photos: Adobe Stock 379533224, 254326092, 109692836 (licensed, see mockups/welcome-assets/LICENSES.txt).
+/// First launch (dev round items 2 and 3, mockups/1.0.3/walkthrough.html, scenes Welcome 1 to 4).
+/// Slide 1 asks for Photos access with one button, which leads straight to Apple's dialog. The moment
+/// access is granted the real scan starts, and slides 2 to 4 each show one feature working while a strip
+/// at the bottom follows that scan. The last slide opens Free up, where the numbers are ready or nearly so.
+/// If access is limited the scan covers the chosen photos; if it is refused the slides carry on and Free up
+/// shows its usual "Open Settings" card. No paywall and no trial offer follow the welcome.
 struct WelcomeStoryView: View {
+    @ObservedObject var model: DashboardModel
     let start: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @State private var beat = 0
-    @State private var advance: Task<Void, Never>?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var slide = 0
+    @State private var asking = false
 
-    static let beatSeconds: Double = 4.2
-    static let lastBeat = 2
+    static let lastSlide = 3
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            Group {
-                switch beat {
-                case 0: MomentBeat(animate: !reduceMotion).id(0)
-                case 1: ScanBeat(animate: !reduceMotion).id(1)
-                default: PayoffBeat(animate: !reduceMotion, start: start).id(2)
-                }
-            }
-            .transition(.opacity)
-
-            if beat < Self.lastBeat {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture { show(beat + 1) }
-                    .accessibilityHidden(true)
-                VStack {
-                    HStack {
-                        Spacer()
-                        Button("Skip") { show(Self.lastBeat) }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(.black.opacity(0.35), in: Capsule())
-                            .accessibilityIdentifier("welcome-skip")
-                    }
-                    Spacer()
-                    StoryDots(current: beat, count: Self.lastBeat + 1)
-                        .padding(.bottom, 24)
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-            }
-        }
-        .preferredColorScheme(.dark)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: beat)
-        .onAppear {
-            // VoiceOver users get the welcome straight away, not a timed slideshow.
-            show(voiceOver ? Self.lastBeat : 0)
-        }
-        .onDisappear { advance?.cancel() }
-    }
-
-    private func show(_ next: Int) {
-        beat = min(next, Self.lastBeat)
-        advance?.cancel()
-        guard beat < Self.lastBeat else { return }
-        let current = beat
-        advance = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64(Self.beatSeconds * 1_000_000_000))
-            if !Task.isCancelled && beat == current { show(current + 1) }
-        }
-    }
-}
-
-// MARK: - Beats
-
-private struct MomentBeat: View {
-    let animate: Bool
-    @State private var bannerIn = false
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            // Covers the upper part only, which keeps the whole phone and hand in the frame.
-            StoryPhoto(name: "WelcomeMoment", animate: animate, heightFraction: 0.76)
-            BottomShade()
-            VStack {
-                StorageBanner()
-                    .scaleEffect(bannerIn ? 1 : 0.85)
-                    .opacity(bannerIn ? 1 : 0)
-                    .padding(.horizontal, 14)
-                    .padding(.top, 52)
-                Spacer()
-            }
-            StoryCopy(kicker: "The moment",
-                      headline: "Everyone's ready.\nYour phone isn't.",
-                      lead: "Storage full, right when it matters most.")
-                .padding(.bottom, 92)
-        }
-        .onAppear {
-            if animate {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.75).delay(0.8)) { bannerIn = true }
-            } else {
-                bannerIn = true
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("welcome-beat-moment")
-    }
-}
-
-private struct ScanBeat: View {
-    let animate: Bool
-    @State private var fill: CGFloat = 0
-    @State private var found: Double = 0
-    @State private var chipsIn = false
-
-    private static let exampleGB = 8.4
-    private let finds = ["Duplicates", "Screenshots", "Large videos", "Bursts"]
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            StoryPhoto(name: "WelcomeScan", animate: animate)
-            RadialGradient(colors: [Brand.primary.opacity(0.22), .black.opacity(0.85)],
-                           center: UnitPoint(x: 0.5, y: 0.38), startRadius: 20, endRadius: 520)
-                .ignoresSafeArea()
-            GeometryReader { geo in
-                ZStack {
-                    dial
-                        .frame(width: 240, height: 240)
-                        .position(x: geo.size.width / 2, y: geo.size.height * 0.32)
-                    ForEach(Array(finds.enumerated()), id: \.offset) { index, name in
-                        FindChip(text: name)
-                            .position(chipPosition(index, in: geo.size))
-                            .opacity(chipsIn ? 1 : 0)
-                            .scaleEffect(chipsIn ? 1 : 0.85)
-                            .animation(animate ? .spring(response: 0.5, dampingFraction: 0.6)
-                                .delay(1.0 + Double(index) * 0.6) : nil, value: chipsIn)
-                    }
-                }
-            }
-            StoryCopy(kicker: "One scan",
-                      headline: "TidyAway finds what you don't need.",
-                      lead: "On your \(Device.name), in seconds. Nothing leaves your phone.")
-                .padding(.bottom, 92)
-        }
-        .onAppear {
-            chipsIn = true
-            if animate {
-                withAnimation(.timingCurve(0.3, 0.7, 0.2, 1, duration: 3.2).delay(0.4)) { fill = 0.77 }
-                countUp()
-            } else {
-                fill = 0.77
-                found = Self.exampleGB
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("welcome-beat-scan")
-    }
-
-    private var dial: some View {
-        ZStack {
-            Circle().stroke(.white.opacity(0.14), lineWidth: 16)
-            Circle()
-                .trim(from: 0, to: fill)
-                .stroke(LinearGradient(colors: [Brand.primary, Color(red: 1, green: 0.84, blue: 0.74)],
-                                       startPoint: .leading, endPoint: .trailing),
-                        style: StrokeStyle(lineWidth: 16, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 6) {
-                Text(String(format: "%.1f GB", found))
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                Text("EXAMPLE SCAN")
-                    .font(.caption.weight(.semibold))
-                    .tracking(1)
-                    .foregroundStyle(Color(red: 1, green: 0.84, blue: 0.74))
-            }
-            .foregroundStyle(.white)
-        }
-        .accessibilityLabel("Example scan finding \(String(format: "%.1f", Self.exampleGB)) gigabytes")
-    }
-
-    private func chipPosition(_ index: Int, in size: CGSize) -> CGPoint {
-        let spots: [(CGFloat, CGFloat)] = [(0.27, 0.14), (0.74, 0.22), (0.25, 0.47), (0.73, 0.52)]
-        let spot = spots[index % spots.count]
-        return CGPoint(x: size.width * spot.0, y: size.height * spot.1)
-    }
-
-    private func countUp() {
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 400_000_000)
-            while found < Self.exampleGB {
-                try? await Task.sleep(nanoseconds: 70_000_000)
-                found = min(Self.exampleGB, found + 0.21)
-            }
-        }
-    }
-}
-
-private struct PayoffBeat: View {
-    let animate: Bool
-    let start: () -> Void
-    @State private var glow = false
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            // The photo fills only the upper part, so the faces stay clear of the text below.
-            StoryPhoto(name: "WelcomePayoff", animate: animate, heightFraction: 0.58)
-            LinearGradient(stops: [.init(color: .black.opacity(0.45), location: 0),
-                                   .init(color: .clear, location: 0.12),
-                                   .init(color: .clear, location: 0.30),
-                                   .init(color: .black.opacity(0.75), location: 0.42),
-                                   .init(color: .black, location: 0.56)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-            GeometryReader { geo in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 10) {
-                        BrandMark(size: 40)
-                        Text("TidyAway").font(.title3.bold())
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Out of space? Let's fix it safely.")
-                            .font(.largeTitle.bold())
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        Text("TidyAway shows what is filling your \(Device.name) and iCloud, then helps you clear it without losing a photo.")
-                            .font(.body)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        promise("The check runs on your \(Device.name). Your photos stay put.")
-                        promise("Nothing is removed until you approve it.")
-                        promise("Every change is logged and can be traced.")
-                    }
-                    VStack(spacing: 10) {
-                        Button(action: start) {
-                            Text("Get started")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity, minHeight: 56)
-                                .foregroundStyle(Color.white)
-                                // Deep orange in both modes: white on the lighter dark-mode orange is hard to read.
-                                .background(Color(red: 0.784, green: 0.314, blue: 0.122), in: RoundedRectangle(cornerRadius: 16))
-                                .shadow(color: Brand.primary.opacity(glow ? 0.85 : 0.45), radius: glow ? 20 : 12, y: 8)
+            Brand.background.ignoresSafeArea()
+            VStack(spacing: 0) {
+                topBar
+                Group {
+                    VStack(alignment: .leading, spacing: 14) {
+                        if !typeSize.isAccessibilitySize {
+                            art
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(Brand.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Brand.cardEdge))
+                                .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                                .accessibilityHidden(true)
                         }
-                        Text("TidyAway asks for Photos access only when you start a scan, and it only reads at that stage.")
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.7))
-                            .multilineTextAlignment(.center)
+                        copy
                     }
-                    .buttonStyle(.plain)
+                    .id(slide)
+                    .transition(slideTransition)
                 }
-                .foregroundStyle(.white)
-                .frame(maxWidth: 520)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 28)
-                .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .bottom)
+                .frame(maxHeight: .infinity)
+                if slide > 0 {
+                    WelcomeScanStrip(model: model, lastSlide: slide == Self.lastSlide)
+                        .padding(.top, 12)
+                        .transition(.opacity)
+                }
+                WelcomeDots(current: slide, count: Self.lastSlide + 1)
+                    .padding(.vertical, 14)
+                mainButton
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: 520)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 10)
+        }
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .easeInOut(duration: 0.45), value: slide)
+    }
+
+    private var slideTransition: AnyTransition {
+        reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                              removal: .move(edge: .leading).combined(with: .opacity))
+    }
+
+    // MARK: - Pieces
+
+    private var topBar: some View {
+        HStack {
+            Spacer()
+            // Not on slide 1: that slide leads only to Apple's dialog. Never on the last one.
+            if slide > 0 && slide < Self.lastSlide {
+                Button("Skip") { show(Self.lastSlide) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Brand.primary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Brand.surface, in: Capsule())
+                    .accessibilityIdentifier("welcome-skip")
             }
         }
-        .onAppear {
-            if animate {
-                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { glow = true }
-            }
+        .frame(height: 44)
+    }
+
+    @ViewBuilder
+    private var art: some View {
+        switch slide {
+        case 0: LibraryArt(animate: !reduceMotion)
+        case 1: LookAlikesArt(animate: !reduceMotion)
+        case 2: SmallerVideoArt(animate: !reduceMotion)
+        default: MoveOutArt(animate: !reduceMotion)
         }
     }
 
-    private func promise(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(Color(red: 0.24, green: 0.86, blue: 0.59))
-                .accessibilityHidden(true)
-            Text(text).font(.subheadline)
+    private var copy: some View {
+        let words = Self.words[slide]
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(words.headline)
+                .font(.title.weight(.heavy))
+                .foregroundStyle(Brand.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(words.lead)
+                .font(.subheadline)
+                .foregroundStyle(Brand.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("welcome-slide-\(slide)")
     }
-}
 
-// MARK: - Pieces
-
-/// Full-bleed photo with a slow push-in (Ken Burns) unless Reduce Motion is on.
-private struct StoryPhoto: View {
-    let name: String
-    let animate: Bool
-    /// How much of the screen, from the top, the photo covers.
-    var heightFraction: CGFloat = 1
-    @State private var zoomed = false
-
-    var body: some View {
-        GeometryReader { geo in
-            Image(name)
-                .resizable()
-                .scaledToFill()
-                .frame(width: geo.size.width, height: geo.size.height * heightFraction)
-                .scaleEffect(zoomed ? 1.14 : 1.04)
-                .offset(x: zoomed ? -geo.size.width * 0.015 : 0, y: zoomed ? -geo.size.height * 0.01 : 0)
-                .clipped()
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-        .onAppear {
-            guard animate else { return }
-            withAnimation(.easeOut(duration: 6)) { zoomed = true }
-        }
-    }
-}
-
-private struct BottomShade: View {
-    var body: some View {
-        // Darker at the very top so the status bar and Skip read; fully dark where the photo ends.
-        LinearGradient(stops: [.init(color: .black.opacity(0.40), location: 0),
-                               .init(color: .black.opacity(0.10), location: 0.12),
-                               .init(color: .clear, location: 0.28),
-                               .init(color: .black.opacity(0.10), location: 0.46),
-                               .init(color: .black.opacity(0.85), location: 0.69),
-                               .init(color: .black, location: 0.755)],
-                       startPoint: .top, endPoint: .bottom)
-            .ignoresSafeArea()
-    }
-}
-
-/// Illustration of the moment the camera stops. TidyAway's own words and look, and it pops in
-/// over the photo rather than sliding down like a notification, so it never passes for an iOS alert.
-private struct StorageBanner: View {
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "camera.fill")
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background(Brand.primary, in: RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 2) {
-                // Told in TidyAway's voice, not a copy of Apple's alert text, and with no buttons.
-                Text("Storage full").font(.subheadline.bold())
-                Text("No room left for this photo.")
-                    .font(.footnote).foregroundStyle(.white.opacity(0.9))
-                    .fixedSize(horizontal: false, vertical: true)
+    private var mainButton: some View {
+        Button {
+            switch slide {
+            case 0: askForPhotos()
+            case Self.lastSlide: start()
+            default: show(slide + 1)
             }
-            Spacer(minLength: 0)
+        } label: {
+            Group {
+                if asking { ProgressView().tint(Brand.onPrimary) } else { Text(buttonTitle) }
+            }
+            .font(.headline)
+            .foregroundStyle(Brand.onPrimary)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(Brand.primary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .foregroundStyle(.white)
-        .padding(12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .buttonStyle(.plain)
+        .disabled(asking)
+        .accessibilityIdentifier(buttonID)
     }
+
+    private var buttonTitle: String {
+        switch slide {
+        case 0: return "Allow photo access"
+        case Self.lastSlide: return "See what I can clear"
+        default: return "Next"
+        }
+    }
+
+    private var buttonID: String {
+        switch slide {
+        case 0: return "welcome-allow"
+        case Self.lastSlide: return "welcome-finish"
+        default: return "welcome-next"
+        }
+    }
+
+    private func show(_ next: Int) { slide = min(max(next, 0), Self.lastSlide) }
+
+    /// Apple's own dialog, then on to slide 2 whatever the answer. With access, the real scan starts now.
+    private func askForPhotos() {
+        guard !asking else { return }
+        asking = true
+        Task { @MainActor in
+            let access = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+            model.refreshAuthorization()
+            if access == .authorized || access == .limited {
+                model.startDuplicateScan()
+                TrainingVideo.afterPhotoAccess(access)
+            }
+            asking = false
+            show(1)
+        }
+    }
+
+    struct Words {
+        let headline: String
+        let lead: String
+    }
+
+    static let words: [Words] = [
+        Words(headline: "Find the clutter you didn't know you were keeping",
+              lead: "TidyAway looks through your photos on this \(Device.name). Nothing is uploaded."),
+        Words(headline: "Keep the best shot. Clear the rest.",
+              lead: "Copies and look-alikes group themselves, with the best one marked. Favorites are never touched."),
+        Words(headline: "Make big videos smaller",
+              lead: "Keep them on your \(Device.name) at a fraction of the size. The full-size original goes to your archive first."),
+        Words(headline: "Move it out. Get it back.",
+              lead: "Copy photos to your own drive, Google Drive, OneDrive or Dropbox, checked file by file. Nothing is deleted without your OK and Apple's confirmation.")
+    ]
 }
 
-private struct StoryCopy: View {
-    let kicker: String
-    let headline: String
-    let lead: String
+/// The training video (owner, 2026-12-02): a short professional film of the main features that plays
+/// right after Photos access is granted, while the scan runs. It isn't made yet. This is its one hook:
+/// the welcome calls it the moment access is granted, after the scan has started. Present the video from here.
+enum TrainingVideo {
+    @MainActor static func afterPhotoAccess(_ access: PHAuthorizationStatus) {}
+}
+
+// MARK: - The strip that follows the real scan
+
+/// Slides 2 to 4: the real scan, counting up. Biggest finds come first, so the found figure grows early.
+/// Says "found", never "freed": nothing has been removed.
+struct WelcomeScanStrip: View {
+    @ObservedObject var model: DashboardModel
+    let lastSlide: Bool
+
+    private var refused: Bool { model.authorization == .denied || model.authorization == .restricted }
+    private var fraction: Double {
+        guard model.total > 0 else { return 0 }
+        return min(1, Double(model.completed) / Double(model.total))
+    }
+    private var finished: Bool { !model.isScanning && model.rescue != nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(kicker.uppercased())
-                .font(.caption.weight(.semibold))
-                .tracking(1)
-                .foregroundStyle(Color(red: 1, green: 0.84, blue: 0.74))
-            Text(headline)
-                .font(.system(size: 34, weight: .heavy))
-                .shadow(color: .black.opacity(0.35), radius: 12)
-                .accessibilityAddTraits(.isHeader)
-            Text(lead)
-                .font(.body)
-                .foregroundStyle(.white.opacity(0.86))
+        VStack(alignment: .leading, spacing: 6) {
+            if refused {
+                Text("Photos access is off").font(.footnote.weight(.bold)).foregroundStyle(Brand.ink)
+                Text("You can turn it on from Free up whenever you like.")
+                    .font(.footnote).foregroundStyle(Brand.muted)
+            } else {
+                (Text(title).bold() + Text(counts))
+                    .font(.footnote)
+                    .foregroundStyle(Brand.ink)
+                    .lineLimit(2)
+                meter
+                Text(found)
+                    .font(.footnote)
+                    .foregroundStyle(Brand.muted)
+                    .monospacedDigit()
+            }
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 26)
-        .frame(maxWidth: 520, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(Brand.cardEdge))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("welcome-scan-strip")
+    }
+
+    private var title: String {
+        if finished { return "Check finished" }
+        if !model.isScanning { return "The check carries on in Free up" }
+        if model.total == 0 { return "Getting ready" }
+        return fraction > 0.8 || lastSlide ? "Almost done" : "Looking through your library"
+    }
+
+    private var counts: String {
+        guard model.isScanning, model.total > 0 else { return "" }
+        return " · \(model.completed.formatted()) of \(model.total.formatted())"
+    }
+
+    private var found: String {
+        guard let rescue = model.rescue else { return model.isScanning ? "Biggest finds first" : " " }
+        let bytes = rescue.upToBytes
+        if finished { return bytes > 0 ? "\(bytes.fileSize) to look at" : "Nothing big to clear yet" }
+        return "\(bytes.fileSize) found so far"
+    }
+
+    private var meter: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Brand.track)
+                Capsule().fill(Brand.primary)
+                    .frame(width: geo.size.width * (finished ? 1 : fraction))
+                    .animation(.linear(duration: 0.25), value: fraction)
+            }
+        }
+        .frame(height: 7)
     }
 }
 
-private struct FindChip: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(Brand.primary).frame(width: 7, height: 7)
-            Text(text).font(.footnote.weight(.bold))
-        }
-        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.06))
-        .padding(.horizontal, 11)
-        .padding(.vertical, 7)
-        .background(Color(red: 1, green: 0.97, blue: 0.93), in: Capsule())
-        .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
-    }
-}
-
-private struct StoryDots: View {
+private struct WelcomeDots: View {
     let current: Int
     let count: Int
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             ForEach(0..<count, id: \.self) { index in
                 Capsule()
-                    .fill(.white.opacity(index == current ? 1 : 0.4))
-                    .frame(width: index == current ? 22 : 7, height: 7)
+                    .fill(index == current ? Brand.primary : Brand.track)
+                    .frame(width: index == current ? 20 : 7, height: 7)
             }
         }
-        .accessibilityHidden(true)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement()
+        .accessibilityLabel("Slide \(current + 1) of \(count)")
+    }
+}
+
+// MARK: - Slide art: drawn sample photos, never real ones
+
+/// A drawn photo: a soft gradient with a pale hill, as in the mockups.
+private struct SamplePhoto: View {
+    let tone: Int
+    var corner: CGFloat = 8
+
+    var body: some View {
+        let colors = Brand.samplePhotos[tone % Brand.samplePhotos.count]
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                LinearGradient(colors: [colors.0, colors.1], startPoint: .topLeading, endPoint: .bottomTrailing)
+                Ellipse()
+                    .fill(Brand.samplePhotoShine.opacity(0.22))
+                    .frame(width: geo.size.width * 0.64, height: geo.size.height * 0.84)
+                    .offset(y: geo.size.height * 0.42)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+    }
+}
+
+private struct Tick: View {
+    let on: Bool
+
+    var body: some View {
+        ZStack {
+            Circle().fill(on ? Brand.primary : Brand.samplePhotoShade.opacity(0.18))
+            Circle().stroke(Brand.onPhotoGlass, lineWidth: 2)
+            if on {
+                Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(Brand.onPhotoGlass)
+            }
+        }
+        .frame(width: 20, height: 20)
+        .scaleEffect(on ? 1.08 : 1)
+    }
+}
+
+private struct Badge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9.5, weight: .heavy))
+            .foregroundStyle(Brand.onPhotoGlass)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Brand.savedBadge, in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// Slide 1: the library, photo by photo.
+private struct LibraryArt: View {
+    let animate: Bool
+    @State private var shown = 0
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+            ForEach(0..<9, id: \.self) { index in
+                SamplePhoto(tone: [0, 1, 2, 3, 4, 1, 0, 2, 3][index], corner: 12)
+                    .aspectRatio(1, contentMode: .fit)
+                    .opacity(index < shown ? 1 : 0)
+                    .scaleEffect(index < shown ? 1 : 0.9)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: 300)
+        .task {
+            guard animate else { shown = 9; return }
+            for step in 1...9 {
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { shown = step }
+            }
+        }
+    }
+}
+
+/// Slide 2: a set of look-alikes with the best shot marked and the rest ticked, then exact copies.
+private struct LookAlikesArt: View {
+    let animate: Bool
+    @State private var ticked = 0
+
+    var body: some View {
+        VStack(spacing: 10) {
+            set(title: "6 look-alikes", note: "Best shot kept", tone: 0, count: 6, badge: "BEST", offset: 0)
+            set(title: "Exact copies", note: "Oldest copy kept", tone: 1, count: 3, badge: "KEPT", offset: 5)
+        }
+        .padding(14)
+        .frame(maxWidth: 280, maxHeight: .infinity, alignment: .top)
+        .task {
+            guard animate else { ticked = 7; return }
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            for step in 1...7 {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { ticked = step }
+                try? await Task.sleep(nanoseconds: 240_000_000)
+            }
+        }
+    }
+
+    /// `offset` is how many ticks come before this set's, so the ticks run on from one set to the next.
+    private func set(title: String, note: String, tone: Int, count: Int, badge: String, offset: Int) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(note)
+            }
+            .font(.caption)
+            .foregroundStyle(Brand.muted)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+                ForEach(0..<count, id: \.self) { index in
+                    SamplePhoto(tone: tone)
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay(alignment: .topLeading) {
+                            if index == 0 { Badge(text: badge).padding(5) }
+                        }
+                        .overlay(alignment: .bottomTrailing) {
+                            if index > 0 { Tick(on: offset + index <= ticked).padding(5) }
+                        }
+                }
+            }
+        }
+        .padding(9)
+        .background(Brand.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+/// Slide 3: a video shrinks from 437 MB to 120 MB.
+private struct SmallerVideoArt: View {
+    let animate: Bool
+    @State private var megabytes = 437
+    @State private var small = false
+
+    static let before = 437
+    static let after = 120
+
+    var body: some View {
+        VStack(spacing: 16) {
+            SamplePhoto(tone: 1, corner: 18)
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundStyle(Brand.onPhotoGlass.opacity(0.9))
+                }
+                .frame(width: 230, height: 150)
+                .scaleEffect(small ? 0.62 : 1)
+            Text("\(megabytes) MB")
+                .font(.system(size: 30, weight: .heavy, design: .rounded))
+                .foregroundStyle(Brand.ink)
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(megabytes)))
+            Label("Original kept in your archive", systemImage: "checkmark.circle.fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Brand.safe)
+                .opacity(small ? 1 : 0)
+        }
+        .padding(20)
+        .task {
+            guard animate else { megabytes = Self.after; small = true; return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            withAnimation(.easeInOut(duration: 1.2)) { small = true }
+            var value = Self.before
+            while value > Self.after {
+                value = max(Self.after, value - 8)
+                withAnimation(.linear(duration: 0.03)) { megabytes = value }
+                try? await Task.sleep(nanoseconds: 30_000_000)
+            }
+        }
+    }
+}
+
+/// Slide 4: five photos fly to your drive, are checked, and one comes back.
+private struct MoveOutArt: View {
+    let animate: Bool
+    /// 0 on the phone, 1 copied, 2 checked, 3 one brought back.
+    @State private var stage = 0
+
+    private static let photos = 5
+
+    var body: some View {
+        GeometryReader { geo in
+            let drive = CGPoint(x: geo.size.width - 72, y: 52)
+            ZStack(alignment: .topLeading) {
+                Label("Your drive", systemImage: "externaldrive.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(Brand.safe)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(Brand.background, in: Capsule())
+                    .position(drive)
+                ForEach(0..<Self.photos, id: \.self) { index in
+                    let away = stage >= 1 && !(index == 0 && stage >= 3)
+                    SamplePhoto(tone: index + 1)
+                        .frame(width: 46, height: 46)
+                        .scaleEffect(away ? 0.3 : 1)
+                        .opacity(away ? 0 : 1)
+                        .position(away ? drive : spot(index, in: geo.size))
+                        .animation(animate ? .easeInOut(duration: 0.8).delay(stage == 1 ? Double(index) * 0.26 : 0) : nil,
+                                   value: stage)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("5 copied and checked", systemImage: "checkmark")
+                        .opacity(stage >= 2 ? 1 : 0)
+                    Label("Back any time, free", systemImage: "arrow.uturn.backward")
+                        .opacity(stage >= 3 ? 1 : 0)
+                }
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Brand.safe)
+                .padding(.leading, 22)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 20)
+            }
+        }
+        .task {
+            guard animate else { stage = 3; return }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            stage = 1
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            withAnimation(.easeOut(duration: 0.3)) { stage = 2 }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            withAnimation(.easeInOut(duration: 0.8)) { stage = 3 }
+        }
+    }
+
+    private func spot(_ index: Int, in size: CGSize) -> CGPoint {
+        if index == 0 && stage >= 3 { return CGPoint(x: size.width * 0.5, y: size.height * 0.45) }
+        return CGPoint(x: 50 + CGFloat(index) * 14, y: size.height * 0.5 + CGFloat(index) * 6)
     }
 }
