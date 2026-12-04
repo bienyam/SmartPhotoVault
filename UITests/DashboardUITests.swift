@@ -1166,10 +1166,14 @@ final class DashboardUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["--skip-welcome", "--demo", "--trial"]
         app.launch()
-        let row = app.buttons["smart-screenshots"]
-        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        // The Pro entry points on the new Free up: the Look-alikes tile and the Smart clean row.
+        let clean = app.buttons["smart-clean"]
+        XCTAssertTrue(clean.waitForExistence(timeout: 15))
+        reveal(clean, in: app)
+        XCTAssertTrue(clean.label.contains("7 DAYS FREE"), "Smart clean shows the trial. \(clean.label)")
+        let row = app.buttons["row-lookalikes"]
         reveal(row, in: app)
-        XCTAssertTrue(row.label.contains("7 DAYS FREE"), "A PRO card shows the trial. \(row.label)")
+        XCTAssertTrue(row.label.contains("7 DAYS FREE"), "The Look-alikes tile shows the trial. \(row.label)")
         row.tap()
         let start = app.buttons["pro-sheet-start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
