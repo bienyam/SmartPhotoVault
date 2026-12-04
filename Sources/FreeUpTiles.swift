@@ -316,6 +316,7 @@ struct ClearHeroCard: View {
 /// One group as a picture tile: up to three photos, the name, the count and the size.
 struct FreeUpTile: View {
     let tile: FreeUpTileInfo
+    @Environment(\.proTrial) private var trial
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -340,6 +341,11 @@ struct FreeUpTile: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
+        // A Pro tile someone can try for free: "7 DAYS FREE" on its pictures and a short pulse (dev round item 8).
+        .overlay(alignment: .topLeading) {
+            if tile.locked, let trial { ProTrialTagLabel(text: trial.tag).padding(14) }
+        }
+        .proPulse(cornerRadius: 18, active: tile.locked && trial != nil, repeats: 3)
         .opacity(tile.hasSomething ? 1 : 0.7)
         .contentShape(Rectangle())
     }

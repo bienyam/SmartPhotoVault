@@ -12,6 +12,7 @@ struct FreeUpView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.proTrial) private var proTrial
     @State private var storage = DeviceStorage.current()
     @State private var showRecentlyDeleted = false
     @State private var showScoreInfo = false
@@ -265,7 +266,8 @@ struct FreeUpView: View {
     }
 
     private func spoken(_ tile: FreeUpTileInfo) -> String {
-        "\(tile.group.title)\(tile.locked ? ", Pro" : ""). \(tile.countText), \(tile.sizeText)"
+        let trialTag = tile.locked ? proTrial.map { ", \($0.tag)" } ?? "" : ""
+        return "\(tile.group.title)\(tile.locked ? ", Pro" : "")\(trialTag). \(tile.countText), \(tile.sizeText)"
     }
 
     /// A tile opens its group. A Pro tile someone can't open yet shows what it is on a half sheet instead.
