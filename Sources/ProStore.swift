@@ -8,9 +8,9 @@ import SwiftUI
 @MainActor
 final class ProStore: ObservableObject {
     /// One-time lifetime unlock. Kept from the original product so existing setup still matches.
-    static let lifetimeID = "com.bienyam.SmartPhotoVault.storagepro"
-    static let monthlyID = "com.bienyam.SmartPhotoVault.pro.monthly"
-    static let yearlyID = "com.bienyam.SmartPhotoVault.pro.yearly"
+    nonisolated static let lifetimeID = "com.bienyam.SmartPhotoVault.storagepro"
+    nonisolated static let monthlyID = "com.bienyam.SmartPhotoVault.pro.monthly"
+    nonisolated static let yearlyID = "com.bienyam.SmartPhotoVault.pro.yearly"
     static let subscriptionIDs: Set<String> = [monthlyID, yearlyID]
     static let productIDs: Set<String> = [lifetimeID, monthlyID, yearlyID]
     /// Free archive allowance before Pro is needed.
@@ -35,6 +35,8 @@ final class ProStore: ObservableObject {
     @Published var notice: String?
     /// True in TestFlight builds while `TesterAccess` is on: every Pro feature works, nothing is bought.
     @Published private(set) var testerAccess = false
+    /// UI tests (`--trial`) show the trial wording without the App Store, which never answers in CI.
+    @Published private(set) var debugTrial: TrialTerms?
 
     var unlocked: Bool { plan != .none || testerAccess }
     /// What the screens show. Testers are shown as Pro, the same as a paying customer.
@@ -53,6 +55,7 @@ final class ProStore: ObservableObject {
 
     init() {
         #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--trial") { debugTrial = TrialTerms(value: 7, unit: .day) }
         // UI tests can start as someone who installed 1.0.
         if ProcessInfo.processInfo.arguments.contains("--grandfathered") { grandfathered = true }
         // UI tests can start with Pro on to exercise the unlocked screens.
@@ -67,6 +70,8 @@ final class ProStore: ObservableObject {
                 guard case .verified(let transaction) = update,
                       ProStore.productIDs.contains(transaction.productID) else { continue }
                 await self?.refresh()
+                // An Ask to Buy approval, or a trial started on another screen: remind before it ends.
+                await self?.noteTrialStart(transaction)
                 await transaction.finish()
             }
         }
@@ -105,6 +110,61 @@ final class ProStore: ObservableObject {
             }
         }
         plan = found
+        await syncTrialReminder()
+    }
+
+    /// The free trial for a plan, if the App Store offers one and this Apple Account can still have it.
+    func trial(for choice: ProPlanChoice) -> TrialTerms? {
+        guard choice != .lifetime else { return nil }
+        guard let offered = product(choice.productID) else {
+            return choice == .yearly && plan == .none ? debugTrial : nil
+        }
+        guard trialEligible, let intro = offered.subscription?.introductoryOffer,
+              intro.paymentMode == .freeTrial else { return nil }
+        return TrialTerms(value: intro.period.value, unit: intro.period.unit)
+    }
+
+    /// The yearly plan's trial: what the "7 DAYS FREE" tags show. Nil once Pro is on.
+    var featuredTrial: TrialTerms? { unlocked ? nil : trial(for: .yearly) }
+
+    func product(for choice: ProPlanChoice) -> Product? { product(choice.productID) }
+
+    /// Everything the sheet and page say about a plan.
+    func offerText(for choice: ProPlanChoice) -> ProOfferText {
+        ProOfferText(choice: choice, trial: trial(for: choice), price: product(for: choice)?.displayPrice)
+    }
+
+    /// A subscription bought with its free trial: schedule the reminder two days before it ends.
+    private func noteTrialStart(_ transaction: StoreKit.Transaction) async {
+        guard Self.subscriptionIDs.contains(transaction.productID), transaction.revocationDate == nil,
+              let ends = transaction.expirationDate, ends > Date() else { return }
+        let introductory: Bool
+        if #available(iOS 17.2, *) {
+            introductory = transaction.offer?.type == .introductory
+        } else {
+            introductory = transaction.offerType == .introductory
+        }
+        guard introductory else { return }
+        let bought = product(transaction.productID)
+        guard bought?.subscription?.introductoryOffer?.paymentMode == .freeTrial else { return }
+        await TrialReminder.schedule(trialEnds: ends, price: bought?.displayPrice,
+                                     period: transaction.productID == Self.yearlyID ? "year" : "month")
+    }
+
+    /// No reminder once there is nothing left to bill: lifetime, no plan, or the trial was cancelled.
+    private func syncTrialReminder() async {
+        switch plan {
+        case .lifetime, .none:
+            TrialReminder.cancel()
+        case .monthly, .yearly:
+            guard let subscription = (yearly ?? monthly)?.subscription,
+                  let statuses = try? await subscription.status, !statuses.isEmpty else { return }
+            let renews = statuses.contains { status in
+                guard case .verified(let info) = status.renewalInfo else { return false }
+                return info.willAutoRenew
+            }
+            if !renews { TrialReminder.cancel() }
+        }
     }
 
     /// Fetches the prices once, however many screens ask at the same time.
@@ -185,6 +245,7 @@ final class ProStore: ObservableObject {
                 if transaction.revocationDate == nil {
                     plan = Self.plan(after: transaction.productID, current: plan)
                     trialEligible = false
+                    await noteTrialStart(transaction)
                 }
                 await transaction.finish()
             case .success(.unverified):
