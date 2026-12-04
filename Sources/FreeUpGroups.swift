@@ -49,7 +49,7 @@ enum CleanupGrouper {
     /// Fewer than this and a group isn't worth a card.
     static let minimum = 3
 
-    /// Receipts & documents: a photo needs one of these paper labels. "ticket" on its own is not
+    /// Snapped and forgot: a photo needs one of these paper labels. "ticket" on its own is not
     /// enough (it fires on stadiums, concerts and cinemas, where people are the subject), and
     /// parking lots and number plates describe a scene, not a paper, so they are not here at all.
     static let paperLabels: Set<String> = ["receipt", "document", "printed_page", "checkbook"]
@@ -63,7 +63,7 @@ enum CleanupGrouper {
         return !paperLabels.isDisjoint(with: labels)
     }
 
-    /// The labels that put a photo in Receipts & documents, for the tests: the paper labels it
+    /// The labels that put a photo in Snapped and forgot, for the tests: the paper labels it
     /// carries, plus "ticket" when a paper label is there too.
     static func paperworkReasons(_ labels: [String]) -> Set<String> {
         let papers = paperLabels.intersection(labels)
@@ -145,7 +145,7 @@ enum CleanupGrouper {
         if expired.count >= minimum {
             // The id stays "expired": check-in history and the Pro gate are keyed by it.
             result.append(CleanupGroup(
-                id: "expired", tier: .probably, title: "Receipts & documents", why: "Over 3 months old",
+                id: "expired", tier: .probably, title: "Snapped and forgot", why: "Receipts, tickets, papers",
                 info: "Photos that look like receipts or documents, taken more than 3 months ago. Photos with a face in them are left out. Recognition runs on this \(Device.name) and can be wrong, so look before deleting. Nothing is selected until you choose.",
                 items: expired, symbol: "receipt"))
         }
