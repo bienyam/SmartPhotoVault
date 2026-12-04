@@ -916,7 +916,7 @@ final class DashboardUITests: XCTestCase {
     /// Dev round items 2 and 3: four slides, Photos access asked on the first, the real scan behind the rest.
     func testFirstLaunchWelcomeLeadsToFreeUp() {
         let app = XCUIApplication()
-        app.launchArguments += ["--reset-welcome"]
+        app.launchArguments += ["--reset-welcome", "--ui-fast"]
         app.launch()
         let allow = app.buttons["welcome-allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 15))
@@ -953,7 +953,7 @@ final class DashboardUITests: XCTestCase {
 
     func testWelcomeSkipLandsOnTheLastSlide() {
         let app = XCUIApplication()
-        app.launchArguments += ["--reset-welcome"]
+        app.launchArguments += ["--reset-welcome", "--ui-fast"]
         app.launch()
         let allow = app.buttons["welcome-allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 15))
@@ -973,7 +973,7 @@ final class DashboardUITests: XCTestCase {
     func testWelcomeWithoutPhotosAccessCarriesOn() {
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .photos)
-        app.launchArguments += ["--reset-welcome"]
+        app.launchArguments += ["--reset-welcome", "--ui-fast"]
         app.launch()
         let allow = app.buttons["welcome-allow"]
         XCTAssertTrue(allow.waitForExistence(timeout: 15))
@@ -1019,7 +1019,8 @@ final class DashboardUITests: XCTestCase {
     /// Answers Apple's Photos dialog if it shows. It doesn't when this simulator already has an answer.
     private func answerPhotosDialog(allow: Bool) {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        guard alert.waitForExistence(timeout: 6) else { return }
+        // It shows within a second of the tap when it is coming at all; most CI runs already have an answer.
+        guard alert.waitForExistence(timeout: 3) else { return }
         let labels = allow ? ["Allow Full Access", "Allow Access to All Photos"] : ["Don’t Allow", "Don't Allow"]
         if let button = labels.map({ alert.buttons[$0] }).first(where: { $0.exists }) {
             button.tap()
