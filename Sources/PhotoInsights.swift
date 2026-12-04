@@ -324,7 +324,7 @@ final class InsightModel: ObservableObject {
         await checkFaces(items)
     }
 
-    /// Receipts & documents leaves out any photo with a face. Results read before faces of any size
+    /// Snapped and forgot leaves out any photo with a face. Results read before faces of any size
     /// were noted get that one check here, only for photos with a paper label, so nothing else is
     /// read again. Until a photo is checked it stays out of the group.
     private func checkFaces(_ items: [InsightReader.Item]) async {
