@@ -103,7 +103,7 @@ enum Brand {
     /// The launch screen's `LaunchMark` is the same mark in cream on a clear background, 220 pt, exported from that script.
     static let markImage = "BrandMark"
     static let launchMarkImage = "LaunchMark"
-    /// The size of `LaunchMark` on the launch screen, so the in-app splash starts from the same picture.
+    /// The mark's size in the launch splash (the launch screen itself is plain tangerine since 2026-12-04).
     static let launchMarkSize: CGFloat = 220
     /// The launch screen and splash: solid tangerine, the same as the `LaunchBackground` asset. It is
     /// `primary`'s light value in both modes, so the flash matches the icon and never changes with dark mode.

@@ -18,12 +18,10 @@ targets:
         CFBundleDisplayName: TidyAway
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # Branded launch screen: the mark on the page colour, so there is no blank flash.
-        # LaunchSplash then animates from exactly this picture.
+        # Launch screen: plain tangerine (approved splash, 2026-12-04), so LaunchSplash's tiles can fly in
+        # from its very first frame.
         UILaunchScreen:
           UIColorName: LaunchBackground
-          UIImageName: LaunchMark
-          UIImageRespectsSafeAreaInsets: false
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

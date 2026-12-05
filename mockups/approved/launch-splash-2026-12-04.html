@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TidyAway launch splash: tiles into the logo (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--t:#C8501F;--bg:#FFF7EE;--ink:#1B1F3B;--muted:#4A4F63}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#EDE3D8;color:var(--ink);display:flex;gap:36px;justify-content:center;align-items:flex-start;padding:28px 20px;min-height:100vh}
+  .notes{max-width:350px;font-size:14px;line-height:1.5;color:var(--muted)}
+  .notes h1{font-size:20px;color:var(--ink);margin-bottom:8px}
+  .notes h2{font-size:14px;color:var(--ink);margin:14px 0 4px}
+  .notes li{margin-left:18px;margin-bottom:4px}
+  .notes button{margin-top:10px;margin-right:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--t);background:#fff;color:var(--t);font-weight:600;cursor:pointer}
+  .phone{width:390px;height:844px;border-radius:52px;background:#111;padding:12px;box-shadow:0 30px 60px rgba(60,30,10,.25);flex:none}
+  .screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:var(--bg);cursor:pointer}
+  .island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:60}
+  .app{position:absolute;inset:0;padding:60px 20px;background:var(--bg)}
+  .app h1{font-size:32px;font-weight:800}
+  .app p{color:var(--muted);margin-top:8px;font-size:15px}
+  .splash{position:absolute;inset:0;background:var(--t);z-index:50;overflow:hidden}
+  .mark{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px}
+  .sq{position:absolute;background:var(--bg);border-radius:22%;will-change:transform,opacity}
+  .word{position:absolute;left:0;right:0;top:calc(50% + 128px);text-align:center;color:var(--bg);font-size:30px;font-weight:900;letter-spacing:-.4px;opacity:0}
+</style>
+</head>
+<body>
+<div class="notes">
+  <h1>Launch splash: tiles into the logo</h1>
+  <p>Plays <b>every time the app opens</b>, like Cleanup's opening: about 6 seconds, then the app. Tap the screen to skip.</p>
+  <h2>What happens (about 6 s)</h2>
+  <ol>
+    <li><b>The clutter bursts out.</b> Fourteen cream tiles pop out of the middle of the tangerine screen, spinning, like a phone's mess spilling over.</li>
+    <li><b>The sweep.</b> Each tile swirls a quarter turn back around the centre and lands in its place with a small bounce: first the loose tail down the left, then the 3 by 3 grid in a diagonal wave.</li>
+    <li><b>The last block.</b> It lands last, standing on one corner in the grid's empty top-left spot, balanced like a domino. The logo holds a beat. Then, without leaving its spot, the block slowly tips over, falls flat into place and snaps in with a tiny squash. A cream ripple rings out and the logo gives one small pulse.</li>
+    <li><b>The name types in</b>, letter by letter: TidyAway.</li>
+    <li><b>Zoom through.</b> The mark grows through its centre tile until cream fills the screen, and the app is underneath (Cleanup does this with its sparkle).</li>
+  </ol>
+  <h2>Colours, in words</h2>
+  <ul>
+    <li>Background: tangerine (burnt orange, #C8501F), the brand colour.</li>
+    <li>Tiles and the word: cream (#FFF7EE). Strong contrast, light on dark.</li>
+    <li>No photos, no other colours.</li>
+  </ul>
+  <h2>Needs your yes</h2>
+  <ul>
+    <li><b>First launch</b>: today 2.0 plays a 7-second opener where photos sweep into the logo. With this, the first launch also gets this tile splash; the photos-into-logo moment stays at the end of the welcome film.</li>
+    <li><b>The very first frame</b> (Apple's launch screen, shown while iOS starts the app) becomes plain tangerine, so the tiles can fly in. Today it shows the finished mark.</li>
+  </ul>
+  <button onclick="play(1)">&#9654; Play</button><button onclick="play(3)">Slow motion</button>
+</div>
+
+<div class="phone"><div class="screen" id="screen">
+  <div class="island"></div>
+  <div class="app"><h1>Free up</h1><p>The app, underneath the splash.</p></div>
+  <div class="splash" id="splash"><div class="mark" id="mark"></div><div class="word" id="word">TidyAway</div></div>
+</div></div>
+
+<script>
+const U = 220/1024;
+const grid = [...Array(9)].map((_,i) => ({x:388+(i%3)*184+75, y:253+Math.floor(i/3)*184+75, s:150, r:0}));
+const loose = [{x:330,y:300,s:124,r:-14},{x:222,y:420,s:96,r:16},{x:272,y:560,s:80,r:-24},{x:170,y:640,s:62,r:10},{x:232,y:744,s:48,r:-30}];
+const rnd = (i,k) => { const x = Math.sin(i*127.1 + k*311.7)*43758.5453; return x - Math.floor(x); };
+const out = 'cubic-bezier(.22,.8,.25,1)', calm = 'cubic-bezier(.45,0,.25,1)';
+let anims = [], timers = [];
+function A(e, k, o){ const a = e.animate(k, Object.assign({fill:'both', easing:out}, o)); anims.push(a); return a; }
+function stop(){ anims.forEach(a => a.cancel()); anims = []; timers.forEach(clearTimeout); timers = []; }
+const place = (e,q) => { e.style.width = e.style.height = q.s*U+'px'; e.style.left = (q.x-q.s/2)*U+'px'; e.style.top = (q.y-q.s/2)*U+'px'; };
+
+function play(slow){
+  stop(); const sp = document.getElementById('splash'), mark = document.getElementById('mark'), word = document.getElementById('word');
+  sp.style.display = 'block'; sp.style.opacity = 1; mark.innerHTML = ''; mark.style.transform = ''; const m = slow, k = 1.6*slow; // k: the burst and sweep, slower than before
+  word.innerHTML = [...'TidyAway'].map(ch => `<span style="display:inline-block;opacity:0">${ch}</span>`).join(''); word.style.opacity = 1;
+  const C = 512; // mark centre on the 1024 canvas
+  // landing order: the loose tail from the smallest up, then the grid in a diagonal wave from bottom-left
+  const gridOrder = [6,3,7,0,4,8,1,5,2].map(k => grid[k]);
+  const order = [...loose.slice(1).reverse(), ...gridOrder, loose[0]];
+  const tiles = order.map((q,i) => { const d = document.createElement('div'); d.className = 'sq'; place(d,q); mark.appendChild(d); return {d,q,i}; });
+  // the last block lands standing on one corner in the empty top-left slot, balanced like a domino
+  const c = grid[0], b = loose[0], sc = c.s/b.s, P = {x: c.x - c.s/2, y: c.y + c.s/2}, half = c.s/2;
+  const pose = deg => { const t = deg*Math.PI/180, ox = half, oy = -half;   // centre offset from the pivot corner, turned
+    const cx = P.x + ox*Math.cos(t) - oy*Math.sin(t), cy = P.y + ox*Math.sin(t) + oy*Math.cos(t);
+    return `translate(${(cx-b.x)*U}px,${(cy-b.y)*U}px) rotate(${deg}deg) scale(${sc})`; };
+  const STAND = -45;
+  let land = 0;
+  tiles.forEach(({d,q,i}) => {
+    if(q === grid[0]){ d.style.opacity = 0; return; }   // the corner waits for the big loose tile
+    const hx = (C-q.x)*U, hy = (C-q.y)*U;              // offset from the tile's home to the mark centre
+    // 1. burst: clutter flies out of the centre, spinning
+    const a = rnd(i,1)*Math.PI*2, dist = 150 + rnd(i,2)*190, spin = (rnd(i,3)-.5)*540;
+    const bx = hx + Math.cos(a)*dist, by = hy + Math.sin(a)*dist;
+    // 2. swirl: a quarter turn around the centre on the way home
+    const a2 = a + Math.PI*0.55, d2 = dist*0.45, sx = hx + Math.cos(a2)*d2, sy = hy + Math.sin(a2)*d2;
+    const t0 = 0, burst = 380*k, home = (560 + land*55)*k; land++;
+    A(d, [{transform:`translate(${hx}px,${hy}px) scale(.2) rotate(0deg)`, opacity:0},
+          {transform:`translate(${bx}px,${by}px) scale(.75) rotate(${spin}deg)`, opacity:1}], {duration:burst, delay:t0+rnd(i,4)*80*k, easing:'cubic-bezier(.15,.9,.3,1)'});
+    A(d, [{transform:`translate(${bx}px,${by}px) scale(.75) rotate(${spin}deg)`},
+          {transform:`translate(${sx}px,${sy}px) scale(.9) rotate(${spin/3}deg)`, offset:.55},
+          {transform: q === b ? pose(STAND) : `rotate(${q.r}deg) scale(1.14)`, offset:.86},
+          {transform: q === b ? pose(STAND) : `rotate(${q.r}deg) scale(1)`}], {duration:620*k, delay:home - 620*k + 420*k, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
+  });
+  // 3. the tidy moment: the logo holds with the last block standing on its corner in the slot,
+  //    then it slowly tips over in place, falls flat and snaps in. It never leaves its spot.
+  const big = tiles.find(t => t.q === b).d, T3 = 3300*m, FALL = 1500*m;
+  const fall = []; for(let i=0;i<=30;i++){ const t = i/30; fall.push({transform:pose(STAND*(1 - t*t*t)), offset:t}); }
+  A(big, fall, {duration:FALL, delay:T3, easing:'linear', fill:'forwards'});
+  const SNAP = T3 + FALL;
+  A(big, [{transform:pose(0)},{transform:pose(0)+' scale(1.05,.95)', offset:.35},{transform:pose(0)}], {duration:260*m, delay:SNAP, easing:'ease-out', fill:'forwards'});
+  const ring = document.createElement('div'); ring.style.cssText = `position:absolute;left:${(c.x-c.s/2)*U}px;top:${(c.y-c.s/2)*U}px;width:${c.s*U}px;height:${c.s*U}px;border:3px solid #FFF7EE;border-radius:22%;opacity:0`;
+  mark.appendChild(ring);
+  A(ring, [{transform:'scale(1)', opacity:.9},{transform:'scale(3.2)', opacity:0}], {duration:700*m, delay:SNAP, fill:'forwards'});
+  A(mark, [{transform:'scale(1)'},{transform:'scale(1.06)', offset:.4},{transform:'scale(1)'}], {duration:340*m, delay:SNAP, fill:'none'});
+  // 4. the name types itself in
+  [...word.children].forEach((ch,j) => A(ch, [{opacity:0, transform:'translateY(10px)'},{opacity:1, transform:'none'}], {duration:300*m, delay:SNAP+250*m+j*60*m, fill:'forwards'}));
+  // 5. zoom through the centre tile: cream fills the screen, the app is underneath
+  const Z = SNAP + 1400*m;
+  mark.style.transformOrigin = `${647*U}px ${512*U}px`;
+  A(mark, [{transform:'scale(1)'},{transform:'scale(34)'}], {duration:520*m, delay:Z, easing:'cubic-bezier(.6,0,.85,.4)', fill:'forwards'});
+  A(word, [{opacity:1},{opacity:0}], {duration:150*m, delay:Z, fill:'forwards'});
+  A(sp, [{opacity:1},{opacity:0}], {duration:220*m, delay:Z+450*m, easing:'linear', fill:'forwards'});
+  timers.push(setTimeout(() => { sp.style.display = 'none'; }, Z+700*m));
+}
+document.getElementById('screen').addEventListener('click', () => { // tap to skip
+  if(document.getElementById('splash').style.display === 'none') return play(1);
+  stop(); document.getElementById('splash').style.display = 'none'; });
+play(1);
+</script>
+</body>
+</html>
