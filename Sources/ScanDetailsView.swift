@@ -14,7 +14,7 @@ struct ScanDetailsView: View {
                 if isDemo { Label("Sample data — not your photo library", systemImage: "testtube.2") }
                 LabeledContent("Checked", value: snapshot.date.formatted())
                 if snapshot.limitedAccess {
-                    Text("Only the photos you selected for TidyAway are included.").foregroundStyle(Brand.caution)
+                    Text("Only the photos you shared with TidyAway.").foregroundStyle(Brand.caution)
                 }
                 LabeledContent("Items checked", value: snapshot.assets.count.formatted())
                 LabeledContent("Read in full on this \(Device.name)", value: snapshot.verifiedCount.formatted())
@@ -22,7 +22,7 @@ struct ScanDetailsView: View {
                 LabeledContent("Exact duplicate groups", value: snapshot.groups.count.formatted())
                 LabeledContent("Extra copies (estimate)", value: snapshot.candidateBytes.fileSize)
             } footer: {
-                Text("Duplicates can only be confirmed for items read in full. Sizes are estimates, not guaranteed space.")
+                ShortLine(text: "Estimates, not promises.", info: "Duplicates can only be confirmed for items read in full. Sizes are estimates, not guaranteed space.")
             }
             Section {
                 NavigationLink {

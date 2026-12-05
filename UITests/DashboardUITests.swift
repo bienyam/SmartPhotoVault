@@ -220,7 +220,7 @@ final class DashboardUITests: XCTestCase {
         let app = launchWithSamples()
         app.tabBars.buttons["Memories"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["memories-home"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Where a memory lives, at a glance"].exists)
+        XCTAssertTrue(app.staticTexts["Where it lives"].exists)
         XCTAssertTrue(openFirstYear(in: app), "A year page opens.")
         keepScreenshot(of: app, named: "Memories year")
     }
@@ -549,7 +549,7 @@ final class DashboardUITests: XCTestCase {
         app.tabBars.buttons["More"].tap()
         let tips = app.buttons["more-tips"]
         reveal(tips, in: app)
-        XCTAssertTrue(tips.label.contains("This week:"), "The row previews one tip. \(tips.label)")
+        XCTAssertTrue(tips.label.contains("Tips"), "The row previews one tip. \(tips.label)")
         tips.tap()
         XCTAssertTrue(app.navigationBars["Tips"].waitForExistence(timeout: 5))
         let rows = [("guide-messages", "Messages attachments"), ("more-explainer", "Where your storage goes"),
@@ -1012,7 +1012,7 @@ final class DashboardUITests: XCTestCase {
 
         let app = launchWithSamples()
         XCTAssertTrue(app.staticTexts["hero-bytes"].waitForExistence(timeout: 5), "One number leads the page.")
-        XCTAssertTrue(app.staticTexts["hero-room"].label.hasPrefix("room for about"))
+        XCTAssertTrue(app.staticTexts["hero-room"].label.hasPrefix("That's ~"))
         keepScreenshot(of: app, named: "Landing results")
         // D2: six tiles, each with its name, count and size.
         for (id, name) in ["row-duplicates": "Duplicates", "row-lookalikes": "Look-alikes", "row-screenshots": "Screenshots",
@@ -1136,7 +1136,7 @@ final class DashboardUITests: XCTestCase {
         reveal(row, in: app)
         XCTAssertTrue(row.label.contains("Smart clean"), row.label)
         XCTAssertTrue(row.label.contains("Pro"), "Smart picks are Pro. \(row.label)")
-        row.tap()
+        tapAwayFromInfo(row)
         XCTAssertTrue(app.navigationBars["Smart clean"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["smart-screenshots"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["pinned-clear"].firstMatch.exists, "The number stays pinned.")
@@ -1422,8 +1422,14 @@ final class DashboardUITests: XCTestCase {
     private func openSmartClean(_ app: XCUIApplication) {
         let row = app.buttons["smart-clean"]
         reveal(row, in: app)
-        row.tap()
+        tapAwayFromInfo(row)
         XCTAssertTrue(app.navigationBars["Smart clean"].waitForExistence(timeout: 5))
+    }
+
+    /// A row with an (i) in its detail line (short-copy rule, 2026-12-05): a tap in the middle can land on
+    /// the (i) and open its popover, so tap the row's leading edge, where a person taps to open it.
+    private func tapAwayFromInfo(_ row: XCUIElement) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
     }
 
     private func reveal(_ query: XCUIElement, in app: XCUIApplication) {

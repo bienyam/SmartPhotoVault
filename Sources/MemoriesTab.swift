@@ -336,7 +336,7 @@ struct MemoriesTabView: View {
                     Label(count == 1 ? "1 new suggestion" : "\(count) new suggestions", systemImage: "sparkle")
                         .font(.caption.weight(.bold)).foregroundStyle(Brand.primary)
                     Text(MilestoneReview.heading(first)).font(.callout.weight(.semibold)).foregroundStyle(Brand.ink)
-                    Text("Keep it as a milestone? You decide.").font(.footnote).foregroundStyle(Brand.muted)
+                    Text("Milestone? You decide.").font(.footnote).foregroundStyle(Brand.muted)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -359,8 +359,9 @@ struct MemoriesTabView: View {
                     .font(.largeTitle.weight(.bold))
                     .foregroundStyle(Brand.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text("Your family's photos, in their place.")
-                    .font(.subheadline).foregroundStyle(Brand.muted)
+                ShortLine(text: "Every kid, every year, in place.",
+                          info: "Your family's photos sorted by child, year, trip and milestone, on this \(Device.name). Save a whole year to your drive in folders you can read.",
+                          font: .subheadline)
                 if insights.running && insights.total > 0 && !demo {
                     Text(insights.resting ? "Getting to know your photos · resting while the \(Device.name) is warm or saving power"
                                           : "Getting to know your photos · \(insights.done.formatted()) of \(insights.total.formatted())")
@@ -388,7 +389,7 @@ struct MemoriesTabView: View {
 
     private var childrenSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            section("Your children")
+            section("Your kids")
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 12) {
                     ForEach(memories.children) { summary in
@@ -411,7 +412,7 @@ struct MemoriesTabView: View {
                 .foregroundStyle(Brand.primary)
                 .frame(width: 48, height: 48)
                 .background(Brand.surface, in: Circle())
-            Text("Add a child").font(.headline).foregroundStyle(Brand.ink)
+            Text("Add").font(.headline).foregroundStyle(Brand.ink)
             if !memories.children.isEmpty && !pro.allows(.moreChildren) {
                 VStack(spacing: 4) {
                     Text("A second child is part of").font(.caption).foregroundStyle(Brand.muted)
@@ -497,9 +498,9 @@ struct MemoriesTabView: View {
                     Text("is safely saved to your drive and could leave this \(Device.name). Your protected best always stay.")
                         .font(.footnote).foregroundStyle(Brand.muted)
                 } else {
-                    Text("All tidy").font(.title3.weight(.bold)).foregroundStyle(Brand.ink)
-                    Text("Nothing else is waiting to leave this \(Device.name) right now. Save something to your drive first, then it can make room.")
-                        .font(.footnote).foregroundStyle(Brand.muted)
+                    Text("All tidy ✨").font(.title3.weight(.bold)).foregroundStyle(Brand.ink)
+                    ShortLine(text: "Nothing to move yet.",
+                              info: "Only saved things can leave this \(Device.name). Save something to your drive first, then Make room can clear it.")
                 }
                 if let storage = Storage.read() {
                     GeometryReader { bar in
@@ -582,7 +583,7 @@ struct MemoriesTabView: View {
         var scopes = [MemorySaveScope(id: "child-year", symbol: "calendar", title: "This year", detail: "\(entry.name)'s \(String(entry.year))",
                                       photoIDs: entry.photoIDs)]
         if let child = memories.children.first(where: { $0.child.id == entry.childID }) {
-            scopes.append(MemorySaveScope(id: "child", symbol: "person", title: "\(entry.name), every year", detail: "Every year",
+            scopes.append(MemorySaveScope(id: "child", symbol: "person", title: "\(entry.name), every year", detail: "",
                                           photoIDs: Array(child.photoIDs)))
         }
         return scopes

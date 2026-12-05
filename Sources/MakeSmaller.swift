@@ -260,8 +260,12 @@ struct MakeSmallerView: View {
     var body: some View {
         List {
             Section {
-                Text("A smaller copy of each video stays on this \(Device.name) and in Photos. The full-size original is already in your archive, so you can get it back any time.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Big videos, small phone.").font(.headline)
+                    ShortLine(text: "Original stays in your archive.",
+                              info: "A smaller copy of each video stays on this \(Device.name) and in Photos. The full-size original is already in your archive, so you can get it back any time.",
+                              font: .subheadline, color: .secondary)
+                }
                 if notArchived > 0 {
                     Text("\(notArchived.formatted()) more large \(notArchived == 1 ? "video isn't" : "videos aren't") archived yet. Archive them first to make them smaller.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -333,7 +337,12 @@ struct MakeSmallerView: View {
                         .accessibilityIdentifier("smaller-start")
                 }
             } else if unlocked, waiting.isEmpty {
-                Section { Text("No archived videos of 100 MB or more to make smaller.").foregroundStyle(.secondary) }
+                Section {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("No big archived videos yet.").font(.headline)
+                        InfoDot(text: "Videos of 100 MB or more show here once they are copied to your archive.")
+                    }
+                }
             }
         }
         .navigationTitle("Make smaller")

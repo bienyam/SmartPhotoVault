@@ -70,6 +70,8 @@ struct MemoryInfoCard: View {
     let title: String
     let text: String
     var green = false
+    /// With a detail, `text` is the short line and this sits behind its (i).
+    var info: String? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -80,10 +82,14 @@ struct MemoryInfoCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.callout.weight(.bold)).foregroundStyle(Brand.ink)
-                Text(text).font(.footnote).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
+                if let info {
+                    ShortLine(text: text, info: info)
+                } else {
+                    Text(text).font(.footnote).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: info == nil ? .combine : .contain)
     }
 }
 

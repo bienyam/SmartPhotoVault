@@ -13,8 +13,7 @@ struct ArchivedOnPhoneView: View {
     var body: some View {
         List {
             Section {
-                Text("These photos are still on this \(Device.name) and already have a verified copy. Before anything is deleted, TidyAway checks every copy again and brings one back to test it. Then you sign off and Apple asks to confirm.")
-                    .font(.subheadline).foregroundStyle(ArchiveStyle.muted)
+                ShortLine(text: "Copy checked again first.", info: "These photos are still on this \(Device.name) and already have a verified copy. Before anything is deleted, TidyAway checks every copy again and brings one back to test it. Then you sign off and Apple asks to confirm.", font: .subheadline, color: ArchiveStyle.muted)
             }
             Section("Archived to") {
                 ForEach(places) { place in
@@ -98,11 +97,12 @@ struct BestShotsView: View {
     var body: some View {
         List {
             Section {
-                Text("In each set, ★ marks the photo that stays and why. Tap another photo to keep it instead. Favorites and edited photos always stay.")
-                    .font(.subheadline).foregroundStyle(ArchiveStyle.muted)
+                ShortLine(text: "★ stays. Tap another to swap.",
+                          info: "In each set, ★ marks the photo that stays and why. Tap another photo to keep it instead. Favorites and edited photos always stay.",
+                          font: .subheadline, color: ArchiveStyle.muted)
                 if scored < sets.count {
                     ProgressView(value: Double(scored), total: Double(max(sets.count, 1))) {
-                        Text("Looking at faces on this \(Device.name): \(scored) of \(sets.count) sets")
+                        Text("Checking faces: \(scored) of \(sets.count)")
                     }
                     .accessibilityIdentifier("best-progress")
                 }
@@ -209,8 +209,9 @@ struct ScreenshotGroupsView: View {
     var body: some View {
         List {
             Section {
-                Text("Read on this \(Device.name). The words are never kept, logged or sent; only the group is remembered.")
-                    .font(.subheadline).foregroundStyle(ArchiveStyle.muted)
+                ShortLine(text: "Read here. Never kept.",
+                          info: "Read on this \(Device.name). The words are never kept, logged or sent; only the group is remembered.",
+                          font: .subheadline, color: ArchiveStyle.muted)
                 if sorter.running {
                     ProgressView(value: Double(sorter.done), total: Double(max(sorter.total, 1))) {
                         Text("Reading screenshots: \(sorter.done.formatted()) of \(sorter.total.formatted())")

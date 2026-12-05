@@ -116,7 +116,7 @@ struct MoreView: View {
                         card {
                             NavigationLink { TipsView() } label: {
                                 MoreRowLabel(title: "Tips", icon: "lightbulb",
-                                             subtitle: "This week: \(Tip.ofTheWeek().title)")
+                                             subtitle: Tip.ofTheWeek().title)
                             }
                             .moreRow("more-tips")
                         }
@@ -184,7 +184,7 @@ struct MoreView: View {
                 .accessibilityLabel(pro.looksUnlocked ? "Your plan: Pro" : "Your plan: Free")
             Text("TidyAway Pro").font(.title2.weight(.heavy)).foregroundStyle(Brand.onNavy)
                 .accessibilityAddTraits(.isHeader)
-            Text(pro.looksUnlocked ? "Thank you. Everything is unlocked."
+            Text(pro.looksUnlocked ? "All unlocked. Thank you!"
                  : "Monthly, yearly, or once for life. Your choice.")
                 .font(.subheadline).foregroundStyle(Brand.onNavy.opacity(0.82))
                 .fixedSize(horizontal: false, vertical: true)
@@ -207,7 +207,7 @@ struct MoreView: View {
                     Task { await pro.restore() }
                 } label: {
                     HStack(spacing: 8) {
-                        Text("Restore Purchases").font(.headline).foregroundStyle(Brand.onNavy)
+                        Text("Restore").font(.headline).foregroundStyle(Brand.onNavy)
                         if pro.busy { ProgressView().tint(Brand.onNavy) }
                     }
                     .frame(minHeight: 46)
@@ -215,6 +215,7 @@ struct MoreView: View {
                 }
                 .buttonStyle(PressableStyle())
                 .disabled(pro.busy)
+                .accessibilityLabel("Restore Purchases")
                 .accessibilityIdentifier("more-restore")
             }
             .padding(.top, 8)

@@ -135,16 +135,14 @@ extension View {
 struct MemoryStatusLegend: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Where a memory lives, at a glance")
-                .font(.footnote.weight(.semibold)).foregroundStyle(Brand.muted)
+            ShortLine(text: "Where it lives",
+                      info: "On phone: only on this \(Device.name). Saved: a checked copy is on your drive, with a small preview here. Both: on your phone and saved.",
+                      font: .footnote.weight(.semibold))
             HStack(spacing: 8) {
                 MemoryStatusChip(status: .onPhone)
                 MemoryStatusChip(status: .saved)
                 MemoryStatusChip(status: .onPhoneAndSaved)
             }
-            Text("On phone: only on this \(Device.name). Saved: a checked copy is on your own drive, with a small preview here. Both: on your phone and saved.")
-                .font(.footnote).foregroundStyle(Brand.muted)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityIdentifier("memory-legend")
     }

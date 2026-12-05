@@ -244,7 +244,7 @@ struct MemoryChildPage: View {
                     Button {
                         saving = [MemorySaveScope(id: "child-year", symbol: "calendar", title: "This year",
                                                   detail: "\(child.name)'s \(String(year))", photoIDs: items.map(\.id)),
-                                  MemorySaveScope(id: "child", symbol: "person", title: "\(child.name), every year", detail: "Every year",
+                                  MemorySaveScope(id: "child", symbol: "person", title: "\(child.name), every year", detail: "",
                                                   photoIDs: Array(summary.photoIDs))]
                     } label: {
                         Label("Save to my drive", systemImage: "arrow.up")

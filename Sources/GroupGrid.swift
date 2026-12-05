@@ -13,6 +13,8 @@ enum GroupGrid {
 struct GroupSummaryLine: View {
     let text: String
     var note: String? = nil
+    /// The detail behind the note's (i) (short-copy rule, owner 2026-12-05).
+    var info: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -20,7 +22,10 @@ struct GroupSummaryLine: View {
                 .font(.headline).monospacedDigit()
                 .foregroundStyle(Brand.ink)
                 .accessibilityIdentifier("group-summary")
-            if let note {
+            if let note, let info {
+                ShortLine(text: note, info: info)
+                    .accessibilityIdentifier("group-note")
+            } else if let note {
                 Text(note).font(.footnote).foregroundStyle(Brand.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("group-note")
@@ -208,7 +213,7 @@ struct SwipeReviewView: View {
                     } else {
                         VStack(spacing: 10) {
                             Image(systemName: "checkmark.circle.fill").font(.system(size: 54)).foregroundStyle(Brand.safe)
-                            Text("Tap Done to take your picks back to the list.")
+                            Text("Tap Done to keep your picks.")
                                 .font(.subheadline).foregroundStyle(Brand.muted)
                                 .multilineTextAlignment(.center)
                         }
@@ -249,8 +254,7 @@ struct SwipeReviewView: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("swipe-undo")
                 }
-                Text("Swiping only marks. Nothing is deleted until you sign off and Apple confirms.")
-                    .font(.footnote).foregroundStyle(Brand.muted)
+                ShortLine(text: "Swipes only mark.", info: "Swiping only marks. Nothing is deleted until you sign off and Apple confirms.")
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }

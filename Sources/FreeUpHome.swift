@@ -397,8 +397,7 @@ struct ScoreInfoSheet: View {
 
     private var worked: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("It measures one thing: how much of this \(Device.name) is free. Nothing else goes into it.")
-                .foregroundStyle(Brand.ink)
+            ShortLine(text: "One thing only: free space.", info: "It measures one thing: how much of this \(Device.name) is free. Nothing else goes into it.", font: .body, color: Brand.ink)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 4) {
                 Text("Score = free space ÷ total space × 4").font(.headline).foregroundStyle(Brand.ink)
@@ -447,7 +446,7 @@ struct ScoreInfoSheet: View {
             }
             line(Brand.storageFree, "Free", split.free.fileSize, workedOut: false, hollow: true)
             Text(photos == nil
-                 ? "Check your photos to see how much of the used space is photos and videos."
+                 ? "Check your photos to split this."
                  : "iOS doesn't share how the rest is split, so the middle figure is worked out by subtraction: \(storage.total.fileSize) less free space and photos & videos. The stripes mark it.")
                 .font(.footnote)
                 .foregroundStyle(Brand.muted)
@@ -474,8 +473,7 @@ struct ScoreInfoSheet: View {
     }
 
     private var isNot: some View {
-        Text("It is not a measure of speed, battery or the health of your \(Device.name). Free space comes from iOS.")
-            .font(.subheadline).foregroundStyle(Brand.ink)
+        ShortLine(text: "Not speed. Not battery. Just space.", info: "It is not a measure of speed, battery or the health of your \(Device.name). Free space comes from iOS.", font: .subheadline, color: Brand.ink)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -601,6 +599,8 @@ struct TidyRow: Identifiable {
     /// Space on this iPhone the row could give back, for the shelf's total.
     let bytes: Int64
     var chip: String? = nil
+    /// The detail behind the row's (i), when its line is a short one (less-text rule).
+    var info: String? = nil
     /// Nil means free for everyone.
     var feature: ProFeature? = nil
     /// What the feature does, for the Pro sheet. Follows the row's name in bold.
@@ -703,8 +703,11 @@ struct TidyRowLabel: View {
                 HStack(spacing: 6) { titleParts }
                 VStack(alignment: .leading, spacing: 3) { titleParts }
             }
-            Text(row.detail).font(.footnote).foregroundStyle(Brand.muted)
-                .multilineTextAlignment(.leading)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(row.detail).font(.footnote).foregroundStyle(Brand.muted)
+                    .multilineTextAlignment(.leading)
+                if let info = row.info { InfoDot(text: info) }
+            }
         }
     }
 
@@ -863,8 +866,8 @@ struct EarlySupporterNote: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Thanks for being here early").font(.headline).foregroundStyle(Brand.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("Smart picks are now part of TidyAway Pro. You had them in 1.0, so they stay free for you.")
-                .font(.subheadline).foregroundStyle(Brand.muted)
+            ShortLine(text: "Smart picks stay free for you.",
+                      info: "Smart picks are now part of TidyAway Pro. You had them in 1.0, so they stay free for you.", font: .subheadline)
                 .fixedSize(horizontal: false, vertical: true)
             Button("OK", action: dismiss)
                 .font(.subheadline.weight(.bold))

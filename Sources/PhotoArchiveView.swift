@@ -411,7 +411,7 @@ struct PhotoArchiveView: View {
     /// Say how much space is needed; get one pick that reaches it.
     @ViewBuilder
     private var goalPicker: some View {
-        heading("How much space do you need?")
+        heading("How much room?")
         HStack(spacing: 8) {
             ForEach(SmartGrouper.goals, id: \.self) { value in
                 let on = goal == value
@@ -430,8 +430,9 @@ struct PhotoArchiveView: View {
         if let pick = picks[goal] {
             groupButton(pick, tall: true)
             if pick.bytes < goal * 1_000_000_000 {
-                Text("That's everything TidyAway would pick. Favorites, recent photos and your albums are left out.")
-                    .font(.footnote).foregroundStyle(ArchiveStyle.muted)
+                ShortLine(text: "Favorites stay put.",
+                          info: "That's everything TidyAway would pick. Favorites, recent photos and your albums are left out.",
+                          color: ArchiveStyle.muted)
             }
         } else if !findingGroups {
             Text("Nothing to pick. Favorites, recent photos and your albums are left out.")
@@ -481,7 +482,7 @@ struct PhotoArchiveView: View {
             if groupsOpen { path.append(ArchiveRoute.group(group.id)) } else { askPro(.archiveGroups) }
         } label: {
             ArchiveCard(title: group.title,
-                        detail: "\(group.records.count.formatted()) \(group.records.count == 1 ? "item" : "items")\(group.kind == .pick ? "" : " · \(group.bytes.fileSize)")\(group.when.map { "\n\($0)" } ?? "")",
+                        detail: group.kind == .sameShots ? "\(group.bytes.fileSize) · \(group.when ?? "best stays")" : "\(group.records.count.formatted()) \(group.records.count == 1 ? "item" : "items")\(group.kind == .pick ? "" : " · \(group.bytes.fileSize)")\(group.when.map { "\n\($0)" } ?? "")",
                         coverID: group.records.first?.id, tall: tall)
         }
         .buttonStyle(.plain)
@@ -522,8 +523,9 @@ struct PhotoArchiveView: View {
                 .accessibilityLabel("Pick files myself")
         }
         if photoAccess == .denied || photoAccess == .restricted {
-            Text("Allow Photos access in Settings to pick originals, or choose an item from Files.")
-                .font(.footnote).foregroundStyle(ArchiveStyle.muted)
+            ShortLine(text: "Photos access is off.",
+                      info: "Allow Photos access in Settings to pick originals, or choose an item from Files.",
+                      color: ArchiveStyle.muted)
         }
         HStack(spacing: 2) {
             if let snapshot, !snapshot.includedCloudDownloads {
@@ -532,8 +534,8 @@ struct PhotoArchiveView: View {
                     .accessibilityIdentifier("archive-filter")
             }
             Spacer(minLength: 0)
-            Text("What can be archived").font(.footnote).foregroundStyle(ArchiveStyle.muted)
-            InfoButton(title: "What can be archived", text: Self.supported)
+            Text("What can go?").font(.footnote).foregroundStyle(ArchiveStyle.muted)
+            InfoButton(title: "What can go?", text: Self.supported)
         }
     }
 
@@ -541,7 +543,7 @@ struct PhotoArchiveView: View {
         if destinationKind == .google, google.email != nil { return "Copy to Google Drive" }
         if let service = toCloud { return "Copy to \(service.name)" }
         if let destination { return "Copy to \(destination.lastPathComponent)" }
-        return "Choose where to copy"
+        return "Where to?"
     }
 
     private var destinationDetail: String {
@@ -549,7 +551,7 @@ struct PhotoArchiveView: View {
         if let service = destinationKind?.cloud { return account(service).name ?? "Connect \(service.name)" }
         if let problem = folderCheck?.problem { return problem }
         if let free = folderCheck?.available { return "\(formattedBytes(free)) free" }
-        return destination == nil ? "A drive, a cloud, or your own server" : "Ready"
+        return destination == nil ? "Drive, cloud or server" : "Ready"
     }
 
     private var destinationChip: some View {

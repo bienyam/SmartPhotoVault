@@ -49,8 +49,9 @@ struct LiveStillsView: View {
                         Text("\(summary.readyCount.formatted()) · \(summary.readyBytes.fileSize)")
                             .font(.title2.bold()).monospacedDigit()
                             .accessibilityIdentifier("live-total")
-                        Text("Each Live Photo keeps a short video next to the photo. A still keeps the photo, with its date, place and albums, and drops the video.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        ShortLine(text: "Keep the photo. Drop the video.",
+                                  info: "Each Live Photo keeps a short video next to the photo. A still keeps the photo, with its date, place and albums, and drops the video.",
+                                  font: .subheadline, color: .secondary)
                     }
                     if ready.count > 1 { pickAllRow }
                 }
@@ -78,7 +79,7 @@ struct LiveStillsView: View {
                         .foregroundStyle(.secondary)
                 } else if !ready.isEmpty {
                     Section {
-                        Label("Tap a picture to choose it. Touch and hold to look at it.", systemImage: "hand.tap")
+                        Label("Tap to pick. Hold to look.", systemImage: "hand.tap")
                             .font(.footnote).foregroundStyle(.secondary)
                         LazyVGrid(columns: columns, spacing: 8) {
                             ForEach(ready) { tile($0) }
@@ -100,7 +101,7 @@ struct LiveStillsView: View {
                     } header: {
                         Text("Staying as they are")
                     } footer: {
-                        Text("Favorites and protected photos always stay. Live Photos in an iCloud Shared Library stay too, because deleting one removes it for everyone; check those yourself in Photos.")
+                        ShortLine(text: "Favorites and shared ones stay.", info: "Favorites and protected photos always stay. Live Photos in an iCloud Shared Library stay too, because deleting one removes it for everyone; check those yourself in Photos.")
                     }
                 }
             }

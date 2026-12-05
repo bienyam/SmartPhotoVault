@@ -350,21 +350,20 @@ struct DuplicatesListView: View {
     private var summary: String {
         let copies = extras.count
         let bytes = model.rescue?.duplicateBytes ?? 0
-        return "\(copies.formatted()) \(copies == 1 ? "copy" : "copies") · \(bytes.fileSize)"
+        return "\(copies.formatted()) extra \(copies == 1 ? "copy" : "copies") · \(bytes.fileSize)"
     }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
                 if groups.isEmpty {
-                    Text("No exact duplicates found among the photos and videos on this \(Device.name).")
-                        .foregroundStyle(.secondary)
+                    ShortLine(text: "No duplicates. Nice.", info: "No exact duplicates found among the photos and videos on this \(Device.name).", font: .body, color: .secondary)
                 } else {
-                    GroupSummaryLine(text: summary,
-                                     note: DuplicatePreselect.enabled
-                                        ? "Exact copies. One of each stays, locked; favorites are never picked. Every extra copy is ticked: untick any you want to keep."
-                                        : "Exact copies. One of each stays, locked; favorites are never picked.")
-                    PreviewHint(canSelect: true)
+                    GroupSummaryLine(text: summary, note: "One of each stays. Always.",
+                                     info: (DuplicatePreselect.enabled
+                                        ? "Exact copies only. One of each stays, locked; favorites are never picked. Every extra copy is ticked: untick any you want to keep."
+                                        : "Exact copies only. One of each stays, locked; favorites are never picked.")
+                                        + " Tap a picture to look at it, tap the circle to choose it, touch and hold for a quick look.")
                 }
                 ForEach(groups) { group in
                     let plan = DuplicateRemovalPlan(group: group)
@@ -457,13 +456,16 @@ struct PreviewHint: View {
     let canSelect: Bool
 
     var body: some View {
-        Label(canSelect
-              ? "Tap a picture to look at it. Tap the circle to choose it. Touch and hold for a quick look."
-              : "Tap a picture to look at it. Touch and hold for a quick look.",
-              systemImage: "hand.tap")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .accessibilityIdentifier("preview-hint")
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Label(canSelect ? "Tap to look. Circle to pick." : "Tap to look. Hold to peek.", systemImage: "hand.tap")
+            InfoDot(text: canSelect
+                    ? "Tap a picture to look at it. Tap the circle to choose it. Touch and hold for a quick look."
+                    : "Tap a picture to look at it. Touch and hold for a quick look.")
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("preview-hint")
     }
 }
 

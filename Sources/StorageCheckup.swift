@@ -11,6 +11,14 @@ struct CheckupStep: Identifiable, Equatable {
     let path: String
     let actions: [String]
     let caution: String
+    /// The one short line on the open card; the caution and the steps sit behind its (i).
+    var short: String = ""
+
+    /// Everything behind the (i): the caution first, then the numbered steps, without the bold marks.
+    var info: String {
+        let numbered = actions.enumerated().map { "\($0.offset + 1). \($0.element.replacingOccurrences(of: "**", with: ""))" }
+        return ([caution] + numbered).joined(separator: "\n")
+    }
 }
 
 enum Checkup {
@@ -26,54 +34,61 @@ enum Checkup {
 
     static let steps: [CheckupStep] = [
         CheckupStep(
-            id: "update", title: "Install the waiting iOS update", subtitle: "Settings › General › Software Update",
+            id: "update", title: "Finish that iOS update", subtitle: "Settings › General › Software Update",
             path: "Settings › General › Software Update",
             actions: ["Open **Settings** and tap **General**.",
                       "Tap **Software Update**.",
                       "If an update has downloaded, tap **Install Now** or **Update Tonight**."],
-            caution: "A downloaded update can hold several GB until it is installed. If nothing is waiting, skip this step."),
+            caution: "A downloaded update can hold several GB until it is installed. If nothing is waiting, skip this step.",
+            short: "It can hog several GB."),
         CheckupStep(
-            id: "whatsapp", title: "WhatsApp: Manage storage", subtitle: "Done in WhatsApp",
+            id: "whatsapp", title: "WhatsApp: clear big chats", subtitle: "Done in WhatsApp",
             path: "WhatsApp › Settings › Storage and Data › Manage Storage",
             actions: ["Open **WhatsApp** and tap **Settings**.",
                       "Tap **Storage and Data**, then **Manage Storage**.",
                       "Open a large chat, select what to remove, then tap the Trash."],
-            caution: "WhatsApp deletes these for good. TidyAway can't see or undo this. If you don't use WhatsApp, skip this step."),
+            caution: "WhatsApp deletes these for good. TidyAway can't see or undo this. If you don't use WhatsApp, skip this step.",
+            short: "Gone for good. Pick with care."),
         CheckupStep(
             id: "recently-deleted", title: "Empty Recently Deleted", subtitle: "Done in Photos",
             path: "Photos › Collections › Utilities › Recently Deleted",
             actions: ["Open **Photos** and tap **Collections**. (On iOS 17, tap **Albums**.)",
                       "Swipe up to **Utilities** and tap **Recently Deleted**.",
                       "Look through it. Then tap **Select**, the **•••** button and **Delete All**."],
-            caution: "This can't be undone. With iCloud Photos it empties on all your devices. Look through it first."),
+            caution: "This can't be undone. With iCloud Photos it empties on all your devices. Look through it first.",
+            short: "Can't be undone. Look first."),
         CheckupStep(
-            id: "messages", title: "Review big attachments in Messages", subtitle: "One-time review",
+            id: "messages", title: "Big Messages attachments", subtitle: "One-time review",
             path: "Settings › General › \(Device.name) Storage › Messages",
             actions: ["Open **Settings** and search “\(Device.name) Storage”.",
                       "Tap **Messages**, then **Videos** or **Photos**.",
                       "Tap **Edit**, pick what to remove, then tap the Trash."],
-            caution: "Deleted attachments are gone for good. TidyAway can't see or undo this."),
+            caution: "Deleted attachments are gone for good. TidyAway can't see or undo this.",
+            short: "Gone for good. Pick with care."),
         CheckupStep(
             id: "offload", title: "Offload apps you rarely open", subtitle: "Keeps their documents and data",
             path: "Settings › General › \(Device.name) Storage",
             actions: ["Open **Settings**, tap **General**, then **\(Device.name) Storage**.",
                       "Apps are listed largest first. Tap one you rarely open.",
                       "Tap **Offload App**. Its icon stays; tap it later to get the app back."],
-            caution: "Offload App keeps the app's documents and data. Delete App removes them too."),
+            caution: "Offload App keeps the app's documents and data. Delete App removes them too.",
+            short: "Docs and data stay."),
         CheckupStep(
             id: "downloads", title: "Clear podcast and music downloads", subtitle: "In Podcasts and Music",
             path: "Podcasts › Library › Downloaded",
             actions: ["Open **Podcasts**, tap **Library**, then **Downloaded**.",
                       "Tap the **•••** button and choose **Remove All Downloads**.",
                       "For music, open **\(appsPath) › Music** and turn on **Optimize Storage**."],
-            caution: "Shows and songs stay in your library and can be downloaded again."),
+            caution: "Shows and songs stay in your library and can be downloaded again.",
+            short: "Stays in your library."),
         CheckupStep(
             id: "safari", title: "Clear Safari website data", subtitle: "\(appsPath) › Safari",
             path: "\(appsPath) › Safari › Clear History and Website Data",
             actions: [safariFirst,
                       "Tap **Clear History and Website Data**.",
                       "Choose a time range and confirm."],
-            caution: "This signs you out of websites and clears your browsing history.")
+            caution: "This signs you out of websites and clears your browsing history.",
+            short: "Signs you out of sites.")
     ]
 }
 
@@ -332,9 +347,9 @@ struct StorageCheckupView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("checkup-gained")
         } else {
-            Text("Do a step, come back, and tap “I've done this”. TidyAway measures free space before and after.")
-                .font(.subheadline).foregroundStyle(Brand.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            ShortLine(text: "Do it, come back, we measure.",
+                      info: "Do a step, come back and tap “Done · measure”. TidyAway measures free space before and after.",
+                      font: .subheadline)
         }
     }
 
@@ -420,7 +435,6 @@ struct StorageCheckupView: View {
                     Text(step.title).font(.headline).foregroundStyle(Brand.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Step \(number) of \(steps.count)").font(.footnote).foregroundStyle(Brand.muted)
                 }
             }
             Text(step.path)
@@ -431,23 +445,7 @@ struct StorageCheckupView: View {
                 .background(Brand.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityLabel("Where to go: \(step.path)")
                 .accessibilityIdentifier("checkup-path")
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(Array(step.actions.enumerated()), id: \.offset) { index, action in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(index + 1).").monospacedDigit().foregroundStyle(Brand.muted)
-                        Text(LocalizedStringKey(action)).foregroundStyle(Brand.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.body)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            Text(step.caution)
-                .font(.subheadline)
-                .foregroundStyle(Brand.chipText)
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Brand.chipBack, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            ShortLine(text: step.short, info: step.info, font: .subheadline, color: Brand.chipText)
                 .accessibilityIdentifier("checkup-caution")
             if step.id == "recently-deleted" {
                 Button("See the steps with pictures") { showRecentlyDeleted = true }
@@ -464,7 +462,7 @@ struct StorageCheckupView: View {
                     .accessibilityIdentifier("checkup-result")
             }
             HStack(spacing: 12) {
-                Button(progress.isDone(step) ? "Measure again" : "I've done this · measure") { measure(step) }
+                Button(progress.isDone(step) ? "Measure again" : "Done · measure") { measure(step) }
                     .buttonStyle(ArchiveButtonStyle())
                     .accessibilityIdentifier("checkup-measure")
                 Button(progress.isDone(step) ? "Close" : "Skip") { skip(step) }

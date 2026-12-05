@@ -132,8 +132,7 @@ struct LargeFilesView: View {
     var body: some View {
         List {
             Section {
-                Text("Find the biggest files in a folder you choose in Files: iCloud Drive, On My \(Device.name), Downloads or a drive. TidyAway reads sizes only, never what's inside.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                ShortLine(text: "Biggest files, any folder.", info: "Find the biggest files in a folder you choose in Files: iCloud Drive, On My \(Device.name), Downloads or a drive. TidyAway reads sizes only, never what's inside.", font: .subheadline, color: .secondary)
                 Button(folder == nil ? "Choose a folder" : "Choose another folder") { picking = true }
                     .font(.headline)
                     .disabled(scanning || working)
@@ -174,7 +173,7 @@ struct LargeFilesView: View {
                     } header: {
                         Text("10 MB or more, biggest first")
                     } footer: {
-                        if scan.more { Text("Showing the biggest \(LargeFileScan.listed). Choose a smaller folder to see the rest.") }
+                        if scan.more { Text("Top \(LargeFileScan.listed) shown. Pick a smaller folder for more.") }
                     }
                 }
             }
@@ -284,7 +283,7 @@ struct LargeFilesView: View {
             } onCancel: { gate.close() }
             scan = found
             scanning = false
-            if Task.isCancelled, !keepMessage { message = "Stopped. These are the biggest files found so far." }
+            if Task.isCancelled, !keepMessage { message = "Stopped. Biggest so far." }
         }
     }
 
