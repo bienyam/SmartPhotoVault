@@ -1137,7 +1137,7 @@ final class DashboardUITests: XCTestCase {
         reveal(row, in: app)
         XCTAssertTrue(row.label.contains("Smart clean"), row.label)
         XCTAssertTrue(row.label.contains("Pro"), "Smart picks are Pro. \(row.label)")
-        row.tap()
+        tapAwayFromInfo(row)
         XCTAssertTrue(app.navigationBars["Smart clean"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["smart-screenshots"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["pinned-clear"].firstMatch.exists, "The number stays pinned.")
@@ -1423,8 +1423,14 @@ final class DashboardUITests: XCTestCase {
     private func openSmartClean(_ app: XCUIApplication) {
         let row = app.buttons["smart-clean"]
         reveal(row, in: app)
-        row.tap()
+        tapAwayFromInfo(row)
         XCTAssertTrue(app.navigationBars["Smart clean"].waitForExistence(timeout: 5))
+    }
+
+    /// A row with an (i) in its detail line (short-copy rule, 2026-12-05): a tap in the middle can land on
+    /// the (i) and open its popover, so tap the row's leading edge, where a person taps to open it.
+    private func tapAwayFromInfo(_ row: XCUIElement) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
     }
 
     private func reveal(_ query: XCUIElement, in app: XCUIApplication) {
