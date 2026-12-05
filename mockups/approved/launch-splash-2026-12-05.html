@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TidyAway launch splash v3: the last block snaps straight in (mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{--t:#C8501F;--bg:#FFF7EE;--ink:#1B1F3B;--muted:#4A4F63}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#EDE3D8;color:var(--ink);display:flex;gap:36px;justify-content:center;align-items:flex-start;padding:28px 20px;min-height:100vh}
+  .notes{max-width:350px;font-size:14px;line-height:1.5;color:var(--muted)}
+  .notes h1{font-size:20px;color:var(--ink);margin-bottom:8px}
+  .notes h2{font-size:14px;color:var(--ink);margin:14px 0 4px}
+  .notes li{margin-left:18px;margin-bottom:4px}
+  .notes button{margin-top:10px;margin-right:6px;padding:8px 14px;border-radius:10px;border:1px solid var(--t);background:#fff;color:var(--t);font-weight:600;cursor:pointer}
+  .phone{width:390px;height:844px;border-radius:52px;background:#111;padding:12px;box-shadow:0 30px 60px rgba(60,30,10,.25);flex:none}
+  .screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:var(--bg);cursor:pointer}
+  .island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:60}
+  .app{position:absolute;inset:0;padding:60px 20px;background:var(--bg)}
+  .app h1{font-size:32px;font-weight:800}
+  .app p{color:var(--muted);margin-top:8px;font-size:15px}
+  .splash{position:absolute;inset:0;background:var(--t);z-index:50;overflow:hidden}
+  .mark{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px}
+  .sq{position:absolute;background:var(--bg);border-radius:22%;will-change:transform,opacity}
+  .ring{position:absolute;border:3px solid var(--bg);border-radius:22%;opacity:0}
+  .word{position:absolute;left:0;right:0;top:calc(50% + 128px);text-align:center;color:var(--bg);font-size:30px;font-weight:900;letter-spacing:-.4px}
+  .word span{display:inline-block;opacity:0}
+</style>
+</head>
+<body>
+<div class="notes">
+  <h1>Launch splash v3: the last block snaps straight in</h1>
+  <p>Your note: once the others settle, the last block waited before it snapped in. Cause: it took 1.5 s to tip over and began very slowly (about 8° in the first half second), so it looked parked. v2's smooth gather is unchanged.</p>
+  <h2>What changed</h2>
+  <ul>
+    <li><b>Shuffle, then one glide.</b> The tiles burst out shuffled, and each flows straight on into one smooth curved glide home. No two moves fight any more (that caused the jerk), and nothing stops mid-air.</li>
+    <li><b>Soft landing.</b> Each tile breathes up a touch as it lands, instead of a hard bounce.</li>
+    <li><b>Snaps straight in.</b> The last block reaches its corner at the same moment the last tile settles and tips over at once: half a second, already moving fast and speeding up, then the squash, ripple and pulse. Before: 1.5 s, starting from almost still.</li>
+  </ul>
+  <h2>Unchanged</h2>
+  <ul>
+    <li>Tangerine and cream only, the logo itself, the name typing in, the zoom through the centre tile, tap to skip.</li>
+    <li>The name, the zoom and the fade follow the snap exactly as before. The whole splash is about 1 second shorter (about 5.2 s).</li>
+  </ul>
+  <button onclick="play(1)">&#9654; Play</button><button onclick="play(3)">Slow motion</button>
+</div>
+
+<div class="phone"><div class="screen" id="screen">
+  <div class="island"></div>
+  <div class="app"><h1>Free up</h1><p>The app, underneath the splash.</p></div>
+  <div class="splash" id="splash"><div class="mark" id="mark"></div><div class="word" id="word"></div></div>
+</div></div>
+
+<script>
+/* The whole splash is a pure function of time, so the app can draw exactly the same frames. */
+const U = 220/1024;
+const grid = [...Array(9)].map((_,i) => ({x:388+(i%3)*184+75, y:253+Math.floor(i/3)*184+75, s:150, r:0}));
+const loose = [{x:330,y:300,s:124,r:-14},{x:222,y:420,s:96,r:16},{x:272,y:560,s:80,r:-24},{x:170,y:640,s:62,r:10},{x:232,y:744,s:48,r:-30}];
+const order = [...loose.slice(1).reverse(), ...[6,3,7,0,4,8,1,5,2].map(k => grid[k]), loose[0]];
+const HIDDEN = 7, BIG = 13;
+const rnd = (i,k) => { const x = Math.sin(i*127.1 + k*311.7)*43758.5453; return x - Math.floor(x); };
+const clamp = x => Math.min(1, Math.max(0, x));
+const outCubic = x => 1 - Math.pow(1-x, 3);
+const inOutCubic = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x+2, 3)/2;
+const bez = (cp, u) => { const v = 1-u; return v*v*v*cp[0] + 3*v*v*u*cp[1] + 3*v*u*u*cp[2] + u*u*u*cp[3]; };
+const bezierCSS = (x1,y1,x2,y2) => x => { if(x<=0) return 0; if(x>=1) return 1;
+  const c = (a,b,s) => 3*a*s*(1-s)*(1-s) + 3*b*s*s*(1-s) + s*s*s; let lo=0, hi=1, s=x;
+  for(let k=0;k<24;k++){ s=(lo+hi)/2; if(c(x1,x2,s)<x) lo=s; else hi=s; } return c(y1,y2,s); };
+const outE = bezierCSS(.22,.8,.25,1), easeOut = bezierCSS(0,0,.58,1), zoomE = bezierCSS(.6,0,.85,.4);
+
+// Timing (ms)
+const BURST = 650, LAND0 = 1800, STEP = 75;          // tile L lands at LAND0 + L*STEP
+const LAND_BIG = LAND0 + 11*STEP;                     // 2625: with the last of the others
+const FALL = 500, SNAP = LAND_BIG + FALL, ZOOM = SNAP + 1400, END = ZOOM + 700;
+const STAND = -45, SPIN_BIG = -200;
+const FALL_V0 = 0.6;                                   // the fall starts already moving: no stop on the corner
+const fallAngle = u => STAND * (1 - (FALL_V0*u + (1-FALL_V0)*u*u));
+
+// The big block on the bottom-left corner of the top-left slot, turned by deg.
+const slot = grid[0], big = loose[0], P = {x: slot.x - slot.s/2, y: slot.y + slot.s/2}, half = slot.s/2;
+function stand(deg){ const r = deg*Math.PI/180;
+  const cx = P.x + half*Math.cos(r) + half*Math.sin(r), cy = P.y + half*Math.sin(r) - half*Math.cos(r);
+  return {x:(cx-big.x)*U, y:(cy-big.y)*U, s:slot.s/big.s, r:deg}; }
+
+const landing = i => i > HIDDEN ? i-1 : i;
+
+function pose(i, t){
+  const q = order[i];
+  if(i === HIDDEN) return {x:0,y:0,s:1,r:0,o:0,sx:1,sy:1};
+  const isBig = i === BIG, L = landing(i);
+  const hx = (512-q.x)*U, hy = (512-q.y)*U;
+  const a = rnd(i,1)*Math.PI*2, dist = 150 + rnd(i,2)*190;
+  const spin = isBig ? SPIN_BIG : (rnd(i,3)-.5)*540;
+  const bx = hx + Math.cos(a)*dist, by = hy + Math.sin(a)*dist;
+  const a2 = a + Math.PI*.55, d2 = dist*.45, sx = hx + Math.cos(a2)*d2, sy = hy + Math.sin(a2)*d2;
+  const b0 = rnd(i,4)*120, b1 = b0 + BURST, land = isBig ? LAND_BIG : LAND0 + L*STEP;
+  const o = clamp((t-b0)/(BURST*.35));
+  // 1. the shuffle: out of the centre, spinning
+  if(t < b1){ const e = outCubic(clamp((t-b0)/BURST));
+    return {x:hx+(bx-hx)*e, y:hy+(by-hy)*e, s:.2+.55*e, r:spin*e, o, sx:1, sy:1}; }
+  if(!isBig){
+    // 2. one curved glide home, straight on from the shuffle; a soft breath as it lands
+    const s = clamp((t-b1)/(land-b1)), u = inOutCubic(s);
+    const bump = s > .6 ? Math.pow(Math.sin(Math.PI*(s-.6)/.4), 2) : 0;
+    return {x:bez([bx,sx,sx*.3,0],u), y:bez([by,sy,sy*.3,0],u), s:.75+.25*u+.12*bump, r:spin+(q.r-spin)*u, o, sx:1, sy:1};
+  }
+  // 3. the last block: spins in onto its corner and keeps turning; it tips over at once, faster and faster
+  const st = stand(STAND);
+  if(t < land){ const s = clamp((t-b1)/(land-b1)), u = inOutCubic(s);
+    const v = FALL_V0*(-STAND)/FALL*(land-b1)/(STAND-SPIN_BIG);   // end speed matching the fall's start
+    const h = (-2*s*s*s + 3*s*s) + v*(s*s*s - s*s);
+    return {x:bez([bx,sx,st.x+(sx-st.x)*.3,st.x],u), y:bez([by,sy,st.y+(sy-st.y)*.3,st.y],u), s:.75+(st.s-.75)*u,
+            r:SPIN_BIG+(STAND-SPIN_BIG)*h, o, sx:1, sy:1}; }
+  if(t < SNAP){ const p = stand(fallAngle((t-land)/FALL)); return {...p, o, sx:1, sy:1}; }
+  // the snap: a tiny squash
+  const p = stand(0), k = easeOut(clamp((t-SNAP)/260)), w = k < .35 ? k/.35 : 1-(k-.35)/.65;
+  return {...p, o, sx:1+.05*w, sy:1-.05*w};
+}
+
+let raf = 0, t0 = 0, slow = 1, tiles = [], ring, letters;
+const sp = document.getElementById('splash'), mark = document.getElementById('mark'), word = document.getElementById('word');
+function build(){
+  mark.innerHTML = ''; tiles = order.map(q => { const d = document.createElement('div'); d.className = 'sq';
+    d.style.width = d.style.height = q.s*U+'px'; d.style.left = (q.x-q.s/2)*U+'px'; d.style.top = (q.y-q.s/2)*U+'px'; mark.appendChild(d); return d; });
+  ring = document.createElement('div'); ring.className = 'ring';
+  ring.style.cssText += `left:${(slot.x-slot.s/2)*U}px;top:${(slot.y-slot.s/2)*U}px;width:${slot.s*U}px;height:${slot.s*U}px`; mark.appendChild(ring);
+  word.innerHTML = [...'TidyAway'].map(c => `<span>${c}</span>`).join(''); letters = [...word.children];
+  mark.style.transformOrigin = `${647*U}px ${512*U}px`;
+}
+function frame(now){
+  const t = (now - t0)/slow;
+  tiles.forEach((d,i) => { const p = pose(i,t);
+    d.style.opacity = p.o; d.style.transform = `translate(${p.x}px,${p.y}px) rotate(${p.r}deg) scale(${p.s*p.sx},${p.s*p.sy})`; });
+  const rp = outE(clamp((t-SNAP)/700)); ring.style.opacity = t >= SNAP ? .9*(1-rp) : 0; ring.style.transform = `scale(${1+2.2*rp})`;
+  let ms = 1;
+  if(t >= ZOOM) ms = 1 + 33*zoomE(clamp((t-ZOOM)/520));
+  else if(t >= SNAP && t < SNAP+340){ const k = outE((t-SNAP)/340); ms = k < .4 ? 1+.06*k/.4 : 1.06-.06*(k-.4)/.6; }
+  mark.style.transform = `scale(${ms})`;
+  letters.forEach((c,j) => { const k = outE(clamp((t-SNAP-250-j*60)/300)); c.style.opacity = k; c.style.transform = `translateY(${10*(1-k)}px)`; });
+  word.style.opacity = 1 - outE(clamp((t-ZOOM)/150));
+  sp.style.opacity = 1 - clamp((t-ZOOM-450)/220);
+  if(t < END) raf = requestAnimationFrame(frame); else sp.style.display = 'none';
+}
+function play(s){ cancelAnimationFrame(raf); slow = s; sp.style.display = 'block'; build(); t0 = performance.now(); raf = requestAnimationFrame(frame); }
+document.getElementById('screen').addEventListener('click', () => {
+  if(sp.style.display === 'none') return play(1);
+  cancelAnimationFrame(raf); sp.style.display = 'none'; });
+play(1);
+</script>
+</body>
+</html>

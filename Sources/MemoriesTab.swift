@@ -124,7 +124,8 @@ final class MemoriesModel: ObservableObject {
         var roomBytes: Int64 = 0
     }
 
-    /// The sample family for UI tests: Abby from the "Family" album, her suggested milestones and the events.
+    /// The sample family (UI tests, demo and store pictures): Abby from the "Family" album with her suggested
+    /// milestones, and her big sister Milka, picked by hand (Ben, 2026-12-05: Abby and Milka are the example names).
     nonisolated private static func sample(assets: [AssetRecord], insights: [String: PhotoInsight]) -> Reading {
         var reading = Reading()
         reading.suggestions = MemoryEvents.suggestions(assets: assets, insights: insights)
@@ -142,6 +143,16 @@ final class MemoriesModel: ObservableObject {
         let videos = records.filter { $0.mediaType == PHAssetMediaType.video.rawValue }.count
         reading.children = [MemoryChildSummary(child: abby, photoIDs: ids, photos: records.count - videos, videos: videos,
                                                milestones: 0, coverPhotoID: records.first?.id)]
+        // Milka: every other photo, three years older.
+        if let older = Calendar.current.date(byAdding: .year, value: -3, to: born) {
+            let milka = MemoryChild(id: "sample-milka", name: "Milka", birthDate: older, source: .picked)
+            let images = records.filter { $0.mediaType == PHAssetMediaType.image.rawValue }
+            let picked = Set(images.enumerated().filter { $0.offset % 2 == 1 }.map(\.element.id))
+            if !picked.isEmpty {
+                reading.children.append(MemoryChildSummary(child: milka, photoIDs: picked, photos: picked.count, videos: 0,
+                                                           milestones: 0, coverPhotoID: images.last?.id))
+            }
+        }
         return reading
     }
 
