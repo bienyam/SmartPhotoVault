@@ -3,7 +3,7 @@ import SwiftUI
 /// The launch splash: tiles into the logo (approved by Ben 2026-12-04, locked; reference copy in
 /// mockups/approved/launch-splash-2026-12-04.html, which has every number used here).
 ///
-/// It plays every time the app opens, about 7 s, over the app (or the welcome), which is already drawn underneath.
+/// It plays every time the app opens, about 6 s, over the app (or the welcome), which is already drawn underneath.
 /// Apple's launch screen is plain tangerine, so the first frame matches it.
 /// 1. The clutter bursts out: cream tiles pop out of the middle, spinning.
 /// 2. The sweep: each swirls back around the centre and lands in its place with a small bounce, the loose tail
@@ -106,7 +106,7 @@ struct TileSplash {
     static let unit = Brand.launchMarkSize / 1024
     static let k = 1.6                       // the burst and the sweep, slowed (Ben: "too fast")
     static let standAngle = -45.0
-    static let holdUntil = 3300.0            // T3
+    static let holdUntil = 2650.0            // T3: it tips as soon as it lands (Ben, 2026-12-04: no pause)
     static let fallLength = 1500.0
     static let snapAt = holdUntil + fallLength
     static let zoomAt = snapAt + 1400

@@ -33,7 +33,7 @@
   <ol>
     <li><b>The clutter bursts out.</b> Fourteen cream tiles pop out of the middle of the tangerine screen, spinning, like a phone's mess spilling over.</li>
     <li><b>The sweep.</b> Each tile swirls a quarter turn back around the centre and lands in its place with a small bounce: first the loose tail down the left, then the 3 by 3 grid in a diagonal wave.</li>
-    <li><b>The last block.</b> It lands last, standing on one corner in the grid's empty top-left spot, balanced like a domino. The logo holds a beat. Then, without leaving its spot, the block slowly tips over, falls flat into place and snaps in with a tiny squash. A cream ripple rings out and the logo gives one small pulse.</li>
+    <li><b>The last block.</b> It lands last, standing on one corner in the grid's empty top-left spot, balanced like a domino. As soon as the others have settled, without leaving its spot, the block slowly tips over, falls flat into place and snaps in with a tiny squash. A cream ripple rings out and the logo gives one small pulse.</li>
     <li><b>The name types in</b>, letter by letter: TidyAway.</li>
     <li><b>Zoom through.</b> The mark grows through its centre tile until cream fills the screen, and the app is underneath (Cleanup does this with its sparkle).</li>
   </ol>
@@ -102,7 +102,7 @@ function play(slow){
   });
   // 3. the tidy moment: the logo holds with the last block standing on its corner in the slot,
   //    then it slowly tips over in place, falls flat and snaps in. It never leaves its spot.
-  const big = tiles.find(t => t.q === b).d, T3 = 3300*m, FALL = 1500*m;
+  const big = tiles.find(t => t.q === b).d, T3 = 2650*m, FALL = 1500*m; // tips over as soon as it lands (Ben: no pause)
   const fall = []; for(let i=0;i<=30;i++){ const t = i/30; fall.push({transform:pose(STAND*(1 - t*t*t)), offset:t}); }
   A(big, fall, {duration:FALL, delay:T3, easing:'linear', fill:'forwards'});
   const SNAP = T3 + FALL;

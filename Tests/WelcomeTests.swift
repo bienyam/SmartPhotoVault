@@ -20,10 +20,10 @@ final class WelcomeTests: XCTestCase {
     }
 
     func testSplashTimingsMatchTheApprovedMockup() {
-        XCTAssertEqual(TileSplash.holdUntil, 3300)
-        XCTAssertEqual(TileSplash.snapAt, 4800)
-        XCTAssertEqual(TileSplash.zoomAt, 6200)
-        XCTAssertEqual(TileSplash(still: false).length, 6900)
+        XCTAssertEqual(TileSplash.holdUntil, 2650)
+        XCTAssertEqual(TileSplash.snapAt, 4150)
+        XCTAssertEqual(TileSplash.zoomAt, 5550)
+        XCTAssertEqual(TileSplash(still: false).length, 6250)
         XCTAssertEqual(TileSplash.order.count, 14)
     }
 
@@ -33,7 +33,7 @@ final class WelcomeTests: XCTestCase {
             XCTAssertEqual(splash.pose(index, at: 0).opacity, 0, accuracy: 0.001, "Plain tangerine first, like the launch screen.")
         }
         // After the snap every visible tile sits on the finished logo.
-        let end = 5200.0
+        let end = 4500.0
         let u = TileSplash.unit
         for index in TileSplash.order.indices where index != TileSplash.hiddenIndex {
             let q = TileSplash.order[index], pose = splash.pose(index, at: end)
@@ -47,7 +47,7 @@ final class WelcomeTests: XCTestCase {
     func testTheLastBlockStandsOnItsCornerThenTipsInPlace() {
         let splash = TileSplash(still: false)
         let big = TileSplash.bigIndex
-        XCTAssertEqual(splash.pose(big, at: 3200).turn, -45, accuracy: 0.001, "Standing on its corner before the fall.")
+        XCTAssertEqual(splash.pose(big, at: 2640).turn, -45, accuracy: 0.001, "Standing on its corner before the fall.")
         let corner = { (pose: TileSplash.Pose) -> CGPoint in
             // The bottom-left corner of the turned block.
             let q = TileSplash.order[big], half = Double(q.size * pose.scale) / 2, r = pose.turn * .pi / 180
@@ -55,18 +55,24 @@ final class WelcomeTests: XCTestCase {
             return CGPoint(x: cx + (-half) * cos(r) - half * sin(r), y: cy + (-half) * sin(r) + half * cos(r))
         }
         let pivot = CGPoint(x: TileSplash.grid[0].x - 75, y: TileSplash.grid[0].y + 75)
-        for ms in stride(from: 3300.0, through: 4800, by: 150) {
+        for ms in stride(from: 2650.0, through: 4150, by: 150) {
             let p = corner(splash.pose(big, at: ms))
             XCTAssertEqual(p.x, pivot.x, accuracy: 3, "The corner stays put while it tips (\(ms) ms).")
             XCTAssertEqual(p.y, pivot.y, accuracy: 3)
         }
     }
 
+    func testTheLastBlockTipsAsSoonAsTheOthersSettle() {
+        // The last of the others lands at (560 + 11·55 + 420)·1.6 ms, the big block at (560 + 12·55 + 420)·1.6.
+        XCTAssertEqual(TileSplash.holdUntil, (560 + 12 * 55 + 420) * TileSplash.k, accuracy: 30, "No pause.")
+        XCTAssertGreaterThanOrEqual(TileSplash.holdUntil, (560 + 12 * 55 + 420) * TileSplash.k)
+    }
+
     func testSplashFadesAtTheEnd() {
         let splash = TileSplash(still: false)
-        XCTAssertEqual(splash.splashOpacity(at: 6600), 1, accuracy: 0.001)
-        XCTAssertEqual(splash.splashOpacity(at: 6900), 0, accuracy: 0.001)
-        XCTAssertEqual(splash.markScale(at: 6800), 34, accuracy: 0.01)
+        XCTAssertEqual(splash.splashOpacity(at: 5950), 1, accuracy: 0.001)
+        XCTAssertEqual(splash.splashOpacity(at: 6250), 0, accuracy: 0.001)
+        XCTAssertEqual(splash.markScale(at: 6150), 34, accuracy: 0.01)
     }
 
     func testEasesNeverOvershoot() {
