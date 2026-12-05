@@ -18,7 +18,7 @@ final class ArchiveLayoutTests: XCTestCase {
     func testTheMockupsFolders() {
         let paths = ArchiveLayout.paths(for: [
             "word": Placement(childNames: ["Abby"], taken: date(2025, 10, 19), milestone: "First word"),
-            "lake": Placement(childNames: ["Abby", "Noah"], taken: date(2026, 8, 15), event: ("Lake weekend", date(2026, 8, 14))),
+            "lake": Placement(childNames: ["Abby", "Milka"], taken: date(2026, 8, 15), event: ("Lake weekend", date(2026, 8, 14))),
             "plain": Placement(childNames: ["Abby"], taken: date(2024, 9, 1)),
             "nobody": Placement(childNames: [], taken: date(2026, 1, 1)),
         ], calendar: calendar)
@@ -50,7 +50,7 @@ final class ArchiveLayoutTests: XCTestCase {
 
     func testAMilestoneOnlyCountsForOneChild() {
         let paths = ArchiveLayout.paths(for: [
-            "both": Placement(childNames: ["Abby", "Noah"], taken: date(2026, 8, 28), milestone: "Second birthday"),
+            "both": Placement(childNames: ["Abby", "Milka"], taken: date(2026, 8, 28), milestone: "Second birthday"),
         ], calendar: calendar)
         XCTAssertEqual(paths["both"], "TidyAway/Family/2026")
     }

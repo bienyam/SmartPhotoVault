@@ -14,7 +14,7 @@ final class ChildAgeTests: XCTestCase {
     }
 
     func testTheMockupsAges() {
-        // Abby, born Aug 28, 2024, on Dec 1, 2026; Noah 5 yrs 8 mos.
+        // Abby, born Aug 28, 2024, on Dec 1, 2026; Milka 5 yrs 8 mos.
         XCTAssertEqual(ChildAge.text(born: date(2024, 8, 28), at: date(2026, 12, 1), calendar: calendar), "2 yrs 3 mos")
         XCTAssertEqual(ChildAge.text(born: date(2021, 3, 20), at: date(2026, 12, 1), calendar: calendar), "5 yrs 8 mos")
     }
@@ -48,13 +48,13 @@ final class ChildAgeTests: XCTestCase {
             AssetRecord(id: id, filename: id, mediaType: 1, favorite: false, createdAt: nil, resources: [], issue: nil, albumIDs: albums)
         }
         let abby = MemoryChild(id: "abby", name: "Abby", birthDate: date(2024, 8, 28), source: .album, albumID: "A")
-        let noah = MemoryChild(id: "noah", name: "Noah", birthDate: date(2021, 3, 20), source: .picked)
+        let milka = MemoryChild(id: "milka", name: "Milka", birthDate: date(2021, 3, 20), source: .picked)
         let assets = [photo("1", albums: ["A"]), photo("2", albums: ["A", "B"]), photo("3", albums: [])]
         let abbys = MemoryChildren.photoIDs(of: abby, assets: assets, picked: ["3"], removed: ["2"])
         XCTAssertEqual(abbys, ["1", "3"])
-        let membership = ["abby": abbys, "noah": Set(["3"])]
-        XCTAssertEqual(MemoryChildren.folderOwner(of: "1", membership: membership, children: [abby, noah])?.id, "abby")
-        XCTAssertNil(MemoryChildren.folderOwner(of: "3", membership: membership, children: [abby, noah]), "Both children: saved once, under Family.")
+        let membership = ["abby": abbys, "milka": Set(["3"])]
+        XCTAssertEqual(MemoryChildren.folderOwner(of: "1", membership: membership, children: [abby, milka])?.id, "abby")
+        XCTAssertNil(MemoryChildren.folderOwner(of: "3", membership: membership, children: [abby, milka]), "Both children: saved once, under Family.")
         XCTAssertTrue(MemoryChildren.canAdd(existing: 0, pro: false))
         XCTAssertFalse(MemoryChildren.canAdd(existing: 1, pro: false))
         XCTAssertTrue(MemoryChildren.canAdd(existing: 1, pro: true))
