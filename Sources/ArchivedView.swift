@@ -180,6 +180,12 @@ struct ArchivedView: View {
     }
 
     private func reload() {
+        // App Store pictures show stand-in records. Nil everywhere else.
+        if let sample = DemoLibrary.archivedRecords {
+            records = sample
+            loaded = true
+            return
+        }
         records = (try? InventoryStore.openDefault().archived()) ?? []
         copies = DuplicateCopies.groups(records)
         loaded = true
