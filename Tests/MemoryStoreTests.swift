@@ -130,15 +130,15 @@ final class MemoryStoreTests: XCTestCase {
     func testDeletingAChildRemovesOnlyTheirRows() throws {
         let store = try MemoryStore(url: url)
         let item = try XCTUnwrap(try store.items(forPhotos: [(photoID: "p", taken: nil, media: 1)])["p"])
-        for (id, name) in [("abby", "Abby"), ("noah", "Noah")] {
+        for (id, name) in [("abby", "Abby"), ("milka", "Milka")] {
             try store.save(MemoryChild(id: id, name: name, birthDate: Date(timeIntervalSince1970: 1_700_000_000), source: .picked))
             try store.link(itemID: item.id, childID: id, status: .confirmed)
             try store.addMilestone(id: "m-\(id)", childID: id, title: "First", status: .suggested, itemIDs: [item.id])
         }
         try store.deleteChild("abby")
-        XCTAssertEqual(try store.children().map(\.id), ["noah"])
-        XCTAssertEqual(try store.confirmedChildren(of: item.id), ["noah"])
-        XCTAssertEqual(try store.milestoneIDs(of: item.id), ["m-noah"])
+        XCTAssertEqual(try store.children().map(\.id), ["milka"])
+        XCTAssertEqual(try store.confirmedChildren(of: item.id), ["milka"])
+        XCTAssertEqual(try store.milestoneIDs(of: item.id), ["m-milka"])
         XCTAssertEqual(try store.milestoneCount(childID: "abby"), 0)
         XCTAssertNotNil(try store.item(id: item.id), "The photo itself stays.")
     }
