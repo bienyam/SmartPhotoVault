@@ -1,13 +1,13 @@
 import SwiftUI
 
 /// The launch splash: tiles into the logo (approved by Ben 2026-12-04, locked; reference copy in
-/// mockups/approved/launch-splash-2026-12-04.html, which has every number used here).
+/// mockups/approved/launch-splash-2026-12-05.html, which has every number used here).
 ///
 /// It plays every time the app opens, about 6 s, over the app (or the welcome), which is already drawn underneath.
 /// Apple's launch screen is plain tangerine, so the first frame matches it.
-/// 1. The clutter bursts out: cream tiles pop out of the middle, spinning.
-/// 2. The sweep: each swirls back around the centre and lands in its place with a small bounce, the loose tail
-///    first, then the 3 by 3 grid in a diagonal wave.
+/// 1. The shuffle: cream tiles pop out of the middle, spinning.
+/// 2. Each flows straight on into one smooth curved glide home and breathes up a touch as it lands, the loose
+///    tail first, then the 3 by 3 grid in a diagonal wave (v2, 2026-12-05: one continuous motion, no jerk).
 /// 3. The last block lands standing on one corner in the grid's empty top-left spot. The logo holds a beat, then
 ///    the block tips over without leaving its spot, falls flat and snaps in with a tiny squash; a cream ripple
 ///    rings out and the logo pulses once.
@@ -104,10 +104,15 @@ struct TileSplash {
     static let bigIndex = order.count - 1   // loose[0]
 
     static let unit = Brand.launchMarkSize / 1024
-    static let k = 1.6                       // the burst and the sweep, slowed (Ben: "too fast")
+    static let burstLength = 650.0
+    static let firstLanding = 1800.0, landingStep = 75.0   // tile L lands at 1800 + 75·L ms
     static let standAngle = -45.0
-    static let holdUntil = 2650.0            // T3: it tips as soon as it lands (Ben, 2026-12-04: no pause)
+    static let bigSpin = -200.0
+    /// The big block lands on its corner right after the last of the others and starts tipping at once.
+    static let holdUntil = firstLanding + 12 * landingStep  // 2700
     static let fallLength = 1500.0
+    /// The fall starts already moving (30% of its speed is there from the start), so there is no stop on the corner.
+    static let fallStartSpeed = 0.3
     static let snapAt = holdUntil + fallLength
     static let zoomAt = snapAt + 1400
     static let wordTop: CGFloat = 128        // the name's top edge, below the screen's centre
@@ -118,8 +123,15 @@ struct TileSplash {
 
     // MARK: Curves (CSS cubic-bezier)
 
-    static func burstEase(_ x: Double) -> Double { Ease.bezier(0.15, 0.9, 0.3, 1, x) }
-    static func swirlEase(_ x: Double) -> Double { Ease.bezier(0.4, 0, 0.2, 1, x) }
+    static func outCubic(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
+    static func inOutCubic(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
+    static func bezier(_ p0: CGFloat, _ p1: CGFloat, _ p2: CGFloat, _ p3: CGFloat, _ u: Double) -> CGFloat {
+        let u = CGFloat(u), v = 1 - u
+        return v * v * v * p0 + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3
+    }
+    static func fallAngle(_ u: Double) -> Double {
+        standAngle * (1 - (fallStartSpeed * u + (1 - fallStartSpeed) * u * u))
+    }
     static func outEase(_ x: Double) -> Double { Ease.bezier(0.22, 0.8, 0.25, 1, x) }
     static func easeOut(_ x: Double) -> Double { Ease.bezier(0, 0, 0.58, 1, x) }
     static func zoomEase(_ x: Double) -> Double { Ease.bezier(0.6, 0, 0.85, 0.4, x) }
@@ -153,15 +165,6 @@ struct TileSplash {
         }
     }
 
-    /// Keyframes at offsets, the eased progress interpolated linearly between them (as Web Animations does).
-    static func keyframes(_ frames: [(Double, Pose)], _ p: Double) -> Pose {
-        for i in 1..<frames.count where p <= frames[i].0 {
-            let (a, b) = (frames[i - 1], frames[i])
-            return Pose.mix(a.1, b.1, b.0 > a.0 ? (p - a.0) / (b.0 - a.0) : 1)
-        }
-        return frames[frames.count - 1].1
-    }
-
     /// The big loose tile standing on the bottom-left corner of the grid's top-left slot, turned by `degrees`.
     /// At 0 it lies flat in the slot. The corner never moves.
     static func stand(_ degrees: Double) -> Pose {
@@ -178,7 +181,7 @@ struct TileSplash {
     static func landing(_ index: Int) -> Int { index > hiddenIndex ? index - 1 : index }
 
     func pose(_ index: Int, at ms: Double) -> Pose {
-        let q = Self.order[index], k = Self.k, u = Self.unit
+        let q = Self.order[index], u = Self.unit
         if index == Self.hiddenIndex { return Pose(opacity: 0) }
         if still {
             return index == Self.bigIndex ? Self.stand(0) : Pose(turn: q.turn)
@@ -186,51 +189,52 @@ struct TileSplash {
         let isBig = index == Self.bigIndex
         // Offset from the tile's home to the mark's centre.
         let hx = (512 - q.x) * u, hy = (512 - q.y) * u
-        // 1. Burst: out of the centre, spinning.
         let a = Self.noise(index, 1) * .pi * 2, dist = 150 + Self.noise(index, 2) * 190
-        let spin = (Self.noise(index, 3) - 0.5) * 540
+        let spin = isBig ? Self.bigSpin : (Self.noise(index, 3) - 0.5) * 540
         let bx = hx + CGFloat(cos(a) * dist), by = hy + CGFloat(sin(a) * dist)
-        // 2. Swirl: a quarter turn around the centre on the way home.
+        // The swirl point: a quarter turn around the centre, the glide's first control point.
         let a2 = a + .pi * 0.55, d2 = dist * 0.45
         let sx = hx + CGFloat(cos(a2) * d2), sy = hy + CGFloat(sin(a2) * d2)
-        let burstStart = Self.noise(index, 4) * 80 * k, burstLength = 380 * k
-        let home = (560 + Double(Self.landing(index)) * 55) * k
-        let swirlStart = home - 620 * k + 420 * k, swirlLength = 620 * k
+        let b0 = Self.noise(index, 4) * 120, b1 = b0 + Self.burstLength
+        let land = isBig ? Self.holdUntil : Self.firstLanding + Double(Self.landing(index)) * Self.landingStep
+        let opacity = Self.progress(ms, from: b0, over: Self.burstLength * 0.35)
 
-        let burstP = Self.burstEase(Self.progress(ms, from: burstStart, over: burstLength))
-        let burstFrom = Pose(dx: hx, dy: hy, scale: 0.2, turn: 0, opacity: 0)
-        let burstTo = Pose(dx: bx, dy: by, scale: 0.75, turn: spin, opacity: 1)
-        let burst = Pose.mix(burstFrom, burstTo, burstP)
-
-        var pose: Pose
-        if isBig && ms >= Self.snapAt {
-            // The snap: a tiny squash as it lands flat.
-            let flat = Self.stand(0)
-            var squashed = flat
-            squashed.squashX = 1.05
-            squashed.squashY = 0.95
-            let p = Self.easeOut(Self.progress(ms, from: Self.snapAt, over: 260))
-            pose = Self.keyframes([(0, flat), (0.35, squashed), (1, flat)], p)
-        } else if isBig && ms >= Self.holdUntil {
-            // The fall: gravity, sampled at 31 keyframes as in the mockup, played linearly.
-            let p = Self.progress(ms, from: Self.holdUntil, over: Self.fallLength)
-            let frames = (0...30).map { i -> (Double, Pose) in
-                let t = Double(i) / 30
-                return (t, Self.stand(Self.standAngle * (1 - t * t * t)))
-            }
-            pose = Self.keyframes(frames, p)
-        } else if ms >= swirlStart {
-            let p = Self.swirlEase(Self.progress(ms, from: swirlStart, over: swirlLength))
-            let landed = isBig ? Self.stand(Self.standAngle) : Pose(turn: q.turn)
-            var overshoot = landed
-            if !isBig { overshoot.scale = 1.14 }
-            pose = Self.keyframes([(0, Pose(dx: bx, dy: by, scale: 0.75, turn: spin)),
-                                   (0.55, Pose(dx: sx, dy: sy, scale: 0.9, turn: spin / 3)),
-                                   (0.86, overshoot), (1, landed)], p)
-        } else {
-            pose = burst
+        // 1. The shuffle: out of the centre, spinning.
+        if ms < b1 {
+            let e = Self.outCubic(Self.progress(ms, from: b0, over: Self.burstLength))
+            let f = CGFloat(e)
+            return Pose(dx: hx + (bx - hx) * f, dy: hy + (by - hy) * f, scale: 0.2 + 0.55 * f, turn: spin * e, opacity: opacity)
         }
-        pose.opacity = burst.opacity
+        let s = Self.progress(ms, from: b1, over: land - b1), e = Self.inOutCubic(s)
+        if !isBig {
+            // 2. One curved glide home, straight on from the shuffle; a soft breath as it lands.
+            let bump = s > 0.6 ? pow(sin(.pi * (s - 0.6) / 0.4), 2) : 0
+            return Pose(dx: Self.bezier(bx, sx, sx * 0.3, 0, e), dy: Self.bezier(by, sy, sy * 0.3, 0, e),
+                        scale: 0.75 + 0.25 * CGFloat(e) + 0.12 * CGFloat(bump), turn: spin + (q.turn - spin) * e, opacity: opacity)
+        }
+        // 3. The last block spins in onto its corner and keeps turning; it tips over at once, faster and faster.
+        let stand = Self.stand(Self.standAngle)
+        if ms < land {
+            // Its turn ends at the fall's starting speed, so landing and tipping are one motion.
+            let v = Self.fallStartSpeed * (-Self.standAngle) / Self.fallLength * (land - b1) / (Self.standAngle - Self.bigSpin)
+            let h = (-2 * s * s * s + 3 * s * s) + v * (s * s * s - s * s)
+            return Pose(dx: Self.bezier(bx, sx, stand.dx + (sx - stand.dx) * 0.3, stand.dx, e),
+                        dy: Self.bezier(by, sy, stand.dy + (sy - stand.dy) * 0.3, stand.dy, e),
+                        scale: 0.75 + (stand.scale - 0.75) * CGFloat(e),
+                        turn: Self.bigSpin + (Self.standAngle - Self.bigSpin) * h, opacity: opacity)
+        }
+        if ms < Self.snapAt {
+            var pose = Self.stand(Self.fallAngle(Self.progress(ms, from: land, over: Self.fallLength)))
+            pose.opacity = opacity
+            return pose
+        }
+        // The snap: a tiny squash as it lands flat.
+        var pose = Self.stand(0)
+        let k = Self.easeOut(Self.progress(ms, from: Self.snapAt, over: 260))
+        let w = CGFloat(k < 0.35 ? k / 0.35 : 1 - (k - 0.35) / 0.65)
+        pose.squashX = 1 + 0.05 * w
+        pose.squashY = 1 - 0.05 * w
+        pose.opacity = opacity
         return pose
     }
 
