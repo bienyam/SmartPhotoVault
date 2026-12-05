@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>TidyAway launch splash v2: one smooth motion (mockup)</title>
+<title>TidyAway launch splash v3: the last block snaps straight in (mockup)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root{--t:#C8501F;--bg:#FFF7EE;--ink:#1B1F3B;--muted:#4A4F63}
@@ -29,18 +29,18 @@
 </head>
 <body>
 <div class="notes">
-  <h1>Launch splash v2: one smooth motion</h1>
-  <p>Your notes: the gather looked jerky, and there was a break before the last block snapped in. Same story, same tiles, same timing feel; the motion is now one continuous flow.</p>
+  <h1>Launch splash v3: the last block snaps straight in</h1>
+  <p>Your note: once the others settle, the last block waited before it snapped in. Cause: it took 1.5 s to tip over and began very slowly (about 8° in the first half second), so it looked parked. v2's smooth gather is unchanged.</p>
   <h2>What changed</h2>
   <ul>
     <li><b>Shuffle, then one glide.</b> The tiles burst out shuffled, and each flows straight on into one smooth curved glide home. No two moves fight any more (that caused the jerk), and nothing stops mid-air.</li>
     <li><b>Soft landing.</b> Each tile breathes up a touch as it lands, instead of a hard bounce.</li>
-    <li><b>No break before the snap.</b> The last block spins in, lands on its corner and keeps moving: it tips over straight away and speeds up as it falls, then snaps in with the squash, ripple and pulse.</li>
+    <li><b>Snaps straight in.</b> The last block reaches its corner at the same moment the last tile settles and tips over at once: half a second, already moving fast and speeding up, then the squash, ripple and pulse. Before: 1.5 s, starting from almost still.</li>
   </ul>
   <h2>Unchanged</h2>
   <ul>
     <li>Tangerine and cream only, the logo itself, the name typing in, the zoom through the centre tile, tap to skip.</li>
-    <li>About 6 seconds.</li>
+    <li>The name, the zoom and the fade follow the snap exactly as before. The whole splash is about 1 second shorter (about 5.2 s).</li>
   </ul>
   <button onclick="play(1)">&#9654; Play</button><button onclick="play(3)">Slow motion</button>
 </div>
@@ -70,10 +70,10 @@ const outE = bezierCSS(.22,.8,.25,1), easeOut = bezierCSS(0,0,.58,1), zoomE = be
 
 // Timing (ms)
 const BURST = 650, LAND0 = 1800, STEP = 75;          // tile L lands at LAND0 + L*STEP
-const LAND_BIG = LAND0 + 12*STEP;                     // 2700: right after the last of the others (2625)
-const FALL = 1500, SNAP = LAND_BIG + FALL, ZOOM = SNAP + 1400, END = ZOOM + 700;
+const LAND_BIG = LAND0 + 11*STEP;                     // 2625: with the last of the others
+const FALL = 500, SNAP = LAND_BIG + FALL, ZOOM = SNAP + 1400, END = ZOOM + 700;
 const STAND = -45, SPIN_BIG = -200;
-const FALL_V0 = 0.3;                                   // the fall starts already moving: no stop on the corner
+const FALL_V0 = 0.6;                                   // the fall starts already moving: no stop on the corner
 const fallAngle = u => STAND * (1 - (FALL_V0*u + (1-FALL_V0)*u*u));
 
 // The big block on the bottom-left corner of the top-left slot, turned by deg.

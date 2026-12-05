@@ -968,7 +968,7 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Open Settings"].waitForExistence(timeout: 10))
     }
 
-    /// The tile splash (approved 2026-12-04) plays on every launch, about 6 s; a tap skips it.
+    /// The tile splash (approved 2026-12-04) plays on every launch, about 5 s; a tap skips it.
     /// (UI tests skip it unless `--show-opener` asks for it, because they tap straight away.)
     func testSplashPlaysOnEveryLaunchAndATapSkipsIt() {
         let gone = NSPredicate(format: "exists == false")

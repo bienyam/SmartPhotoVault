@@ -3,7 +3,7 @@ import SwiftUI
 /// The launch splash: tiles into the logo (approved by Ben 2026-12-04, locked; reference copy in
 /// mockups/approved/launch-splash-2026-12-05.html, which has every number used here).
 ///
-/// It plays every time the app opens, about 6 s, over the app (or the welcome), which is already drawn underneath.
+/// It plays every time the app opens, over the app (or the welcome), which is already drawn underneath. About 5.2 s (v3, 2026-12-05).
 /// Apple's launch screen is plain tangerine, so the first frame matches it.
 /// 1. The shuffle: cream tiles pop out of the middle, spinning.
 /// 2. Each flows straight on into one smooth curved glide home and breathes up a touch as it lands, the loose
@@ -108,11 +108,11 @@ struct TileSplash {
     static let firstLanding = 1800.0, landingStep = 75.0   // tile L lands at 1800 + 75·L ms
     static let standAngle = -45.0
     static let bigSpin = -200.0
-    /// The big block lands on its corner right after the last of the others and starts tipping at once.
-    static let holdUntil = firstLanding + 12 * landingStep  // 2700
-    static let fallLength = 1500.0
-    /// The fall starts already moving (30% of its speed is there from the start), so there is no stop on the corner.
-    static let fallStartSpeed = 0.3
+    /// v3 (owner, 2026-12-05): the big block reaches its corner as the last of the others settles and tips at once.
+    static let holdUntil = firstLanding + 11 * landingStep  // 2625
+    /// Half a second down, already moving fast (60% of its speed is there from the start) and speeding up.
+    static let fallLength = 500.0
+    static let fallStartSpeed = 0.6
     static let snapAt = holdUntil + fallLength
     static let zoomAt = snapAt + 1400
     static let wordTop: CGFloat = 128        // the name's top edge, below the screen's centre
