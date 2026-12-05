@@ -63,6 +63,9 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        # The test runner only (never shipped): lets UI-test and capture code ask Photos for access, so
+        # throwaway test items can be removed off camera. Approved by the owner 2026-12-01 (P2 ad, B3 option c).
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "The TidyAway UI-test runner uses throwaway test photos and videos, and removes them again, while the app is being tested."
 schemes:
   SmartPhotoVault:
     build:
