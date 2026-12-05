@@ -213,7 +213,7 @@ struct SwipeReviewView: View {
                     } else {
                         VStack(spacing: 10) {
                             Image(systemName: "checkmark.circle.fill").font(.system(size: 54)).foregroundStyle(Brand.safe)
-                            Text("Tap Done to take your picks back to the list.")
+                            Text("Tap Done to keep your picks.")
                                 .font(.subheadline).foregroundStyle(Brand.muted)
                                 .multilineTextAlignment(.center)
                         }
@@ -254,8 +254,7 @@ struct SwipeReviewView: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("swipe-undo")
                 }
-                Text("Swiping only marks. Nothing is deleted until you sign off and Apple confirms.")
-                    .font(.footnote).foregroundStyle(Brand.muted)
+                ShortLine(text: "Swipes only mark.", info: "Swiping only marks. Nothing is deleted until you sign off and Apple confirms.")
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }

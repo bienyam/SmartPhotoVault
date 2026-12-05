@@ -5,7 +5,7 @@ struct MessagesAttachmentsGuide: View {
     var body: some View {
         List {
             Section {
-                Text("Photos, videos and GIFs you send and receive in Messages are stored inside Messages, separate from your Photos library. They can take a lot of space without showing up in Photos.")
+                ShortLine(text: "Messages keeps its own copies.", info: "Photos, videos and GIFs you send and receive in Messages are stored inside Messages, separate from your Photos library. They can take a lot of space without showing up in Photos.", font: .body, color: Brand.ink)
             }
             Section("Clear large attachments") {
                 step(1, "Open Settings, then General, then \(Device.name) Storage.")
@@ -16,8 +16,7 @@ struct MessagesAttachmentsGuide: View {
             Section("Keep less in future") {
                 step(1, "Open Settings, then Apps, then Messages. On older iOS versions, Messages is listed directly in Settings.")
                 step(2, "Tap Keep Messages and choose 1 Year or 30 Days.")
-                Text("This deletes whole older messages, including the text, not just the attachments. Leave it on Forever if you want to keep your message history.")
-                    .font(.footnote).foregroundStyle(Brand.caution)
+                ShortLine(text: "This deletes the texts too.", info: "This deletes whole older messages, including the text, not just the attachments. Leave it on Forever if you want to keep your message history.", color: Brand.caution)
             }
             Section {
                 Text("If Messages in iCloud is on, deleting an attachment removes it from your other Apple devices too. Save anything you want to keep to Photos first: open the conversation, touch and hold the photo, and tap Save.")

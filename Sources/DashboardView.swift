@@ -206,7 +206,7 @@ struct FreeUpView: View {
                 Text("Looking through \(model.completed.formatted()) of \(model.total.formatted())")
                     .font(.subheadline).monospacedDigit().foregroundStyle(Brand.muted)
             }
-            Text("The biggest finds show up first. You can start clearing them now.")
+            Text("Biggest first. Start anytime.")
                 .font(.footnote).foregroundStyle(Brand.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Stop", role: .cancel) { model.cancel() }
@@ -222,7 +222,7 @@ struct FreeUpView: View {
         }
         if model.authorization == .denied || model.authorization == .restricted {
             VStack(alignment: .leading, spacing: 8) {
-                Text("TidyAway needs access to your photos to find space.").foregroundStyle(Brand.ink)
+                ShortLine(text: "Photos access is off.", info: "TidyAway needs access to your photos to find space.", font: .body, color: Brand.ink)
                 Button("Open Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
@@ -390,13 +390,14 @@ struct FreeUpView: View {
                     }
                 }
                 if shown.isEmpty && !insights.running {
-                    Text("No smart groups yet. They appear as TidyAway looks through your photos.")
-                        .font(.subheadline).foregroundStyle(Brand.muted)
+                    ShortLine(text: "No smart groups yet.", info: "They appear as TidyAway looks through your photos.", font: .subheadline)
                 }
                 if insights.running {
-                    Label("Smart groups grow as TidyAway looks through your photos: \(insights.done.formatted()) of \(insights.total.formatted()). On this \(Device.name) only.",
-                          systemImage: "sparkles")
-                        .font(.footnote).foregroundStyle(Brand.muted)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Label("Sorting: \(insights.done.formatted()) of \(insights.total.formatted())", systemImage: "sparkles")
+                        InfoDot(text: "Smart groups grow as TidyAway looks through your photos: \(insights.done.formatted()) of \(insights.total.formatted()). On this \(Device.name) only.")
+                    }
+                    .font(.footnote).foregroundStyle(Brand.muted)
                 }
             }
             .frame(maxWidth: 520)
@@ -683,7 +684,7 @@ struct FreeUpView: View {
     private var notes: some View {
         if let rescue = model.rescue, rescue.includesICloud {
             HStack(alignment: .top, spacing: 4) {
-                Text("Some items are kept in iCloud, with a small copy on this \(Device.name).")
+                Text("Some live in iCloud.")
                     .font(.footnote).foregroundStyle(ArchiveStyle.muted)
                 InfoButton(title: "Items in iCloud",
                            text: "Optimize \(Device.name) Storage is on, so the full-size originals of these items are in iCloud and your \(Device.name) keeps smaller copies. Deleting them frees their full size in iCloud and the smaller copy on this \(Device.name). Duplicates can only be confirmed for items whose originals are on this \(Device.name).")
@@ -691,7 +692,7 @@ struct FreeUpView: View {
             .accessibilityIdentifier("icloud-note")
         }
         if model.libraryChanged {
-            Text("Your photos changed since this check. Pull down to check again.")
+            Text("Photos changed. Pull down to recheck.")
                 .font(.footnote).foregroundStyle(ArchiveStyle.muted)
         }
         if let status = model.duplicateScanStatus, status != "Scan complete." {
@@ -800,7 +801,7 @@ struct PhoneBreakdown: View {
             if mostlyNotPhotos {
                 NavigationLink { StorageExplainer() } label: {
                     HStack {
-                        Text("Most of your space isn't photos. See how to trim apps and System Data")
+                        Text("Mostly not photos. See what's there")
                             .font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
                         Spacer(minLength: 4)
                         Image(systemName: "chevron.right").font(.footnote.bold())
@@ -844,7 +845,7 @@ struct MoreTypesView: View {
     var body: some View {
         List {
             if types.isEmpty {
-                Text("Check your photos again to sort them by type.")
+                Text("Check again to sort by type.")
             }
             ForEach(types, id: \.category) { summary in
                 NavigationLink {
@@ -897,22 +898,20 @@ struct StorageExplainer: View {
                 Text("1. Open Settings, then General, then \(Device.name) Storage. Apps are listed largest first.")
                 Text("2. Tap a big app you rarely use and choose Offload App. It frees the app but keeps its documents and data; tap its icon later to reinstall.")
                 Text("3. To do this automatically, turn on Offload Unused Apps on that same screen (or in Settings, App Store).")
-                Text("Delete App removes its data too, so only use it for apps you don't need anymore.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                ShortLine(text: "Delete App wipes its data too.", info: "Delete App removes its data too, so only use it for apps you don't need anymore.", color: .secondary)
             }
             Section("System Data") {
-                Text("Caches, logs and temporary files that iOS manages. It grows and shrinks on its own; apps can't clear it.")
-                Text("If it stays very large, updating iOS usually helps.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                ShortLine(text: "iOS's own clutter. Apps can't touch it.",
+                          info: "Caches, logs and temporary files that iOS manages. It grows and shrinks on its own; apps can't clear it." + " If it stays very large, updating iOS usually helps.", font: .body, color: Brand.ink)
             }
             Section("Recently Deleted") {
-                Text("Photos you delete wait here for 30 days and still use space. Open Photos, tap Collections, scroll to Utilities, tap Recently Deleted, then Select, the ••• button and Delete All.")
+                ShortLine(text: "Deleted photos linger 30 days.", info: "Photos you delete wait here for 30 days and still use space. Open Photos, tap Collections, scroll to Utilities, tap Recently Deleted, then Select, the ••• button and Delete All.", font: .body, color: Brand.ink)
             }
             Section("Files downloaded from iCloud Drive") {
-                Text("Files you open from iCloud Drive stay downloaded. In the Files app, touch and hold a file or folder, then tap Remove Download. It stays in iCloud.")
+                ShortLine(text: "Opened files stay downloaded.", info: "Files you open from iCloud Drive stay downloaded. In the Files app, touch and hold a file or folder, then tap Remove Download. It stays in iCloud.", font: .body, color: Brand.ink)
             }
             Section("Apps") {
-                Text("In Settings, General, \(Device.name) Storage, choose an app and tap Offload App. Its documents stay, and it reinstalls when you tap it.")
+                ShortLine(text: "Offload what you rarely open.", info: "In Settings, General, \(Device.name) Storage, choose an app and tap Offload App. Its documents stay, and it reinstalls when you tap it.", font: .body, color: Brand.ink)
             }
         }
         .navigationTitle("Where your storage goes")
@@ -925,7 +924,7 @@ struct OptimizeStorageTip: View {
     var body: some View {
         List {
             Section {
-                Text("If you use iCloud Photos, your \(Device.name) can keep smaller versions of photos and videos and leave the full-size originals in iCloud. It frees space without deleting anything.")
+                ShortLine(text: "Small copies here, originals in iCloud.", info: "If you use iCloud Photos, your \(Device.name) can keep smaller versions of photos and videos and leave the full-size originals in iCloud. It frees space without deleting anything.", font: .body, color: Brand.ink)
             }
             Section("Turn it on") {
                 Text("1. Open Settings and tap your name.")
@@ -933,8 +932,9 @@ struct OptimizeStorageTip: View {
                 Text("3. Choose Optimize \(Device.name) Storage.")
             }
             Section {
-                Text("You need enough iCloud storage to hold your whole library. Menu names can differ slightly between iOS versions.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                ShortLine(text: "Needs iCloud room for it all.",
+                          info: "You need enough iCloud storage to hold your whole library. Menu names can differ slightly between iOS versions.",
+                          color: .secondary)
             }
         }
         .navigationTitle("Keep smaller copies")
