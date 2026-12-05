@@ -913,7 +913,7 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Cloud-only.heic"].exists)
     }
 
-    /// Dev round items 2 and 3: four slides, Photos access asked on the first, the real scan behind the rest.
+    /// The approved first launch (2026-12-04): the welcome slide, Apple's dialog, the film, its ending, Free up.
     func testFirstLaunchWelcomeLeadsToFreeUp() {
         let app = XCUIApplication()
         app.launchArguments += ["--reset-welcome", "--ui-fast"]
@@ -922,54 +922,33 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(allow.waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Find the clutter you didn't know you were keeping"].exists)
         XCTAssertEqual(allow.label, "Allow photo access")
-        XCTAssertFalse(app.buttons["welcome-skip"].exists, "Slide 1 leads only to Apple's dialog.")
-        XCTAssertFalse(app.descendants(matching: .any)["welcome-scan-strip"].exists, "No scan before access.")
-        keepScreenshot(of: app, named: "Welcome 1")
+        XCTAssertFalse(app.descendants(matching: .any)["Slide 1 of 1"].exists, "One slide, so no page dots.")
+        keepScreenshot(of: app, named: "Welcome")
         allow.tap()
         answerPhotosDialog(allow: true)
 
-        let next = app.buttons["welcome-next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Keep the best shot. Clear the rest."].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["welcome-scan-strip"].exists, "The scan strip follows the real scan.")
-        XCTAssertTrue(app.buttons["welcome-skip"].exists)
-        keepScreenshot(of: app, named: "Welcome 2")
-        next.tap()
-        XCTAssertTrue(app.staticTexts["Make big videos smaller"].waitForExistence(timeout: 5))
-        keepScreenshot(of: app, named: "Welcome 3")
-        app.buttons["welcome-next"].tap()
-        let finish = app.buttons["welcome-finish"]
-        XCTAssertTrue(finish.waitForExistence(timeout: 5))
-        XCTAssertEqual(finish.label, "See what I can clear")
-        XCTAssertTrue(app.staticTexts["Move it out. Get it back."].exists)
-        XCTAssertFalse(app.buttons["welcome-skip"].exists, "Skip goes away on the last slide.")
-        keepScreenshot(of: app, named: "Welcome 4")
-        finish.tap()
+        // The film plays by itself.
+        let skip = app.webViews.buttons["Skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 15), "The film plays after the dialog.")
+        XCTAssertTrue(app.webViews.staticTexts["Demo photos. Nothing on your iPhone changes."].exists)
+        sleep(4)
+        keepScreenshot(of: app, named: "Film, scene 1")
+        app.webViews.firstMatch.tap()
+        sleep(5)
+        keepScreenshot(of: app, named: "Film, scene 2 after a tap")
+        skip.tap()
+        let go = app.webViews.buttons["Get started"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10), "Skip goes to the ending.")
+        sleep(7)
+        keepScreenshot(of: app, named: "Film, the ending")
+        go.tap()
         XCTAssertTrue(app.tabBars.buttons["Free up"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Free up"].isSelected)
         XCTAssertFalse(app.buttons["pro-sheet-start"].exists, "No paywall or trial offer after the welcome.")
         XCTAssertFalse(app.buttons["try-samples"].exists)
     }
 
-    func testWelcomeSkipLandsOnTheLastSlide() {
-        let app = XCUIApplication()
-        app.launchArguments += ["--reset-welcome", "--ui-fast"]
-        app.launch()
-        let allow = app.buttons["welcome-allow"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 15))
-        allow.tap()
-        answerPhotosDialog(allow: true)
-        let skip = app.buttons["welcome-skip"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 10), "Skip appears once access has been asked.")
-        skip.tap()
-        XCTAssertTrue(app.buttons["welcome-finish"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Move it out. Get it back."].exists)
-        XCTAssertFalse(app.buttons["welcome-skip"].exists)
-        app.buttons["welcome-finish"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Archive"].waitForExistence(timeout: 10))
-    }
-
-    /// Refused access: the slides carry on and Free up shows the usual Settings card.
+    /// Refused access: the film still plays, and Free up shows the usual Settings card.
     func testWelcomeWithoutPhotosAccessCarriesOn() {
         let app = XCUIApplication()
         app.resetAuthorizationStatus(for: .photos)
@@ -979,12 +958,13 @@ final class DashboardUITests: XCTestCase {
         XCTAssertTrue(allow.waitForExistence(timeout: 15))
         allow.tap()
         answerPhotosDialog(allow: false)
-        XCTAssertTrue(app.buttons["welcome-next"].waitForExistence(timeout: 10), "The slides carry on without access.")
-        XCTAssertTrue(app.staticTexts["Photos access is off"].exists)
-        keepScreenshot(of: app, named: "Welcome without access")
-        app.buttons["welcome-skip"].tap()
-        XCTAssertTrue(app.buttons["welcome-finish"].waitForExistence(timeout: 5))
-        app.buttons["welcome-finish"].tap()
+        let skip = app.webViews.buttons["Skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 15), "The film plays without access too.")
+        skip.tap()
+        let go = app.webViews.buttons["Get started"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10))
+        sleep(6)
+        go.tap()
         XCTAssertTrue(app.buttons["Open Settings"].waitForExistence(timeout: 10))
     }
 
