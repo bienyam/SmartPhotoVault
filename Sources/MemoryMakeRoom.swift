@@ -92,7 +92,8 @@ struct MemoryMakeRoomPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Make room").font(.largeTitle.weight(.bold)).foregroundStyle(Brand.ink)
-                    Text("Only things with a checked copy on your drive are listed here.").font(.subheadline).foregroundStyle(Brand.muted)
+                    ShortLine(text: "Saved first. Then it can go.",
+                              info: "Only things with a checked copy on your drive are listed here.", font: .subheadline)
                 }
                 summary
                 if !rows.isEmpty {
@@ -109,14 +110,15 @@ struct MemoryMakeRoomPage: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         MemoryInfoCard(symbol: "checkmark.shield", title: "\(protectedCount.formatted()) protected best",
-                                       text: "Milestones, picks and favorites are never on this list, even though they may be saved too. They stay here in full quality so they are always with you.")
+                                       text: "Never on this list.",
+                                       info: "Milestones, picks and favorites are never on this list, even when saved too. They stay here in full quality, always with you.")
                         Button("Can I change that?") {
                             toast = "You can let a protected photo leave from the child's page. It is always your call."
                         }
                         .font(.footnote.weight(.semibold)).foregroundStyle(Brand.primary).padding(.leading, 50)
                     }
                     MemoryInfoCard(symbol: "iphone", title: "\(notSaved.formatted()) not saved yet",
-                                   text: "Anything without a checked copy stays until you save it.")
+                                   text: "Stays till it's saved.")
                 }
                 .padding(16)
                 .background(Brand.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -151,12 +153,12 @@ struct MemoryMakeRoomPage: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Could leave this \(Device.name)").font(.footnote.weight(.semibold)).foregroundStyle(Brand.muted)
+            Text("Ready to leave").font(.footnote.weight(.semibold)).foregroundStyle(Brand.muted)
             if loading {
                 ProgressView().padding(.vertical, 8)
             } else {
                 Text(allBytes.fileSize).font(.memory(52, .bold, design: .rounded)).foregroundStyle(Brand.ink)
-                Text(allCount == 0 ? "Nothing yet. Save something to your drive first, then it can leave this \(Device.name)."
+                Text(allCount == 0 ? "Save something first."
                                    : "\(allCount.formatted()) photos and videos, each with a checked copy\(placeLine).")
                     .font(.footnote).foregroundStyle(Brand.muted)
             }

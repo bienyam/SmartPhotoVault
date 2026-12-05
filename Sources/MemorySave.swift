@@ -229,7 +229,7 @@ struct MemorySaveSheet: View {
                 MemoryPrimaryButton(title: count == 0 ? "Nothing to save" : "Save \(count.formatted()) \(count == 1 ? "item" : "items")",
                                     systemImage: "arrow.up", enabled: canSave) { start() }
                     .accessibilityIdentifier("save-go")
-                Text("This makes a copy. Everything stays on your phone too.")
+                Text("Just a copy. Your phone keeps it all.")
                     .font(.footnote).foregroundStyle(Brand.muted).frame(maxWidth: .infinity)
             case .copying:
                 Text("Keep TidyAway open. Your photos stay on your phone.")
@@ -276,7 +276,8 @@ struct MemorySaveSheet: View {
 
     private func subtitle(_ option: MemorySaveScope) -> String {
         let waiting = option.photoIDs.filter { (memories.statusByPhoto[$0] ?? .onPhone) == .onPhone }.count
-        return "\(option.detail) · \(waiting.formatted()) not saved yet"
+        let left = "\(waiting.formatted()) to go"
+        return option.detail.isEmpty ? left : "\(option.detail) · \(left)"
     }
 
     private func status(of place: Destination) -> String {
@@ -284,8 +285,8 @@ struct MemorySaveSheet: View {
         case .google: return google.connected ? "Connected" + (google.email.map { " · \($0)" } ?? "") : "Not set up yet"
         case .oneDrive: return oneDrive.connected ? "Connected" : "Not set up yet"
         case .dropbox: return dropbox.connected ? "Connected" : "Not set up yet"
-        case .drive: return kind == .drive && folder != nil ? folder!.lastPathComponent : (SavedDrive.load()?.name ?? "Choose it in Files")
-        default: return kind == place && folder != nil ? folder!.lastPathComponent : "Choose a folder in Files"
+        case .drive: return kind == .drive && folder != nil ? folder!.lastPathComponent : (SavedDrive.load()?.name ?? "Pick it in Files")
+        default: return kind == place && folder != nil ? folder!.lastPathComponent : "Pick a folder"
         }
     }
 

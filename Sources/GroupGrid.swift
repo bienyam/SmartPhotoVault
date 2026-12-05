@@ -13,6 +13,8 @@ enum GroupGrid {
 struct GroupSummaryLine: View {
     let text: String
     var note: String? = nil
+    /// The detail behind the note's (i) (short-copy rule, owner 2026-12-05).
+    var info: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -20,7 +22,10 @@ struct GroupSummaryLine: View {
                 .font(.headline).monospacedDigit()
                 .foregroundStyle(Brand.ink)
                 .accessibilityIdentifier("group-summary")
-            if let note {
+            if let note, let info {
+                ShortLine(text: note, info: info)
+                    .accessibilityIdentifier("group-note")
+            } else if let note {
                 Text(note).font(.footnote).foregroundStyle(Brand.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("group-note")

@@ -21,8 +21,10 @@ struct CheckInsView: View {
     var body: some View {
         List {
             Section {
-                Text("A regular look at your storage. Nothing is removed without you.")
-                    .font(.subheadline).foregroundStyle(ArchiveStyle.muted)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("Storage checkups on autopilot.").font(.headline).foregroundStyle(ArchiveStyle.ink)
+                    InfoDot(text: "A regular look at your storage. Nothing is removed without you.")
+                }
             }
             Section("How often") {
                 frequencyPicker
@@ -55,7 +57,7 @@ struct CheckInsView: View {
                 if pro.allows(.extraCheckIns) && settings.junkGrowthOn {
                     choice("Alert when it grows", values: CheckInSettings.junkChoices, value: \.junkGrowthGB) { "\($0) GB" }
                 }
-                proToggle("After lots of new photos", detail: "\(settings.newPhotos.formatted()) or more since the last check-in",
+                proToggle("Lots of new photos", detail: "\(settings.newPhotos.formatted())+ since last time",
                           isOn: \.newPhotosOn, id: "checkins-photos")
                 if pro.allows(.extraCheckIns) && settings.newPhotosOn {
                     choice("New photos", values: CheckInSettings.newPhotoChoices, value: \.newPhotos) { "\($0.formatted())" }
@@ -65,9 +67,9 @@ struct CheckInsView: View {
             }
 
             Section {
-                proToggle("Use my calendar", detail: "Trips, weddings, birthdays, games. Read on this \(Device.name) only.",
+                proToggle("Use my calendar", detail: "Trips, weddings, birthdays.",
                           isOn: \.calendarOn, id: "checkins-calendar",
-                          info: "When this is on, TidyAway looks at your calendar for the next 14 days to spot trips, all-day and multi-day events, and events like weddings, birthdays, concerts and games. It reminds you to make room before, and offers to help tidy the new photos after. Event names appear only in notifications on this \(Device.name). Nothing from your calendar is saved, logged or sent anywhere.")
+                          info: "Trips, weddings, birthdays and games, read on this \(Device.name) only. Reminders arrive on time; numbers refresh when your \(Device.name) allows, usually overnight while charging. When this is on, TidyAway looks at your calendar for the next 14 days to spot trips, all-day and multi-day events, and events like weddings, birthdays, concerts and games. It reminds you to make room before, and offers to help tidy the new photos after. Event names appear only in notifications on this \(Device.name). Nothing from your calendar is saved, logged or sent anywhere.")
                 if pro.allows(.extraCheckIns) && settings.calendarOn {
                     choice("Remind me", values: CheckInSettings.daysBeforeChoices, value: \.daysBefore) {
                         $0 == 1 ? "1 day before" : "\($0) days before"

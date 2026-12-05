@@ -601,6 +601,8 @@ struct TidyRow: Identifiable {
     /// Space on this iPhone the row could give back, for the shelf's total.
     let bytes: Int64
     var chip: String? = nil
+    /// The detail behind the row's (i), when its line is a short one (less-text rule).
+    var info: String? = nil
     /// Nil means free for everyone.
     var feature: ProFeature? = nil
     /// What the feature does, for the Pro sheet. Follows the row's name in bold.
@@ -703,8 +705,11 @@ struct TidyRowLabel: View {
                 HStack(spacing: 6) { titleParts }
                 VStack(alignment: .leading, spacing: 3) { titleParts }
             }
-            Text(row.detail).font(.footnote).foregroundStyle(Brand.muted)
-                .multilineTextAlignment(.leading)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(row.detail).font(.footnote).foregroundStyle(Brand.muted)
+                    .multilineTextAlignment(.leading)
+                if let info = row.info { InfoDot(text: info) }
+            }
         }
     }
 

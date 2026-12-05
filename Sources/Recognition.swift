@@ -178,9 +178,9 @@ extension SmartGrouper {
             let moving = set.extras.filter { readyIDs.contains($0.id) }
             return moving.isEmpty ? nil : KeepSet(keep: set.keep, extras: moving, because: set.because, protectedKeep: set.protectedKeep)
         }
-        return SmartGroup(id: "same-shots", kind: .sameShots, title: "Lots of the same shot",
+        return SmartGroup(id: "same-shots", kind: .sameShots, title: "Same shot, \(ready.count.formatted()) times",
                           reason: "Taken moments apart and look alike. The best shot stays on your \(Device.name)",
-                          records: ready, notYet: all.count - ready.count, when: "Best one stays", sets: sets)
+                          records: ready, notYet: all.count - ready.count, when: "best stays", sets: sets)
     }
 
     // MARK: - Topics
@@ -277,7 +277,7 @@ extension SmartGrouper {
         let same = chosen.filter { extras.contains($0.id) }.count
         var parts: [String] = []
         if videos > 0 { parts.append("\(videos.formatted()) \(videos == 1 ? "video" : "videos")") }
-        if same > 0 { parts.append("\(same.formatted()) same-shot \(same == 1 ? "extra" : "extras")") }
+        if same > 0 { parts.append("\(same.formatted()) \(same == 1 ? "extra" : "extras")") }
         let rest = chosen.count - videos - same
         if rest > 0 { parts.append("\(rest.formatted()) \(rest == 1 ? "photo" : "photos")") }
         return SmartGroup(id: "pick-\(gigabytes)", kind: .pick, title: "Your pick: \(bytes.fileSize)",

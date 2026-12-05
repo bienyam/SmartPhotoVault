@@ -220,7 +220,7 @@ final class DashboardUITests: XCTestCase {
         let app = launchWithSamples()
         app.tabBars.buttons["Memories"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["memories-home"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Where a memory lives, at a glance"].exists)
+        XCTAssertTrue(app.staticTexts["Where it lives"].exists)
         XCTAssertTrue(openFirstYear(in: app), "A year page opens.")
         keepScreenshot(of: app, named: "Memories year")
     }
@@ -549,7 +549,7 @@ final class DashboardUITests: XCTestCase {
         app.tabBars.buttons["More"].tap()
         let tips = app.buttons["more-tips"]
         reveal(tips, in: app)
-        XCTAssertTrue(tips.label.contains("This week:"), "The row previews one tip. \(tips.label)")
+        XCTAssertTrue(tips.label.contains("Tips"), "The row previews one tip. \(tips.label)")
         tips.tap()
         XCTAssertTrue(app.navigationBars["Tips"].waitForExistence(timeout: 5))
         let rows = [("guide-messages", "Messages attachments"), ("more-explainer", "Where your storage goes"),
@@ -1013,7 +1013,7 @@ final class DashboardUITests: XCTestCase {
 
         let app = launchWithSamples()
         XCTAssertTrue(app.staticTexts["hero-bytes"].waitForExistence(timeout: 5), "One number leads the page.")
-        XCTAssertTrue(app.staticTexts["hero-room"].label.hasPrefix("room for about"))
+        XCTAssertTrue(app.staticTexts["hero-room"].label.hasPrefix("That's ~"))
         keepScreenshot(of: app, named: "Landing results")
         // D2: six tiles, each with its name, count and size.
         for (id, name) in ["row-duplicates": "Duplicates", "row-lookalikes": "Look-alikes", "row-screenshots": "Screenshots",

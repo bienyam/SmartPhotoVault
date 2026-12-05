@@ -236,8 +236,11 @@ struct ClearHeroCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(scanning ? "Found so far" : "You can clear")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.muted)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(scanning ? "Found so far" : "Clutter found")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Brand.muted)
+                        InfoDot(text: "Found on this \(Device.name). Nothing goes until you OK it and Apple confirms.")
+                    }
                     if let clearable {
                         Text(clearable.fileSize)
                             .font(.system(.largeTitle, design: .rounded).weight(.heavy))
@@ -247,7 +250,7 @@ struct ClearHeroCard: View {
                             .lineLimit(1).minimumScaleFactor(0.6)
                             .accessibilityLabel("About \(clearable.fileSize) you could clear, an estimate")
                             .accessibilityIdentifier("hero-bytes")
-                        Text("room for about \(RoomFor.photos(clearable).formatted()) photos")
+                        Text("That's ~\(RoomFor.photos(clearable).formatted()) new photos.")
                             .font(.footnote).foregroundStyle(Brand.muted)
                             .accessibilityIdentifier("hero-room")
                     } else {

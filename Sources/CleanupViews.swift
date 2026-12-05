@@ -350,7 +350,7 @@ struct DuplicatesListView: View {
     private var summary: String {
         let copies = extras.count
         let bytes = model.rescue?.duplicateBytes ?? 0
-        return "\(copies.formatted()) \(copies == 1 ? "copy" : "copies") · \(bytes.fileSize)"
+        return "\(copies.formatted()) extra \(copies == 1 ? "copy" : "copies") · \(bytes.fileSize)"
     }
 
     var body: some View {
@@ -360,11 +360,11 @@ struct DuplicatesListView: View {
                     Text("No exact duplicates found among the photos and videos on this \(Device.name).")
                         .foregroundStyle(.secondary)
                 } else {
-                    GroupSummaryLine(text: summary,
-                                     note: DuplicatePreselect.enabled
-                                        ? "Exact copies. One of each stays, locked; favorites are never picked. Every extra copy is ticked: untick any you want to keep."
-                                        : "Exact copies. One of each stays, locked; favorites are never picked.")
-                    PreviewHint(canSelect: true)
+                    GroupSummaryLine(text: summary, note: "One of each stays. Always.",
+                                     info: (DuplicatePreselect.enabled
+                                        ? "Exact copies only. One of each stays, locked; favorites are never picked. Every extra copy is ticked: untick any you want to keep."
+                                        : "Exact copies only. One of each stays, locked; favorites are never picked.")
+                                        + " Tap a picture to look at it, tap the circle to choose it, touch and hold for a quick look.")
                 }
                 ForEach(groups) { group in
                     let plan = DuplicateRemovalPlan(group: group)

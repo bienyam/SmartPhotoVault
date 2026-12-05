@@ -48,7 +48,7 @@ struct FreeUpView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         // App Store pictures are made from sample data and leave this label off.
                         if model.isDemo, !LaunchFlags.has("--store-pictures") {
-                            Label("Sample photos, not your library", systemImage: "testtube.2")
+                            Label("Sample photos, not yours", systemImage: "testtube.2")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Brand.ink)
                         }
@@ -329,9 +329,10 @@ struct FreeUpView: View {
         let bytes = totals?.shelves[TidyRow.Shelf.look.rawValue] ?? groups.reduce(Int64(0)) { $0 + $1.bytes }
         let row = TidyRow(id: "smart-clean", shelf: .look, kind: .pro, title: "Smart clean",
                           detail: insights.running ? "Growing as TidyAway looks: \(insights.done.formatted()) of \(insights.total.formatted())"
-                                                   : "Smart picks, Best shots and more, each with the reason",
+                                                   : "We pick. You nod.",
                           size: bytes > 0 ? bytes.fileSize : "", count: "\(groups.count) \(groups.count == 1 ? "group" : "groups")",
-                          symbol: "sparkles", bytes: bytes)
+                          symbol: "sparkles", bytes: bytes,
+                          info: insights.running ? nil : "Smart picks, best shots and more, each with the reason it was picked.")
         return NavigationLink { smartCleanPage(rescue) } label: {
             TidyRowLabel(row: row, locked: !pro.allows(.smartPicks),
                          yours: pro.grandfathered && !pro.unlocked)
@@ -659,7 +660,7 @@ struct FreeUpView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("scan-details")
                         Button { model.startDuplicateScan() } label: {
-                            SlimLink(title: model.isDemo ? "Check my photos instead" : "Check again", symbol: "arrow.clockwise")
+                            SlimLink(title: model.isDemo ? "Use my photos" : "Check again", symbol: "arrow.clockwise")
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("check-again")
@@ -755,8 +756,10 @@ struct FreeUpView: View {
 
     private var promise: some View {
         Label {
-            Text("Favorites are never offered. Nothing is deleted until you approve it and iOS confirms. Get back restores a copy.")
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Favorites? Untouchable.")
+                InfoDot(text: "Favorites are never offered. Nothing is deleted until you approve it and iOS confirms. Get back restores a copy.")
+            }
         } icon: {
             Image(systemName: "checkmark.shield").foregroundStyle(Brand.safe)
         }
