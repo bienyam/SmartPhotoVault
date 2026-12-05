@@ -399,7 +399,7 @@ struct FreeUpAnalysisView: View {
                         WhatsUsingView(storage: storage, photosBytes: photosBytes, isDemo: isDemo)
                     } label: {
                         HStack {
-                            Text(mostlyNotPhotos(storage) ? "Most of your space isn't photos. See what's using it"
+                            Text(mostlyNotPhotos(storage) ? "Mostly not photos. See what's there"
                                                           : "See what's using your \(Device.name)")
                                 .font(.subheadline.weight(.bold))
                                 .multilineTextAlignment(.leading)
@@ -413,8 +413,8 @@ struct FreeUpAnalysisView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("analysis-whats-using")
                 }
-                Text("Sizes are estimates for this \(Device.name). Space comes back once Recently Deleted is emptied.")
-                    .font(.footnote).foregroundStyle(Brand.muted)
+                ShortLine(text: "Estimates. Space returns after Recently Deleted.",
+                          info: "Sizes are estimates for this \(Device.name). Space comes back once Recently Deleted is emptied.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: 520)
@@ -470,7 +470,7 @@ struct FreeUpAnalysisView: View {
         let now = "\(storage.available.fileSize) free of \(storage.total.fileSize)."
         guard let clearable, clearable > 0 else { return now }
         let after = StorageScore(free: min(storage.total, storage.available + clearable), total: storage.total)
-        return "\(now) Clearing about \(clearable.fileSize), then emptying Recently Deleted, would make it \(after.band.rawValue) (\(after.band.name))."
+        return "\(now) Clear \(clearable.fileSize) and it's \(after.band.rawValue) (\(after.band.name))."
     }
 
     private var clearCard: some View {
@@ -485,7 +485,7 @@ struct FreeUpAnalysisView: View {
                 }
             }
             if tiles.isEmpty {
-                Text("Check your photos to see what can be cleared.")
+                Text("Check your photos to start.")
                     .font(.subheadline).foregroundStyle(Brand.muted)
             }
             ForEach(tiles) { tile in
@@ -520,10 +520,10 @@ struct FreeUpAnalysisView: View {
             Text("Archived so far").font(.headline).foregroundStyle(Brand.ink)
                 .accessibilityAddTraits(.isHeader)
             if let archived {
-                Text(archived.count == 0
-                     ? "Nothing archived yet. Archive copies photos to your own drive or cloud, checked file by file."
-                     : "\(archived.count.formatted()) \(archived.count == 1 ? "file" : "files") · \(archived.bytes.fileSize), each with a checked copy.")
-                    .font(.subheadline).foregroundStyle(Brand.muted)
+                ShortLine(text: archived.count == 0
+                          ? "Nothing archived yet."
+                          : "\(archived.count.formatted()) \(archived.count == 1 ? "file" : "files") · \(archived.bytes.fileSize), all checked.",
+                          info: "Archive copies photos to your own drive or cloud, checked file by file.", font: .subheadline)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("analysis-archived")
             } else {

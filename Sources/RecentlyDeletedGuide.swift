@@ -128,7 +128,7 @@ struct RecentlyDeletedCard: View {
                             .background(Brand.primary, in: Capsule())
                             .padding(.top, 6)
                     } else {
-                        Text("Deleted photos still use space for up to 30 days.")
+                        Text("Still using space for 30 days.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
@@ -164,8 +164,7 @@ struct RecentlyDeletedGuide: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Empty Recently Deleted").font(.largeTitle.bold())
                         .accessibilityAddTraits(.isHeader)
-                    Text("Photos you delete wait here for up to 30 days and still use space. \(Device.name) doesn't let apps open or empty this album, so here is the quickest way. It takes about a minute.")
-                        .foregroundStyle(.secondary)
+                    ShortLine(text: "Deleted photos hog space for 30 days.", info: "Photos you delete wait here for up to 30 days and still use space. \(Device.name) doesn't let apps open or empty this album, so here is the quickest way. It takes about a minute.", font: .body, color: .secondary)
                     if let waiting = RecentRemovals.waiting() {
                         Label("TidyAway moved \(RecentlyDeletedCard.amount(waiting)) there in the last 30 days.", systemImage: "info.circle")
                             .font(.subheadline)
@@ -177,7 +176,7 @@ struct RecentlyDeletedGuide: View {
                         .font(.subheadline)
                         .foregroundStyle(Brand.caution)
                         .accessibilityIdentifier("recently-deleted-caution")
-                    Text("Then come back here. TidyAway measures how much space you got back.")
+                    Text("Then come back. We'll measure.")
                         .font(.subheadline).foregroundStyle(.secondary)
                     Button { measure() } label: {
                         Text("I emptied it. Measure my space")
@@ -216,10 +215,10 @@ struct RecentlyDeletedGuide: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let gained {
                     Text("About \(gained.fileSize) came back").font(.title3.bold())
-                    Text("Free space on this \(Device.name) since you opened this guide.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Since you opened this guide.").font(.footnote).foregroundStyle(.secondary)
                 } else {
                     Text("No change yet").font(.title3.bold())
-                    Text("If you emptied it, \(Device.name) can take a few minutes to show the space. Measure again soon.")
+                    Text("It can take a few minutes. Measure again soon.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

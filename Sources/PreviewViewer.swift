@@ -64,10 +64,10 @@ struct PreviewWords {
     var keep = "Keep"
     var select = "Select"
     var selected = "Selected"
-    var footer = "Nothing is removed from this screen. Selected items wait for your sign-off."
+    var footer = "Nothing is removed from this screen."
 
     static let archive = PreviewWords(keep: "Leave out", select: "Include", selected: "Included",
-                                      footer: "Nothing is copied or removed from this screen. Archiving only copies.")
+                                      footer: "Nothing is copied or removed here.")
 }
 
 /// The full-screen viewer: swipe between items, pinch or double-tap to zoom, play videos and
@@ -450,7 +450,7 @@ struct PreviewPage: View {
                         Image(systemName: "photo.badge.exclamationmark").font(.system(size: 56))
                     }
                     Text("This item can't be shown right now.").font(.headline)
-                    Text("It may have left this \(Device.name), or it couldn't be loaded from iCloud.")
+                    Text("Gone, or iCloud didn't send it.")
                         .font(.footnote).multilineTextAlignment(.center)
                 }
                 .foregroundStyle(Brand.onViewer.opacity(0.85))
@@ -572,8 +572,8 @@ struct PreviewInfoSheet: View {
                     }
                 } else {
                     Section {
-                        Text("Not archived. Archive makes a checked copy before anything is removed.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        ShortLine(text: "Not archived yet.", info: "Archive makes a checked copy before anything is removed.",
+                                  font: .subheadline, color: .secondary)
                     }
                 }
                 Section {
@@ -586,8 +586,8 @@ struct PreviewInfoSheet: View {
                     if let note { LabeledContent("In this list", value: note) }
                 }
                 Section {
-                    Text("Nothing is removed from here. Deleting needs your sign-off on the list, then the iOS confirmation.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    ShortLine(text: "Nothing is removed from here.",
+                              info: "Deleting needs your sign-off on the list, then the iOS confirmation.", color: .secondary)
                 }
             }
             .navigationTitle("File info")
